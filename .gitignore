@@ -29,6 +29,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
 
 # env files (can opt-in for committing if needed)
 .env*
@@ -36,6 +37,16 @@ yarn-error.log*
 # vercel
 .vercel
 
+# downloaded HDX admin boundary GeoJSON (fetch fresh via scripts/seed-regions.ts)
+/data/
+
+# RAG source PDFs (WHO/Sphere/national protocols — often not freely
+# redistributable; ingest via scripts/ingest-docs.ts, don't commit)
+/corpus/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel
+.env*

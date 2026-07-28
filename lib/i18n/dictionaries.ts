@@ -1,0 +1,383 @@
+export const LANGUAGES = ["so", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const DEFAULT_LANGUAGE: Language = "so";
+
+export type Dictionary = {
+  appName: string;
+  tagline: string;
+  languageToggle: { so: string; en: string };
+  map: {
+    legendTitle: string;
+    loading: string;
+    noData: string;
+  };
+  hazard: {
+    drought: string;
+    flood: string;
+  };
+  level: {
+    low: string;
+    watch: string;
+    warning: string;
+    emergency: string;
+    none: string;
+  };
+  panel: {
+    title: string;
+    currentLevels: string;
+    rainfallTitle: string;
+    rainfallUnit: string;
+    healthImpactsTitle: string;
+    noHealthImpacts: string;
+    windowLabel: string;
+    weeksFromNow: string;
+    close: string;
+    confidence: string;
+  };
+  admin: {
+    title: string;
+    subtitle: string;
+    formRegion: string;
+    formHazard: string;
+    formLevel: string;
+    formValidFrom: string;
+    formValidTo: string;
+    formReasoning: string;
+    formReasoningPlaceholder: string;
+    submit: string;
+    submitting: string;
+    success: string;
+    currentStateTitle: string;
+    tableRegion: string;
+    tableHazard: string;
+    tableLevel: string;
+    tableSource: string;
+    tableValidFrom: string;
+    tableNeedsReview: string;
+  };
+  advisor: {
+    title: string;
+    disclaimer: string;
+    placeholder: string;
+    send: string;
+    sending: string;
+    emptyState: string;
+    sourcesLabel: string;
+    errorMessage: string;
+  };
+  advisories: {
+    title: string;
+    subtitle: string;
+    selectRegion: string;
+    selectRegionPlaceholder: string;
+    generate: string;
+    generating: string;
+    regenerate: string;
+    noData: string;
+    escalated: string;
+    errorMessage: string;
+    formatWhatsapp: string;
+    formatRadio: string;
+    formatMemo: string;
+    draftBadge: string;
+    publishedBadge: string;
+    approverNameLabel: string;
+    approverNamePlaceholder: string;
+    approveButton: string;
+    approving: string;
+    approveSuccess: string;
+    viewPublicPage: string;
+    copyLink: string;
+    linkCopied: string;
+    generateAdminOnly: string;
+    approveWrongRegion: string;
+    noRegionAssigned: string;
+  };
+  publicAdvisory: {
+    draftNotice: string;
+    notFound: string;
+    switchLanguage: string;
+    generatedBy: string;
+    publishedOn: string;
+  };
+  auth: {
+    title: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    sendLink: string;
+    sending: string;
+    checkEmail: string;
+    signIn: string;
+    signOut: string;
+    roles: { admin: string; health_officer: string; drm: string; viewer: string };
+  };
+  nav: {
+    dashboard: string;
+    advisor: string;
+    advisories: string;
+    admin: string;
+  };
+  accessDenied: {
+    title: string;
+    message: string;
+    backLink: string;
+  };
+};
+
+const so: Dictionary = {
+  appName: "Degdeg",
+  tagline: "Ogeysiis hore ee caafimaadka iyo cimilada — Gobolka Soomaalida",
+  languageToggle: { so: "Soomaali", en: "Ingiriisi" },
+  map: {
+    legendTitle: "Heerka Khatarta",
+    loading: "Khariidadda ayaa soo shubanaysa...",
+    noData: "Xog lama helin",
+  },
+  hazard: {
+    drought: "Abaar",
+    flood: "Daad",
+  },
+  level: {
+    low: "Hooseysa",
+    watch: "Digniin",
+    warning: "Digniin Sare",
+    emergency: "Xaalad Degdeg ah",
+    none: "Xog lama helin",
+  },
+  panel: {
+    title: "Faahfaahinta Degmada",
+    currentLevels: "Heerarka Khatarta Hadda",
+    rainfallTitle: "Roobka 14 Maalmood ee Soo Socda",
+    rainfallUnit: "mm",
+    healthImpactsTitle: "Saameynta Caafimaadka la Filayo",
+    noHealthImpacts: "Wax saameyn caafimaad oo la filayo lama diiwaangelin.",
+    windowLabel: "Muddo la filayo",
+    weeksFromNow: "toddobaad",
+    close: "Xir",
+    confidence: "Kalsoonida AI",
+  },
+  admin: {
+    title: "Maamulka Khatarta",
+    subtitle: "Geli xaalad khatar gacanta ah (ICPAC, FEWS NET, DPPB)",
+    formRegion: "Degmada",
+    formHazard: "Nooca Khatarta",
+    formLevel: "Heerka",
+    formValidFrom: "Laga Bilaabo",
+    formValidTo: "Ilaa",
+    formReasoning: "Sababta / Ilaha (ikhtiyaari)",
+    formReasoningPlaceholder: "Tusaale: Warbixinta ICPAC ee toddobaadka 30",
+    submit: "Diiwaangeli Xaalada Khatarta",
+    submitting: "Diiwaangelinaya...",
+    success: "Xaaladda khatarta si guul leh ayaa loo diiwaangeliyay.",
+    currentStateTitle: "Xaalada Hadda ee Gobolka",
+    tableRegion: "Degmada",
+    tableHazard: "Khatarta",
+    tableLevel: "Heerka",
+    tableSource: "Isha",
+    tableValidFrom: "Laga Bilaabo",
+    tableNeedsReview: "Baaritaan u baahan",
+  },
+  advisor: {
+    title: "La-taliyaha AI",
+    disclaimer:
+      "Wuxuu ka jawaabaa oo keliya ilaha protocol-ka ee la geliyay (WHO, Sphere, iwm). Ma bixiyo qiyaas daawo bukaan gaar ah.",
+    placeholder: "Weydii su'aal protocol caafimaad oo ku saabsan...",
+    send: "Dir",
+    sending: "Waa la diraayaa...",
+    emptyState: "Weydii su'aal, tusaale: Waa maxay tallaabooyinka ugu horreeya ee daaweynta AWD?",
+    sourcesLabel: "Ilaha",
+    errorMessage: "Wax baa qaldamay. Fadlan mar kale isku day.",
+  },
+  advisories: {
+    title: "Abuurista Ogeysiisyada",
+    subtitle: "Dooro degmo si aad uga soo saarto ogeysiis ku salaysan xaaladda hadda jirta",
+    selectRegion: "Degmada",
+    selectRegionPlaceholder: "Dooro degmo...",
+    generate: "Samee Ogeysiis",
+    generating: "Waa la soo saarayaa...",
+    regenerate: "Dib u samee",
+    noData: "Xaalad khatar oo la xaqiijiyay lagama helin degmadan — ogeysiis lama samayn karo.",
+    escalated: "Soo saarista way fashilantay oo waxay u gudbisay dib-u-eegis. Fadlan mar kale isku day.",
+    errorMessage: "Wax baa qaldamay. Fadlan mar kale isku day.",
+    formatWhatsapp: "WhatsApp",
+    formatRadio: "Raadiyaha",
+    formatMemo: "Warqad Rasmi ah",
+    draftBadge: "Qabyo",
+    publishedBadge: "La Daabacay",
+    approverNameLabel: "Magaca ansixiyaha",
+    approverNamePlaceholder: "Tusaale: Faadumo Cali, Sarkaal Caafimaad",
+    approveButton: "Ansixi oo Daabac",
+    approving: "Waa la ansixinayaa...",
+    approveSuccess: "Ogeysiiska si guul leh ayaa loo ansixiyay oo loo daabacay.",
+    viewPublicPage: "Fur Bogga Guud",
+    copyLink: "Koobi Linkiga",
+    linkCopied: "Linkiga waa la koobiyay!",
+    generateAdminOnly: "Kaliya maamulayaasha ayaa soo saari kara ogeysiisyo cusub.",
+    approveWrongRegion: "Waxaad kaliya ansixin kartaa ogeysiisyada degmada laguu xilsaaray.",
+    noRegionAssigned: "Akoonkaaga wali lama xilsaarin degmo. La xiriir maamule.",
+  },
+  publicAdvisory: {
+    draftNotice: "Ogeysiiskan wali lama daabicin.",
+    notFound: "Ogeysiiskan lama helin ama lama daabicin.",
+    switchLanguage: "Ku eeg luqad kale",
+    generatedBy: "Waxaa soo saaray",
+    publishedOn: "La daabacay",
+  },
+  auth: {
+    title: "Gal Degdeg",
+    emailLabel: "Iimaylka",
+    emailPlaceholder: "adiga@tusaale.com",
+    sendLink: "Dir Xiriirinta Sixirka",
+    sending: "Waa la dirayaa...",
+    checkEmail: "Hubi iimaylkaaga — waxaan kuu dirnay xiriir aad ku geli karto.",
+    signIn: "Gal",
+    signOut: "Ka bax",
+    roles: {
+      admin: "Maamule",
+      health_officer: "Sarkaal Caafimaad",
+      drm: "Sarkaal Maareynta Masiibada",
+      viewer: "Daawade",
+    },
+  },
+  nav: {
+    dashboard: "Guudmarka",
+    advisor: "La-taliyaha",
+    advisories: "Ogeysiisyada",
+    admin: "Maamulka",
+  },
+  accessDenied: {
+    title: "Ma lihid Ogolaansho",
+    message: "Akoonkaaga uma oggola inuu bogaan arko.",
+    backLink: "Ku noqo Guudmarka",
+  },
+};
+
+const en: Dictionary = {
+  appName: "Degdeg",
+  tagline: "Climate-health early warning — Somali Region",
+  languageToggle: { so: "Somali", en: "English" },
+  map: {
+    legendTitle: "Hazard Level",
+    loading: "Loading map...",
+    noData: "No data",
+  },
+  hazard: {
+    drought: "Drought",
+    flood: "Flood",
+  },
+  level: {
+    low: "Low",
+    watch: "Watch",
+    warning: "Warning",
+    emergency: "Emergency",
+    none: "No data",
+  },
+  panel: {
+    title: "Woreda Detail",
+    currentLevels: "Current Hazard Levels",
+    rainfallTitle: "Next 14-Day Rainfall",
+    rainfallUnit: "mm",
+    healthImpactsTitle: "Anticipated Health Impacts",
+    noHealthImpacts: "No anticipated health impacts on record.",
+    windowLabel: "Anticipated window",
+    weeksFromNow: "weeks from now",
+    close: "Close",
+    confidence: "AI confidence",
+  },
+  admin: {
+    title: "Hazard Admin",
+    subtitle: "Manually set a hazard state (ICPAC, FEWS NET, DPPB bulletins)",
+    formRegion: "Woreda",
+    formHazard: "Hazard type",
+    formLevel: "Level",
+    formValidFrom: "Valid from",
+    formValidTo: "Valid to",
+    formReasoning: "Reasoning / source (optional)",
+    formReasoningPlaceholder: "e.g. ICPAC week 30 bulletin",
+    submit: "Submit hazard state",
+    submitting: "Submitting...",
+    success: "Hazard state recorded successfully.",
+    currentStateTitle: "Current Regional State",
+    tableRegion: "Woreda",
+    tableHazard: "Hazard",
+    tableLevel: "Level",
+    tableSource: "Source",
+    tableValidFrom: "Valid from",
+    tableNeedsReview: "Needs review",
+  },
+  advisor: {
+    title: "AI Advisor",
+    disclaimer:
+      "Answers only from the ingested protocol sources (WHO, Sphere, etc). Does not give individual patient dosing advice.",
+    placeholder: "Ask a health protocol question...",
+    send: "Send",
+    sending: "Sending...",
+    emptyState: "Ask a question, e.g. \"What are the first steps in treating AWD?\"",
+    sourcesLabel: "Sources",
+    errorMessage: "Something went wrong. Please try again.",
+  },
+  advisories: {
+    title: "Advisory Generator",
+    subtitle: "Select a woreda to generate an advisory from its current confirmed situation",
+    selectRegion: "Woreda",
+    selectRegionPlaceholder: "Select a woreda...",
+    generate: "Generate Advisory",
+    generating: "Generating...",
+    regenerate: "Regenerate",
+    noData: "No confirmed hazard/health data for this woreda yet — nothing to generate an advisory from.",
+    escalated: "Generation failed validation and was escalated for review. Please try again.",
+    errorMessage: "Something went wrong. Please try again.",
+    formatWhatsapp: "WhatsApp",
+    formatRadio: "Radio Script",
+    formatMemo: "Official Memo",
+    draftBadge: "Draft",
+    publishedBadge: "Published",
+    approverNameLabel: "Approver name",
+    approverNamePlaceholder: "e.g. Fatima Ali, Health Officer",
+    approveButton: "Approve & Publish",
+    approving: "Approving...",
+    approveSuccess: "Advisory approved and published.",
+    viewPublicPage: "Open public page",
+    copyLink: "Copy link",
+    linkCopied: "Link copied!",
+    generateAdminOnly: "Only admins can generate new advisories.",
+    approveWrongRegion: "You can only approve advisories for your assigned region.",
+    noRegionAssigned: "Your account has no assigned region yet. Contact an admin.",
+  },
+  publicAdvisory: {
+    draftNotice: "This advisory has not been published yet.",
+    notFound: "This advisory could not be found or hasn't been published.",
+    switchLanguage: "View in another language",
+    generatedBy: "Generated by",
+    publishedOn: "Published",
+  },
+  auth: {
+    title: "Sign in to Degdeg",
+    emailLabel: "Email",
+    emailPlaceholder: "you@example.com",
+    sendLink: "Send magic link",
+    sending: "Sending...",
+    checkEmail: "Check your email — we sent you a sign-in link.",
+    signIn: "Sign in",
+    signOut: "Sign out",
+    roles: {
+      admin: "Admin",
+      health_officer: "Health Officer",
+      drm: "DRM Officer",
+      viewer: "Viewer",
+    },
+  },
+  nav: {
+    dashboard: "Dashboard",
+    advisor: "Advisor",
+    advisories: "Advisories",
+    admin: "Admin",
+  },
+  accessDenied: {
+    title: "Access Denied",
+    message: "Your account doesn't have permission to view this page.",
+    backLink: "Back to Dashboard",
+  },
+};
+
+export const dictionaries: Record<Language, Dictionary> = { so, en };

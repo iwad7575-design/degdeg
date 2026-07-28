@@ -1,0 +1,153 @@
+import "server-only";
+import { z } from "zod";
+import { zodResponseFormat } from "openai/helpers/zod";
+import { createAIClient, AI_MODEL } from "./client";
+import { logAICall } from "./log";
+import { enqueueReview } from "./reviewQueue";
+
+const MAX_ATTEMPTS = 2;
+
+const langPairSchema = z.object({
+  so: z.string().min(1),
+  en: z.string().min(1),
+});
+
+/**
+ * Three formats x two languages, all from one generation call so every
+ * variant is grounded in the same facts. No field here can carry a hazard
+ * or risk level — the schema only has narrative text, so the model has no
+ * structured channel to "produce" a level even if it wanted to (rule 1).
+ */
+export const advisoryOutputSchema = z.object({
+  whatsapp: langPairSchema,
+  radio: langPairSchema,
+  memo: langPairSchema,
+});
+export type AdvisoryOutput = z.infer<typeof advisoryOutputSchema>;
+export type AdvisoryFormat = keyof AdvisoryOutput;
+export type AdvisoryLang = keyof AdvisoryOutput["whatsapp"];
+
+export type AdvisoryHazardFact = {
+  hazard: "drought" | "flood";
+  level: "low" | "watch" | "warning" | "emergency";
+  confidence: "low" | "medium" | "high" | null;
+  reasoning: string | null;
+  valid_from: string;
+  valid_to: string;
+};
+
+export type AdvisoryHealthRiskFact = {
+  disease: string;
+  risk_level: "low" | "watch" | "warning" | "emergency";
+  window_start: string;
+  window_end: string;
+  rationale: string;
+};
+
+export type GenerateAdvisoryInput = {
+  regionId: string;
+  regionName: string;
+  hazardFacts: AdvisoryHazardFact[];
+  healthRiskFacts: AdvisoryHealthRiskFact[];
+};
+
+export type GenerateAdvisoryResult =
+  | { status: "ok"; content: AdvisoryOutput }
+  | { status: "escalated"; reviewQueueId: string };
+
+function buildPrompt(input: GenerateAdvisoryInput): { system: string; user: string } {
+  const system = [
+    "You are the Advisory Generator for Degdeg, a climate-health early warning system for the Somali Region of Ethiopia.",
+    "You are given the CURRENT, already-confirmed hazard levels and health risk levels for one woreda as fixed facts.",
+    "",
+    "Hard rules:",
+    "- Treat every hazard/level/risk_level value given to you as fixed fact. Do not invent, change, upgrade, downgrade, or reinterpret any level — you are not assessing risk, only communicating it.",
+    "- Do not mention any hazard, disease, or level that isn't in the facts below.",
+    "- Write all three formats, each in both Somali and English:",
+    "  - whatsapp: short, forwardable plain-text message (under ~120 words), safe to paste directly into WhatsApp.",
+    "  - radio: a spoken-word script with brief intro/outro framing, short sentences meant to be read aloud.",
+    "  - memo: a formal official memo with a heading, a date placeholder, and clear action items for health/DRM staff.",
+    "- Write natural Somali, not a literal word-for-word translation of the English version.",
+    "- If there is nothing to report (no facts below), say so plainly rather than fabricating a hazard.",
+  ].join("\n");
+
+  const user = [
+    `Woreda: ${input.regionName} (region_id ${input.regionId})`,
+    `Current hazard states (facts — do not alter): ${JSON.stringify(input.hazardFacts)}`,
+    `Current anticipated health risks (facts — do not alter): ${JSON.stringify(input.healthRiskFacts)}`,
+  ].join("\n");
+
+  return { system, user };
+}
+
+/** Advisory Generator (M4). See CLAUDE.md — distinct from the M3 'advisor' RAG chat. */
+export async function generateAdvisory(
+  input: GenerateAdvisoryInput,
+): Promise<GenerateAdvisoryResult> {
+  const client = createAIClient();
+  const { system, user } = buildPrompt(input);
+  const prompt = `${system}\n\n${user}`;
+  const failedAttempts: unknown[] = [];
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let parsed: AdvisoryOutput | null = null;
+    let rawResponse: string;
+
+    try {
+      const response = await client.chat.completions.parse({
+        model: AI_MODEL,
+        max_completion_tokens: 4096,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        response_format: zodResponseFormat(advisoryOutputSchema, "advisory_output"),
+      });
+      parsed = response.choices[0]?.message?.parsed ?? null;
+      rawResponse = JSON.stringify(response);
+    } catch (err) {
+      rawResponse = JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
+    }
+
+    const ok = parsed !== null;
+
+    await logAICall({
+      stage: "advisory",
+      regionId: input.regionId,
+      model: AI_MODEL,
+      prompt,
+      rawResponse,
+      validationResult: ok
+        ? attempt === 1
+          ? "valid"
+          : "retry_valid"
+        : attempt === 1
+          ? "invalid"
+          : "retry_invalid",
+    });
+
+    if (ok) {
+      return { status: "ok", content: parsed as AdvisoryOutput };
+    }
+
+    failedAttempts.push({ attempt, rawResponse });
+  }
+
+  await logAICall({
+    stage: "advisory",
+    regionId: input.regionId,
+    model: AI_MODEL,
+    prompt,
+    rawResponse: null,
+    validationResult: "escalated",
+  });
+
+  const reviewQueueId = await enqueueReview({
+    stage: "advisory",
+    regionId: input.regionId,
+    reason: "Advisory generation failed schema validation after retry",
+    payload: { input, failedAttempts },
+  });
+
+  return { status: "escalated", reviewQueueId };
+}

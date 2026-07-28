@@ -1,0 +1,15 @@
+{
+  "crons": [
+    { "path": "/api/ingest/forecast?zone=Afder", "schedule": "0 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Daawa", "schedule": "4 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Doolo", "schedule": "8 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Erer", "schedule": "12 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Fafan", "schedule": "16 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Jarar", "schedule": "20 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Korahe", "schedule": "24 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Liban", "schedule": "28 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Nogob", "schedule": "32 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Shabelle", "schedule": "36 3 * * *" },
+    { "path": "/api/ingest/forecast?zone=Siti", "schedule": "40 3 * * *" }
+  ]
+}

@@ -1,0 +1,214 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import {
+  HAZARD_TYPES,
+  LEVEL_BADGE_CLASSES,
+  LEVEL_SEVERITY,
+  type HazardLevel,
+  type HazardType,
+} from "@/lib/hazard-levels";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Sparkline } from "./Sparkline";
+
+export type SelectedRegion = {
+  id: string;
+  name_so: string;
+  name_en: string;
+};
+
+type HazardStateRow = {
+  id: string;
+  hazard: HazardType;
+  level: HazardLevel;
+  confidence: "low" | "medium" | "high" | null;
+  reasoning: string | null;
+  source: string;
+  valid_from: string;
+  raw_data: { daily?: { time?: string[]; precipitation_sum?: number[] } } | null;
+};
+
+type HealthRiskRow = {
+  id: string;
+  disease: string;
+  risk_level: HazardLevel;
+  window_start: string;
+  window_end: string;
+  rationale: string;
+  cited_rule_codes: string[];
+};
+
+export function RegionPanel({
+  region,
+  onClose,
+}: {
+  region: SelectedRegion | null;
+  onClose: () => void;
+}) {
+  const { lang, t } = useLanguage();
+  const [loading, setLoading] = useState(false);
+  const [hazardStates, setHazardStates] = useState<HazardStateRow[]>([]);
+  const [healthRisks, setHealthRisks] = useState<HealthRiskRow[]>([]);
+
+  useEffect(() => {
+    if (!region) return;
+
+    let cancelled = false;
+    setLoading(true);
+
+    const supabase = createClient();
+
+    Promise.all([
+      supabase
+        .from("latest_hazard_states")
+        .select("id, hazard, level, confidence, reasoning, source, valid_from, raw_data")
+        .eq("region_id", region.id),
+      supabase
+        .from("health_risks")
+        .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
+        .eq("region_id", region.id),
+    ]).then(([hazardRes, riskRes]) => {
+      if (cancelled) return;
+      setHazardStates((hazardRes.data as HazardStateRow[] | null) ?? []);
+      setHealthRisks(
+        ((riskRes.data as HealthRiskRow[] | null) ?? []).sort(
+          (a, b) => LEVEL_SEVERITY[b.risk_level] - LEVEL_SEVERITY[a.risk_level],
+        ),
+      );
+      setLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [region]);
+
+  const rainfallSource = hazardStates.find(
+    (h) => h.raw_data?.daily?.precipitation_sum?.length,
+  );
+
+  return (
+    <Sheet open={region !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>
+            {region ? (lang === "so" ? region.name_so : region.name_en) : ""}
+          </SheetTitle>
+          <SheetDescription>{t.panel.title}</SheetDescription>
+        </SheetHeader>
+
+        <div className="flex flex-col gap-4 px-4 pb-6">
+          <section>
+            <h3 className="mb-2 text-sm font-medium text-muted-foreground">
+              {t.panel.currentLevels}
+            </h3>
+            {loading ? (
+              <div className="flex gap-2">
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-6 w-24" />
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {HAZARD_TYPES.map((hazardType) => {
+                  const state = hazardStates.find((h) => h.hazard === hazardType);
+                  return (
+                    <Badge
+                      key={hazardType}
+                      variant="secondary"
+                      className={state ? LEVEL_BADGE_CLASSES[state.level] : LEVEL_BADGE_CLASSES.none}
+                    >
+                      {t.hazard[hazardType]}: {state ? t.level[state.level] : t.level.none}
+                    </Badge>
+                  );
+                })}
+              </div>
+            )}
+            {!loading &&
+              hazardStates.some((h) => h.confidence) &&
+              hazardStates.map((h) =>
+                h.confidence ? (
+                  <p key={h.id} className="mt-1.5 text-xs text-muted-foreground">
+                    {t.hazard[h.hazard]} — {t.panel.confidence}: {h.confidence}
+                    {h.reasoning ? ` — ${h.reasoning}` : ""}
+                  </p>
+                ) : null,
+              )}
+          </section>
+
+          <Separator />
+
+          <section>
+            <h3 className="mb-2 text-sm font-medium text-muted-foreground">
+              {t.panel.rainfallTitle}
+            </h3>
+            {loading ? (
+              <Skeleton className="h-16 w-full" />
+            ) : rainfallSource?.raw_data?.daily?.precipitation_sum ? (
+              <Sparkline
+                values={rainfallSource.raw_data.daily.precipitation_sum}
+                labels={rainfallSource.raw_data.daily.time ?? []}
+                unit={t.panel.rainfallUnit}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">{t.map.noData}</p>
+            )}
+          </section>
+
+          <Separator />
+
+          <section>
+            <h3 className="mb-2 text-sm font-medium text-muted-foreground">
+              {t.panel.healthImpactsTitle}
+            </h3>
+            {loading ? (
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-20 w-full" />
+              </div>
+            ) : healthRisks.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t.panel.noHealthImpacts}</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {healthRisks.map((risk) => (
+                  <Card key={risk.id} className="gap-2 py-3">
+                    <CardHeader className="px-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <CardTitle className="text-sm">{risk.disease}</CardTitle>
+                        <Badge variant="secondary" className={LEVEL_BADGE_CLASSES[risk.risk_level]}>
+                          {t.level[risk.risk_level]}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="px-3 text-xs text-muted-foreground">
+                      <p>
+                        {t.panel.windowLabel}: {risk.window_start} → {risk.window_end}
+                      </p>
+                      <p className="mt-1">{risk.rationale}</p>
+                      {risk.cited_rule_codes.length > 0 && (
+                        <p className="mt-1 font-mono text-[11px]">
+                          {risk.cited_rule_codes.join(", ")}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

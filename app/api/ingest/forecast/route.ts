@@ -1,0 +1,278 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  getWoredaCentroids,
+  fetchForecast,
+  summarizeForecast,
+  type WoredaCentroid,
+} from "@/lib/data-sources/openMeteo";
+import { interpretHazard } from "@/lib/ai/interpret";
+import { anticipateHealthRisks } from "@/lib/ai/anticipate";
+import type { ImpactRuleRow } from "@/lib/ai/validators";
+
+export const maxDuration = 300;
+
+// Woredas are processed in bounded-concurrency batches rather than one at a
+// time -- at ~5s/woreda sequential (forecast fetch + up to 2 OpenAI calls),
+// 100 woredas doesn't fit inside maxDuration. 10 in parallel per batch was
+// picked as a starting point, not measured against a rate-limit ceiling.
+const BATCH_SIZE = 10;
+
+type IngestResult =
+  | { region_id: string; status: "ok"; hazard_state_id: string; health_risks_inserted: number; escalated_health_risks: number }
+  | { region_id: string; status: "escalated_interpret" }
+  | { region_id: string; status: "hazard_state_insert_failed" | "health_risks_insert_failed"; error: string }
+  | { region_id: string; status: "error"; error: string };
+
+type Failure = Extract<IngestResult, { error: string }>;
+
+function isFailure(result: IngestResult): result is Failure {
+  return (
+    result.status === "error" ||
+    result.status === "hazard_state_insert_failed" ||
+    result.status === "health_risks_insert_failed"
+  );
+}
+
+function addWeeksAsDate(base: Date, weeks: number): string {
+  const d = new Date(base.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+/** One woreda's full interpret -> anticipate -> insert pipeline. Never throws -- every failure mode is returned as a result so one bad woreda can't take its batch down. */
+async function processWoreda(
+  supabase: ReturnType<typeof createAdminClient>,
+  woreda: WoredaCentroid,
+  rules: ImpactRuleRow[],
+): Promise<IngestResult> {
+  try {
+    const raw = await fetchForecast(woreda.lat, woreda.lon);
+    const summary = summarizeForecast(raw);
+
+    const interpretation = await interpretHazard({
+      regionId: woreda.region_id,
+      regionName: woreda.name_en,
+      forecastSummary: summary,
+    });
+
+    if (interpretation.status === "escalated") {
+      return { region_id: woreda.region_id, status: "escalated_interpret" };
+    }
+
+    const { assessment } = interpretation;
+    const needsReview = assessment.confidence === "low" || assessment.level === "emergency";
+    const validFrom = new Date();
+    const validTo = new Date(validFrom.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+    const { data: hazardState, error: hazardError } = await supabase
+      .from("hazard_states")
+      .insert({
+        region_id: woreda.region_id,
+        hazard: assessment.hazard,
+        level: assessment.level,
+        confidence: assessment.confidence,
+        reasoning: assessment.reasoning,
+        source: "ai",
+        valid_from: validFrom.toISOString(),
+        valid_to: validTo.toISOString(),
+        raw_data: raw,
+        needs_review: needsReview,
+      })
+      .select("id, valid_from")
+      .single();
+
+    if (hazardError || !hazardState) {
+      return {
+        region_id: woreda.region_id,
+        status: "hazard_state_insert_failed",
+        error: hazardError?.message ?? "no row returned",
+      };
+    }
+
+    const relevantRules = rules.filter(
+      (rule) => rule.hazard === assessment.hazard || rule.hazard === "any",
+    );
+
+    const anticipation = await anticipateHealthRisks({
+      regionId: woreda.region_id,
+      regionName: woreda.name_en,
+      hazardAssessment: assessment,
+      rules: relevantRules,
+    });
+
+    const baseDate = new Date(hazardState.valid_from as string);
+    const rowsToInsert = anticipation.accepted.map((risk) => ({
+      region_id: woreda.region_id,
+      disease: risk.disease,
+      risk_level: risk.risk_level,
+      window_start: addWeeksAsDate(baseDate, risk.window_start_weeks),
+      window_end: addWeeksAsDate(baseDate, risk.window_end_weeks),
+      derived_from_hazard_id: hazardState.id,
+      rationale: risk.rationale,
+      cited_rule_codes: risk.cited_rule_codes,
+      needs_review: needsReview || risk.risk_level === "emergency",
+    }));
+
+    if (rowsToInsert.length > 0) {
+      const { error: healthRiskError } = await supabase
+        .from("health_risks")
+        .insert(rowsToInsert);
+      if (healthRiskError) {
+        return {
+          region_id: woreda.region_id,
+          status: "health_risks_insert_failed",
+          error: healthRiskError.message,
+        };
+      }
+    }
+
+    return {
+      region_id: woreda.region_id,
+      status: "ok",
+      hazard_state_id: hazardState.id as string,
+      health_risks_inserted: rowsToInsert.length,
+      escalated_health_risks: anticipation.escalatedCount,
+    };
+  } catch (err) {
+    return {
+      region_id: woreda.region_id,
+      status: "error",
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function GET(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret) {
+    const auth = request.headers.get("authorization");
+    if (auth !== `Bearer ${cronSecret}`) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+  }
+
+  // Scopes the run to one zone's ~9-14 woredas instead of all 100 -- see
+  // vercel.json, which registers 11 staggered cron entries (one per zone)
+  // instead of one run against every woreda.
+  const zone = new URL(request.url).searchParams.get("zone") ?? undefined;
+
+  const supabase = createAdminClient();
+  const startedAt = new Date();
+
+  const { data: rules, error: rulesError } = await supabase
+    .from("impact_rules")
+    .select("code, hazard, lead_time_weeks");
+  if (rulesError) {
+    return NextResponse.json({ error: rulesError.message }, { status: 500 });
+  }
+
+  const woredas = await getWoredaCentroids(supabase, zone);
+  if (woredas.length === 0) {
+    return NextResponse.json(
+      { error: zone ? `No woredas found for zone "${zone}"` : "No woredas found" },
+      { status: 400 },
+    );
+  }
+
+  const { data: run, error: runError } = await supabase
+    .from("ingestion_runs")
+    .insert({
+      started_at: startedAt.toISOString(),
+      total_woredas: woredas.length,
+      zone: zone ?? null,
+    })
+    .select("id")
+    .single();
+  if (runError || !run) {
+    return NextResponse.json(
+      { error: runError?.message ?? "failed to create ingestion_runs row" },
+      { status: 500 },
+    );
+  }
+  const runId = run.id as string;
+
+  const results: IngestResult[] = [];
+  let succeededCount = 0;
+  let failedCount = 0;
+
+  for (const batch of chunk(woredas, BATCH_SIZE)) {
+    const settled = await Promise.allSettled(
+      batch.map((woreda) => processWoreda(supabase, woreda, rules as ImpactRuleRow[])),
+    );
+    const batchResults: IngestResult[] = settled.map((outcome, i) => {
+      if (outcome.status === "fulfilled") {
+        return outcome.value;
+      }
+      // processWoreda catches everything internally, so this should be
+      // unreachable -- guarded anyway so a surprise rejection can't drop a
+      // woreda from the run's accounting.
+      return {
+        region_id: batch[i].region_id,
+        status: "error",
+        error: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
+      };
+    });
+    results.push(...batchResults);
+
+    const batchFailures = batchResults.filter(isFailure);
+    if (batchFailures.length > 0) {
+      await supabase.from("ingestion_errors").insert(
+        batchFailures.map((f) => ({
+          run_id: runId,
+          region_id: f.region_id,
+          error: f.error,
+        })),
+      );
+    }
+
+    succeededCount += batchResults.filter((r) => r.status === "ok").length;
+    failedCount += batchFailures.length;
+
+    // Heartbeat: persisted after every batch, not just at the end, so a run
+    // killed mid-batch by the 300s timeout still leaves a readable partial
+    // record (finished_at stays null, but succeeded/failed counts and the
+    // heartbeat timestamp show how far it got and when it stopped).
+    await supabase
+      .from("ingestion_runs")
+      .update({
+        succeeded_count: succeededCount,
+        failed_count: failedCount,
+        heartbeat_at: new Date().toISOString(),
+      })
+      .eq("id", runId);
+  }
+
+  const finishedAt = new Date();
+
+  await supabase
+    .from("ingestion_runs")
+    .update({
+      finished_at: finishedAt.toISOString(),
+      succeeded_count: succeededCount,
+      failed_count: failedCount,
+      heartbeat_at: finishedAt.toISOString(),
+    })
+    .eq("id", runId);
+
+  return NextResponse.json({
+    processed: woredas.length,
+    run: {
+      id: runId,
+      zone: zone ?? null,
+      startedAt: startedAt.toISOString(),
+      finishedAt: finishedAt.toISOString(),
+      wallClockMs: finishedAt.getTime() - startedAt.getTime(),
+      succeeded: succeededCount,
+      failed: failedCount,
+    },
+    results,
+  });
+}
