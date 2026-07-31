@@ -88,6 +88,12 @@ export function HazardMap({
       firstFeatureHasGeometry: !!data.features[0]?.geometry,
     });
 
+    const containerRect = containerRef.current.getBoundingClientRect();
+    debugLog("container_size_before_construct", {
+      width: containerRect.width,
+      height: containerRect.height,
+    });
+
     const map = new MapLibreMap({
       container: containerRef.current,
       style: {
@@ -116,6 +122,10 @@ export function HazardMap({
 
     debugLog("map_constructed", {
       isStyleLoaded: map.isStyleLoaded(),
+      boundsAfterConstruct: map.getBounds().toArray(),
+      zoomAfterConstruct: map.getZoom(),
+      centerAfterConstruct: map.getCenter().toArray(),
+      canvasSize: { width: map.getCanvas().width, height: map.getCanvas().height },
     });
 
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
@@ -124,6 +134,8 @@ export function HazardMap({
       debugLog("load_event_fired", {
         featureCountAtLoad: data.features.length,
         isStyleLoaded: map.isStyleLoaded(),
+        boundsAtLoad: map.getBounds().toArray(),
+        zoomAtLoad: map.getZoom(),
       });
 
       try {
@@ -204,9 +216,17 @@ export function HazardMap({
           hasCoords = true;
         }
       }
+      debugLog("computed_data_driven_bounds", {
+        hasCoords,
+        computedBounds: hasCoords ? bounds.toArray() : null,
+      });
       if (hasCoords) {
         map.fitBounds(bounds, { padding: 24, duration: 0 });
       }
+      debugLog("bounds_after_fitBounds_call", {
+        boundsNow: map.getBounds().toArray(),
+        zoomNow: map.getZoom(),
+      });
 
       map.on("click", "woreda-fill", (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0];

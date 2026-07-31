@@ -18,6 +18,7 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "public/maplibre-gl-worker.mjs",
+      "public/maplibre-gl-shared.mjs",
     ],
   },
   {
