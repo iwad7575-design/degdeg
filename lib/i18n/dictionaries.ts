@@ -65,6 +65,7 @@ export type Dictionary = {
     send: string;
     sending: string;
     emptyState: string;
+    exampleQuestions: string[];
     sourcesLabel: string;
     errorMessage: string;
   };
@@ -189,7 +190,12 @@ const so: Dictionary = {
     placeholder: "Weydii su'aal protocol caafimaad oo ku saabsan...",
     send: "Dir",
     sending: "Waa la diraayaa...",
-    emptyState: "Weydii su'aal, tusaale: Waa maxay tallaabooyinka ugu horreeya ee daaweynta AWD?",
+    emptyState: "Weydii su'aal protocol caafimaad oo ku saabsan, tusaale ahaan:",
+    exampleQuestions: [
+      "Waa maxay tallaabooyinka ugu horreeya ee daaweynta AWD?",
+      "Waa maxay calaamadaha nafiisnimada carruurta (malnutrition)?",
+      "Waa maxay calaamadaha kolerada ee la baarayo?",
+    ],
     sourcesLabel: "Ilaha",
     errorMessage: "Wax baa qaldamay. Fadlan mar kale isku day.",
   },
@@ -319,7 +325,12 @@ const en: Dictionary = {
     placeholder: "Ask a health protocol question...",
     send: "Send",
     sending: "Sending...",
-    emptyState: "Ask a question, e.g. \"What are the first steps in treating AWD?\"",
+    emptyState: "Ask a health protocol question, for example:",
+    exampleQuestions: [
+      "What are the first steps in treating AWD?",
+      "What are the signs of child malnutrition?",
+      "What are the warning signs of cholera?",
+    ],
     sourcesLabel: "Sources",
     errorMessage: "Something went wrong. Please try again.",
   },
