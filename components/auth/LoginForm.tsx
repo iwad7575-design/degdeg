@@ -38,21 +38,31 @@ function LoginFormContent({ redirectTo }: { redirectTo: string }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-4">
-      <div className="absolute right-4 top-4">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-4">
+      <div className="absolute top-4 right-4">
         <LanguageToggle />
       </div>
-      <Card className="w-full max-w-sm">
+
+      <div className="flex flex-col items-center gap-1">
+        <span className="font-heading text-xl font-semibold text-foreground">{t.appName}</span>
+        <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
+          SHIFA
+        </span>
+      </div>
+
+      <Card className="w-full max-w-sm shadow-sm">
         <CardHeader>
-          <CardTitle>{t.auth.title}</CardTitle>
+          <CardTitle className="font-heading">{t.auth.title}</CardTitle>
         </CardHeader>
         <CardContent>
           {status === "sent" ? (
-            <p className="text-sm text-muted-foreground">{t.auth.checkEmail}</p>
+            <p className="text-sm text-muted-foreground" role="status">
+              {t.auth.checkEmail}
+            </p>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="email" className="text-sm font-medium">
+                <label htmlFor="email" className="text-sm font-medium text-foreground">
                   {t.auth.emailLabel}
                 </label>
                 <Input
@@ -65,11 +75,13 @@ function LoginFormContent({ redirectTo }: { redirectTo: string }) {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
-              <Button type="submit" disabled={status === "sending"}>
+              <Button type="submit" className="h-11" disabled={status === "sending"}>
                 {status === "sending" ? t.auth.sending : t.auth.sendLink}
               </Button>
               {status === "error" && (
-                <p className="text-sm text-red-600 dark:text-red-400">{errorMessage}</p>
+                <p className="text-sm text-destructive" role="alert">
+                  {errorMessage}
+                </p>
               )}
             </form>
           )}
