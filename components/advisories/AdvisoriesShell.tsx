@@ -2,13 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileEdit } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -182,15 +181,17 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
         <p className="text-sm text-muted-foreground">...</p>
       ) : rows.length > 0 ? (
         <>
-          <div>
-            {isPublished ? (
-              <Badge variant="secondary" className="bg-success/15 text-success dark:bg-success/20">
-                {t.advisories.publishedBadge}
-              </Badge>
-            ) : isDraft ? (
-              <Badge variant="secondary">{t.advisories.draftBadge}</Badge>
-            ) : null}
-          </div>
+          {isPublished ? (
+            <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2.5 text-sm font-medium text-success">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+              {t.advisories.publishedBanner}
+            </div>
+          ) : isDraft ? (
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2.5 text-sm font-medium text-muted-foreground">
+              <FileEdit className="h-4 w-4 shrink-0" aria-hidden />
+              {t.advisories.draftBanner}
+            </div>
+          ) : null}
 
           <Tabs value={format} onValueChange={(v) => setFormat(v as AdvisoryFormat)}>
             <TabsList>
@@ -245,10 +246,10 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
             <p className="text-sm text-muted-foreground">{t.advisories.approveWrongRegion}</p>
           ) : (
             isDraft && (
-              <Card>
+              <Card className="border-brand-accent/40 bg-accent/20 shadow-sm">
                 <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
                   <div className="flex flex-1 flex-col gap-1.5">
-                    <label htmlFor="approverName" className="text-sm font-medium">
+                    <label htmlFor="approverName" className="text-sm font-medium text-foreground">
                       {t.advisories.approverNameLabel}
                     </label>
                     <Input
@@ -258,7 +259,12 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
                       placeholder={t.advisories.approverNamePlaceholder}
                     />
                   </div>
-                  <Button className="h-11" onClick={handleApprove} disabled={approving || !approverName.trim()}>
+                  <Button
+                    size="lg"
+                    className="h-11"
+                    onClick={handleApprove}
+                    disabled={approving || !approverName.trim()}
+                  >
                     {approving ? t.advisories.approving : t.advisories.approveButton}
                   </Button>
                 </CardContent>

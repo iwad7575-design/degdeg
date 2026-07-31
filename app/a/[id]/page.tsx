@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { CalendarDays, CheckCircle2, FileQuestion, ShieldCheck, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { dictionaries, type Language } from "@/lib/i18n/dictionaries";
 import { NotConfigured } from "@/components/NotConfigured";
+import { PrintButton } from "@/components/advisories/PrintButton";
 import type { AdvisoryFormat } from "@/lib/ai/advisory";
 
 type AdvisoryRow = {
@@ -40,6 +42,7 @@ export default async function PublicAdvisoryPage({
   if (!advisory) {
     return (
       <div className="flex h-dvh flex-col items-center justify-center gap-2 p-6 text-center">
+        <FileQuestion className="mb-1 h-8 w-8 text-muted-foreground" aria-hidden />
         <p className="text-sm text-muted-foreground">{dictionaries.so.publicAdvisory.notFound}</p>
         <p className="text-sm text-muted-foreground">{dictionaries.en.publicAdvisory.notFound}</p>
       </div>
@@ -68,43 +71,78 @@ export default async function PublicAdvisoryPage({
         ? "formatRadio"
         : "formatMemo"
   ];
+  const publishedDate = new Date(advisory.published_at).toLocaleDateString(
+    advisory.lang === "so" ? "so" : "en",
+    { year: "numeric", month: "long", day: "numeric" },
+  );
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 p-4">
-      <header className="flex items-center justify-between gap-3">
-        <Link href="/" className="text-sm font-semibold">
-          {t.appName}
+    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 p-4 sm:p-6 print:p-0">
+      <header className="flex items-center justify-between gap-3 print:hidden">
+        <Link
+          href="/"
+          className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span className="font-heading text-base font-semibold text-foreground">{t.appName}</span>
+          <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
+            SHIFA
+          </span>
         </Link>
-        {sibling && (
-          <Link href={`/a/${sibling.id}`} className="text-xs font-medium text-primary underline">
-            {t.publicAdvisory.switchLanguage}
-          </Link>
-        )}
+        <div className="flex items-center gap-3">
+          {sibling && (
+            <Link
+              href={`/a/${sibling.id}`}
+              className="rounded-sm text-xs font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t.publicAdvisory.switchLanguage}
+            </Link>
+          )}
+          <PrintButton label={t.publicAdvisory.printLabel} />
+        </div>
       </header>
 
-      <div>
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">{formatLabel}</p>
-        {regionName && <h1 className="text-lg font-semibold">{regionName}</h1>}
-      </div>
+      {/* Printable card: an official masthead, the advisory text, and a
+          metadata footer -- the whole point is that this can be forwarded
+          or printed and still reads as a legitimate, attributable document. */}
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm print:rounded-none print:border-2 print:shadow-none">
+        <div className="flex items-center justify-between gap-3 border-b border-border bg-primary px-5 py-3 text-primary-foreground print:bg-transparent print:text-foreground">
+          <span className="font-heading text-sm font-semibold">{t.appName} · SHIFA</span>
+          <span className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium print:border print:border-foreground print:bg-transparent">
+            <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden />
+            {t.publicAdvisory.officialLabel}
+          </span>
+        </div>
 
-      <div className="rounded-md border bg-muted/30 p-4">
-        <p className="whitespace-pre-wrap text-sm">{advisory.content}</p>
-      </div>
+        <div className="flex flex-col gap-1 px-5 pt-5">
+          <p className="text-xs font-medium tracking-wide text-brand-accent uppercase">{formatLabel}</p>
+          {regionName && (
+            <h1 className="font-heading text-xl font-semibold text-foreground">{regionName}</h1>
+          )}
+        </div>
 
-      <footer className="flex flex-col gap-1 text-xs text-muted-foreground">
-        <p>
-          {t.publicAdvisory.publishedOn}:{" "}
-          {new Date(advisory.published_at).toLocaleDateString(advisory.lang === "so" ? "so" : "en", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
-        </p>
-        {advisory.approved_by_name && <p>{advisory.approved_by_name}</p>}
-        <p>
-          {t.publicAdvisory.generatedBy}: {advisory.generated_by}
-        </p>
-      </footer>
+        <div className="px-5 py-5">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+            {advisory.content}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1.5 border-t border-border bg-muted/40 px-5 py-4 text-xs text-muted-foreground print:bg-transparent">
+          <p className="flex items-center gap-1.5">
+            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            {t.publicAdvisory.publishedOn}: {publishedDate}
+          </p>
+          {advisory.approved_by_name && (
+            <p className="flex items-center gap-1.5 font-medium text-success">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {t.publicAdvisory.approvedByLabel}: {advisory.approved_by_name}
+            </p>
+          )}
+          <p className="flex items-center gap-1.5">
+            <User className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            {t.publicAdvisory.generatedBy}: {advisory.generated_by}
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
