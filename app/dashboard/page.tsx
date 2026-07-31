@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth/session";
-import { maxLevel, type HazardLevel } from "@/lib/hazard-levels";
+import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotConfigured } from "@/components/NotConfigured";
 import type { WoredaProperties } from "@/components/dashboard/HazardMap";
@@ -14,7 +14,7 @@ type RegionGeoJsonRow = {
 
 type LatestHazardRow = {
   region_id: string;
-  hazard: "drought" | "flood";
+  hazard: HazardType;
   level: HazardLevel;
 };
 
@@ -33,11 +33,15 @@ export default async function DashboardPage() {
     supabase.from("latest_hazard_states").select("region_id, hazard, level"),
   ]);
 
-  const levelsByRegion = new Map<string, HazardLevel[]>();
+  // Per-hazard breakdown (not just the combined max) so the map hover
+  // tooltip can show "Drought: Warning, Flood: Watch" when a woreda has
+  // both, rather than only the single collapsed severity the choropleth
+  // fill color represents.
+  const hazardLevelsByRegion = new Map<string, Partial<Record<HazardType, HazardLevel>>>();
   for (const row of (hazardStates ?? []) as LatestHazardRow[]) {
-    const existing = levelsByRegion.get(row.region_id) ?? [];
-    existing.push(row.level);
-    levelsByRegion.set(row.region_id, existing);
+    const existing = hazardLevelsByRegion.get(row.region_id) ?? {};
+    existing[row.hazard] = row.level;
+    hazardLevelsByRegion.set(row.region_id, existing);
   }
 
   const features: GeoJSON.Feature<
@@ -45,16 +49,24 @@ export default async function DashboardPage() {
     WoredaProperties
   >[] = ((regions ?? []) as RegionGeoJsonRow[])
     .filter((region) => region.geom !== null)
-    .map((region) => ({
-      type: "Feature",
-      geometry: region.geom as GeoJSON.Polygon | GeoJSON.MultiPolygon,
-      properties: {
-        region_id: region.id,
-        name_so: region.name_so,
-        name_en: region.name_en,
-        level: maxLevel(levelsByRegion.get(region.id) ?? []),
-      },
-    }));
+    .map((region) => {
+      const byHazard = hazardLevelsByRegion.get(region.id) ?? {};
+      return {
+        type: "Feature",
+        // Required for MapLibre's setFeatureState (map hover highlight) --
+        // must be a plain feature-level id, not nested under properties.
+        id: region.id,
+        geometry: region.geom as GeoJSON.Polygon | GeoJSON.MultiPolygon,
+        properties: {
+          region_id: region.id,
+          name_so: region.name_so,
+          name_en: region.name_en,
+          level: maxLevel(Object.values(byHazard)),
+          droughtLevel: byHazard.drought ?? null,
+          floodLevel: byHazard.flood ?? null,
+        },
+      };
+    });
 
   const data: GeoJSON.FeatureCollection<
     GeoJSON.Polygon | GeoJSON.MultiPolygon,

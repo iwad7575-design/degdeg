@@ -21,7 +21,7 @@ export function Sparkline({ values, labels, unit, width = 280, height = 64 }: Sp
       height={height}
       role="img"
       aria-label={`Rainfall forecast: ${values.map((v, i) => `${labels[i]} ${v}${unit}`).join(", ")}`}
-      className="text-sky-500"
+      className="text-brand-accent"
     >
       {values.map((value, i) => {
         const barHeight = (value / max) * (height - 12);

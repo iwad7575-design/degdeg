@@ -7,6 +7,8 @@ import { classifyOutcome } from "@/lib/ai/validators";
 import {
   HAZARD_TYPES,
   LEVEL_BADGE_CLASSES,
+  LEVEL_COLORS,
+  LEVEL_ICONS,
   LEVEL_SEVERITY,
   type HazardLevel,
   type HazardType,
@@ -147,13 +149,13 @@ export function RegionPanel({
     <Sheet open={region !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>
+          <SheetTitle className="font-heading">
             {region ? (lang === "so" ? region.name_so : region.name_en) : ""}
           </SheetTitle>
           <SheetDescription>{t.panel.title}</SheetDescription>
         </SheetHeader>
 
-        <div className="flex flex-col gap-4 px-4 pb-6">
+        <div className="flex flex-col gap-5 px-4 pb-6">
           <section>
             <h3 className="mb-2 text-sm font-medium text-muted-foreground">
               {t.panel.currentLevels}
@@ -167,13 +169,16 @@ export function RegionPanel({
               <div className="flex flex-wrap gap-2">
                 {HAZARD_TYPES.map((hazardType) => {
                   const state = hazardStates.find((h) => h.hazard === hazardType);
+                  const level = state?.level ?? "none";
+                  const Icon = LEVEL_ICONS[level];
                   return (
                     <Badge
                       key={hazardType}
                       variant="secondary"
-                      className={state ? LEVEL_BADGE_CLASSES[state.level] : LEVEL_BADGE_CLASSES.none}
+                      className={`gap-1 py-1 ${LEVEL_BADGE_CLASSES[level]}`}
                     >
-                      {t.hazard[hazardType]}: {state ? t.level[state.level] : t.level.none}
+                      <Icon className="h-3 w-3 shrink-0" aria-hidden />
+                      {t.hazard[hazardType]}: {t.level[level]}
                     </Badge>
                   );
                 })}
@@ -225,29 +230,40 @@ export function RegionPanel({
               <p className="text-sm text-muted-foreground">{t.panel.noHealthImpacts}</p>
             ) : (
               <div className="flex flex-col gap-2">
-                {healthRisks.map((risk) => (
-                  <Card key={risk.id} className="gap-2 py-3">
-                    <CardHeader className="px-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <CardTitle className="text-sm">{risk.disease}</CardTitle>
-                        <Badge variant="secondary" className={LEVEL_BADGE_CLASSES[risk.risk_level]}>
-                          {t.level[risk.risk_level]}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="px-3 text-xs text-muted-foreground">
-                      <p>
-                        {t.panel.windowLabel}: {risk.window_start} → {risk.window_end}
-                      </p>
-                      <p className="mt-1">{risk.rationale}</p>
-                      {risk.cited_rule_codes.length > 0 && (
-                        <p className="mt-1 font-mono text-[11px]">
-                          {risk.cited_rule_codes.join(", ")}
+                {healthRisks.map((risk) => {
+                  const Icon = LEVEL_ICONS[risk.risk_level];
+                  return (
+                    <Card
+                      key={risk.id}
+                      className="gap-2 border-l-4 py-3"
+                      style={{ borderLeftColor: LEVEL_COLORS[risk.risk_level] }}
+                    >
+                      <CardHeader className="px-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <CardTitle className="text-sm leading-snug">{risk.disease}</CardTitle>
+                          <Badge
+                            variant="secondary"
+                            className={`shrink-0 gap-1 py-1 ${LEVEL_BADGE_CLASSES[risk.risk_level]}`}
+                          >
+                            <Icon className="h-3 w-3 shrink-0" aria-hidden />
+                            {t.level[risk.risk_level]}
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="px-3 text-xs text-muted-foreground">
+                        <p>
+                          {t.panel.windowLabel}: {risk.window_start} → {risk.window_end}
                         </p>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
+                        <p className="mt-1 leading-relaxed">{risk.rationale}</p>
+                        {risk.cited_rule_codes.length > 0 && (
+                          <p className="mt-1.5 font-mono text-[11px] text-muted-foreground/80">
+                            {risk.cited_rule_codes.join(", ")}
+                          </p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </section>

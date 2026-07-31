@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Map as MapLibreMap,
   NavigationControl,
@@ -9,7 +9,8 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { LEVEL_COLORS } from "@/lib/hazard-levels";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { LEVEL_COLORS, LEVEL_ICONS, type HazardLevel } from "@/lib/hazard-levels";
 import type { SelectedRegion } from "./RegionPanel";
 
 // maplibre-gl locates its own GeoJSON-parsing worker script via
@@ -32,12 +33,23 @@ export type WoredaProperties = {
   name_so: string;
   name_en: string;
   level: keyof typeof LEVEL_COLORS;
+  droughtLevel: HazardLevel | null;
+  floodLevel: HazardLevel | null;
 };
 
 type WoredaFeatureCollection = GeoJSON.FeatureCollection<
   GeoJSON.Polygon | GeoJSON.MultiPolygon,
   WoredaProperties
 >;
+
+type HoverInfo = {
+  name: string;
+  droughtLevel: HazardLevel | null;
+  floodLevel: HazardLevel | null;
+  /** Container-relative pixel position, used to position the floating tooltip. */
+  x: number;
+  y: number;
+};
 
 // Real Somali Region bounding box (st_extent over regions where level='region'
 // in the production DB) -- used as the initial view so the map opens on the
@@ -64,10 +76,17 @@ export function HazardMap({
   data: WoredaFeatureCollection;
   onSelectRegion: (region: SelectedRegion) => void;
 }) {
+  const { lang, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectRegionRef = useRef(onSelectRegion);
   onSelectRegionRef.current = onSelectRegion;
+  const [hover, setHover] = useState<HoverInfo | null>(null);
+  // Hover tooltip text needs the current language at the time of the
+  // MapLibre event handler's closure, without re-registering the handler
+  // (and re-mounting the whole map) every time the user flips the toggle.
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -115,7 +134,12 @@ export function HazardMap({
             LEVEL_COLORS.emergency,
             LEVEL_COLORS.none,
           ],
-          "fill-opacity": 0.65,
+          "fill-opacity": [
+            "case",
+            ["boolean", ["feature-state", "hover"], false],
+            0.8,
+            0.65,
+          ],
         },
       });
 
@@ -124,6 +148,19 @@ export function HazardMap({
         type: "line",
         source: "woredas",
         paint: { "line-color": "#3f3f46", "line-width": 1 },
+      });
+
+      // Hover-only highlight ring, driven by feature-state -- kept as a
+      // separate layer on top rather than modifying woreda-line so the
+      // always-visible boundary styling can never regress.
+      map.addLayer({
+        id: "woreda-hover-outline",
+        type: "line",
+        source: "woredas",
+        paint: {
+          "line-color": "#0369a1",
+          "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 0],
+        },
       });
 
       const bounds = new LngLatBounds();
@@ -139,6 +176,58 @@ export function HazardMap({
         map.fitBounds(bounds, { padding: 24, duration: 0 });
       }
 
+      let hoveredId: string | number | undefined;
+
+      // Hover: name + level(s) tooltip and a highlight outline. Supplementary
+      // only -- click (below) stays the one path to the full detail panel,
+      // and MapLibre's mouse events simply never fire from touch taps, so
+      // this degrades to "no tooltip, click still works" automatically on
+      // touch devices rather than needing a separate code path.
+      map.on("mousemove", "woreda-fill", (e: MapLayerMouseEvent) => {
+        const feature = e.features?.[0];
+        if (!feature) return;
+
+        if (hoveredId !== undefined && hoveredId !== feature.id) {
+          map.setFeatureState({ source: "woredas", id: hoveredId }, { hover: false });
+        }
+        hoveredId = feature.id;
+        if (hoveredId !== undefined) {
+          map.setFeatureState({ source: "woredas", id: hoveredId }, { hover: true });
+        }
+
+        const props = feature.properties as WoredaProperties;
+        // Clamp so the tooltip (assume ~230x100px budget) stays inside the
+        // map container instead of overflowing off-screen near the edges --
+        // flips to the opposite side of the cursor when there's no room.
+        const rect = containerRef.current?.getBoundingClientRect();
+        const TOOLTIP_W = 230;
+        const TOOLTIP_H = 100;
+        const OFFSET = 14;
+        let x = e.point.x + OFFSET;
+        let y = e.point.y + OFFSET;
+        if (rect) {
+          if (x + TOOLTIP_W > rect.width) x = e.point.x - OFFSET - TOOLTIP_W;
+          if (y + TOOLTIP_H > rect.height) y = e.point.y - OFFSET - TOOLTIP_H;
+        }
+        setHover({
+          name: langRef.current === "so" ? props.name_so : props.name_en,
+          droughtLevel: props.droughtLevel,
+          floodLevel: props.floodLevel,
+          x,
+          y,
+        });
+        map.getCanvas().style.cursor = "pointer";
+      });
+
+      map.on("mouseleave", "woreda-fill", () => {
+        if (hoveredId !== undefined) {
+          map.setFeatureState({ source: "woredas", id: hoveredId }, { hover: false });
+        }
+        hoveredId = undefined;
+        setHover(null);
+        map.getCanvas().style.cursor = "";
+      });
+
       map.on("click", "woreda-fill", (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0];
         if (!feature) return;
@@ -149,13 +238,6 @@ export function HazardMap({
           name_en: props.name_en,
         });
       });
-
-      map.on("mouseenter", "woreda-fill", () => {
-        map.getCanvas().style.cursor = "pointer";
-      });
-      map.on("mouseleave", "woreda-fill", () => {
-        map.getCanvas().style.cursor = "";
-      });
     });
 
     return () => {
@@ -163,10 +245,61 @@ export function HazardMap({
       mapRef.current = null;
     };
     // Intentionally run once: `data` doesn't change after initial load in
-    // this MVP (no live re-fetch loop yet), and onSelectRegion is read via
-    // a ref so the map isn't torn down on every re-render.
+    // this MVP (no live re-fetch loop yet), and onSelectRegion/lang are read
+    // via refs so the map isn't torn down on every re-render or language
+    // toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <div ref={containerRef} className="h-full w-full" />;
+  return (
+    <div ref={containerRef} className="relative h-full w-full">
+      {hover && (
+        <div
+          className="pointer-events-none absolute z-20 flex max-w-56 flex-col gap-1 rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs text-popover-foreground shadow-lg backdrop-blur-sm"
+          style={{ left: hover.x, top: hover.y }}
+          role="status"
+        >
+          <p className="font-heading text-sm font-semibold">{hover.name}</p>
+          <HoverLevelRow
+            label={t.hazard.drought}
+            level={hover.droughtLevel}
+            noneLabel={t.level.none}
+          />
+          <HoverLevelRow
+            label={t.hazard.flood}
+            level={hover.floodLevel}
+            noneLabel={t.level.none}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HoverLevelRow({
+  label,
+  level,
+  noneLabel,
+}: {
+  label: string;
+  level: HazardLevel | null;
+  noneLabel: string;
+}) {
+  const { t } = useLanguage();
+  if (!level) {
+    return (
+      <p className="flex items-center gap-1.5 text-muted-foreground">
+        <span>{label}:</span>
+        <span>{noneLabel}</span>
+      </p>
+    );
+  }
+  const Icon = LEVEL_ICONS[level];
+  return (
+    <p className="flex items-center gap-1.5">
+      <span className="text-muted-foreground">{label}:</span>
+      <Icon className="h-3 w-3 shrink-0" style={{ color: LEVEL_COLORS[level] }} aria-hidden />
+      <span className="font-medium">{t.level[level]}</span>
+    </p>
+  );
 }

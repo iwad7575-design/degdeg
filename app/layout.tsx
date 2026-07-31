@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Lexend, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 import { ChunkReloadGuard } from "@/components/ChunkReloadGuard";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// "Corporate Trust" pairing (ui-ux-pro-max skill): Lexend is designed and
+// tested for reading-proficiency gains -- a deliberate choice for a
+// bilingual, mixed-literacy audience reading urgent health/climate
+// information, not just an aesthetic pick.
+const heading = Lexend({
+  variable: "--font-heading",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const body = Source_Sans_3({
+  variable: "--font-body",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -27,7 +33,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${heading.variable} ${body.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ChunkReloadGuard />

@@ -114,16 +114,18 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1">
           <Link
             href="/dashboard"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-            aria-label="Back"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            aria-label={t.panel.close}
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold">{t.advisories.title}</h1>
+            <h1 className="truncate font-heading text-lg font-semibold text-foreground">
+              {t.advisories.title}
+            </h1>
             <p className="truncate text-xs text-muted-foreground">{t.advisories.subtitle}</p>
           </div>
         </div>
@@ -135,7 +137,7 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex flex-1 flex-col gap-1.5">
-          <label htmlFor="region" className="text-sm font-medium">
+          <label htmlFor="region" className="text-sm font-medium text-foreground">
             {t.advisories.selectRegion}
           </label>
           <select
@@ -145,7 +147,7 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
               setRegionId(e.target.value);
               setMessage(null);
             }}
-            className="h-9 rounded-md border bg-background px-3 text-sm"
+            className="h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50"
           >
             {sortedWoredas.map((w) => (
               <option key={w.id} value={w.id}>
@@ -155,7 +157,7 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
           </select>
         </div>
         {isAdmin && (
-          <Button onClick={handleGenerate} disabled={generating || !regionId}>
+          <Button className="h-11" onClick={handleGenerate} disabled={generating || !regionId}>
             {generating
               ? t.advisories.generating
               : rows.length > 0
@@ -169,9 +171,8 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
 
       {message && (
         <p
-          className={`text-sm ${
-            message.kind === "error" ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400"
-          }`}
+          className={`text-sm ${message.kind === "error" ? "text-destructive" : "text-success"}`}
+          role={message.kind === "error" ? "alert" : "status"}
         >
           {message.text}
         </p>
@@ -183,7 +184,9 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
         <>
           <div>
             {isPublished ? (
-              <Badge variant="secondary">{t.advisories.publishedBadge}</Badge>
+              <Badge variant="secondary" className="bg-success/15 text-success dark:bg-success/20">
+                {t.advisories.publishedBadge}
+              </Badge>
             ) : isDraft ? (
               <Badge variant="secondary">{t.advisories.draftBadge}</Badge>
             ) : null}
@@ -255,7 +258,7 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
                       placeholder={t.advisories.approverNamePlaceholder}
                     />
                   </div>
-                  <Button onClick={handleApprove} disabled={approving || !approverName.trim()}>
+                  <Button className="h-11" onClick={handleApprove} disabled={approving || !approverName.trim()}>
                     {approving ? t.advisories.approving : t.advisories.approveButton}
                   </Button>
                 </CardContent>

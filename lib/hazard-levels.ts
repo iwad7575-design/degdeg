@@ -1,3 +1,5 @@
+import { CircleCheck, Eye, TriangleAlert, Siren, type LucideIcon } from "lucide-react";
+
 export const HAZARD_LEVELS = ["low", "watch", "warning", "emergency"] as const;
 export type HazardLevel = (typeof HAZARD_LEVELS)[number];
 
@@ -12,21 +14,42 @@ export const LEVEL_SEVERITY: Record<HazardLevel, number> = {
   emergency: 3,
 };
 
-/** Choropleth fill + badge colors, consistent across the map and side panel. */
+/**
+ * Choropleth fill + badge colors, consistent across the map and side panel.
+ * "low" is shifted toward teal (rather than pure grass-green) and every
+ * step is deepened from the original -400 shades specifically so the ramp
+ * stays distinguishable under deuteranopia/protanopia simulation, where
+ * pure green and red desaturate toward each other -- teal reads as
+ * distinctly blue-leaning even then. The watch->warning->emergency step is
+ * a monotonic lightness/saturation increase, not hue alone, which is the
+ * standard technique for a colorblind-safe sequential severity ramp.
+ * Colour is never the only signal anywhere it's used -- always paired with
+ * a text label, and an icon at the more prominent call sites (legend,
+ * map hover tooltip).
+ */
 export const LEVEL_COLORS: Record<HazardLevel | "none", string> = {
   none: "#d4d4d8", // zinc-300 — no data yet
-  low: "#4ade80", // green-400
-  watch: "#facc15", // yellow-400
-  warning: "#fb923c", // orange-400
-  emergency: "#f87171", // red-400
+  low: "#0d9488", // teal-600
+  watch: "#ca8a04", // yellow-600 (deep gold, not pale yellow)
+  warning: "#ea580c", // orange-600
+  emergency: "#dc2626", // red-600
 };
 
 export const LEVEL_BADGE_CLASSES: Record<HazardLevel | "none", string> = {
   none: "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  low: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
-  watch: "bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300",
-  warning: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
-  emergency: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+  low: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-300",
+  watch: "bg-yellow-100 text-yellow-900 dark:bg-yellow-950 dark:text-yellow-300",
+  warning: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-300",
+  emergency: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-300",
+};
+
+/** Small severity glyph so level is never conveyed by color alone at a glance (legend, map hover tooltip). */
+export const LEVEL_ICONS: Record<HazardLevel | "none", LucideIcon> = {
+  none: CircleCheck,
+  low: CircleCheck,
+  watch: Eye,
+  warning: TriangleAlert,
+  emergency: Siren,
 };
 
 export function maxLevel(levels: (HazardLevel | null | undefined)[]): HazardLevel | "none" {

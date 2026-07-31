@@ -12,7 +12,10 @@ export function UserMenu({ user }: { user: CurrentUser | null }) {
 
   if (!user) {
     return (
-      <Link href="/login" className="text-sm font-medium text-primary underline">
+      <Link
+        href="/login"
+        className="rounded-md text-sm font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         {t.auth.signIn}
       </Link>
     );
@@ -23,7 +26,7 @@ export function UserMenu({ user }: { user: CurrentUser | null }) {
       <span className="hidden max-w-32 truncate text-muted-foreground sm:inline">
         {user.email}
       </span>
-      <span className="rounded bg-muted px-1.5 py-0.5 font-medium whitespace-nowrap">
+      <span className="rounded bg-accent px-1.5 py-0.5 font-medium whitespace-nowrap text-accent-foreground">
         {t.auth.roles[user.role]}
       </span>
       <form action={signOut}>

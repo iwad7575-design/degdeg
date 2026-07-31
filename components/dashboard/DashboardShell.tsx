@@ -25,10 +25,10 @@ type WoredaFeatureCollection = GeoJSON.FeatureCollection<
 function DashboardHeader({ user }: { user: CurrentUser | null }) {
   const { t } = useLanguage();
   return (
-    <header className="flex flex-col gap-2 border-b bg-background px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <header className="flex flex-col gap-2 border-b border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="flex items-center justify-between gap-3">
         <Link href="/" className="min-w-0">
-          <h1 className="truncate text-lg font-semibold">{t.appName}</h1>
+          <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.appName}</h1>
           <p className="truncate text-xs text-muted-foreground">{t.tagline}</p>
         </Link>
         <div className="flex items-center gap-2 sm:hidden">
@@ -37,17 +37,26 @@ function DashboardHeader({ user }: { user: CurrentUser | null }) {
         </div>
       </div>
 
-      <nav className="flex items-center gap-3 overflow-x-auto text-sm whitespace-nowrap">
-        <Link href="/advisor" className="text-muted-foreground hover:text-foreground">
+      <nav className="flex items-center gap-4 overflow-x-auto text-sm whitespace-nowrap">
+        <Link
+          href="/advisor"
+          className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
           {t.nav.advisor}
         </Link>
         {hasRole(user, ["health_officer", "admin"]) && (
-          <Link href="/advisories" className="text-muted-foreground hover:text-foreground">
+          <Link
+            href="/advisories"
+            className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             {t.nav.advisories}
           </Link>
         )}
         {hasRole(user, ["admin"]) && (
-          <Link href="/admin/hazards" className="text-muted-foreground hover:text-foreground">
+          <Link
+            href="/admin/hazards"
+            className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             {t.nav.admin}
           </Link>
         )}
