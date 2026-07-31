@@ -81,7 +81,7 @@ function LandingContent({
   ];
 
   return (
-    <div className="theme-shifa flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
         <div className="min-w-0">
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.appName}</h1>
