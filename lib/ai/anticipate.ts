@@ -34,7 +34,9 @@ function buildPrompt(input: AnticipateInput): { system: string; user: string } {
     "- Every health risk you report MUST cite at least one rule code from the table in cited_rule_codes.",
     "- window_start_weeks/window_end_weeks MUST fall entirely within the lead_time_weeks range of at least one cited rule.",
     "- Never invent a rule code that is not in the table you were given.",
-    "- Never report a disease/outcome that isn't the outcome of a rule you cite.",
+    "- cited_rule_codes must contain ONLY rules whose own `outcome` field is the SAME condition as the `disease` you are reporting for that row. Map outcome -> rule one at a time: pick the disease/outcome first, then cite the specific rule(s) that describe that exact outcome. Never cite a rule whose outcome is a different disease just because it's also triggered by the same hazard -- e.g. if you are reporting a measles risk, cite only the rule about measles, never a scabies/trachoma or AWD rule just because it's also a drought rule.",
+    "- Do not bulk-cite multiple loosely related rules on one row 'to be safe'. Every rule code you cite is a claim that THAT SPECIFIC rule's outcome matches THIS SPECIFIC row's disease -- an unrelated citation is a fabrication, not extra grounding.",
+    "- If two rules genuinely share the same outcome (e.g. two malnutrition rules with different lead times), you may cite both -- but only when their outcomes actually match, not as a hedge.",
     "- If no rule plausibly applies given the hazard assessment, return an empty array rather than fabricating a risk.",
   ].join("\n");
 

@@ -21,7 +21,10 @@ import type { SelectedRegion } from "./RegionPanel";
 // source is permanently stuck "not loaded": no error, no idle event, no
 // rendered features, ever. Fixed by serving the worker bundle ourselves
 // (public/maplibre-gl-worker.mjs, copied from node_modules) and pointing
-// maplibre-gl at that known-good URL before constructing any Map.
+// maplibre-gl at that known-good URL before constructing any Map. The
+// worker's own static import of maplibre-gl-shared.mjs needed the same
+// treatment (public/maplibre-gl-shared.mjs) -- both files must stay in
+// sync with the installed maplibre-gl version if it's ever upgraded.
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
 export type WoredaProperties = {
@@ -44,19 +47,6 @@ const SOMALI_REGION_BOUNDS: [[number, number], [number, number]] = [
   [39.09, 3.41],
   [47.99, 11.10],
 ];
-
-// TEMPORARY diagnostic for the "no colored markers" investigation. Logs to
-// the browser console AND posts to /api/debug/hazard-map so the data is
-// visible server-side via `vercel logs` without needing devtools access.
-// Remove alongside app/api/debug/hazard-map/route.ts once resolved.
-function debugLog(stage: string, payload: unknown) {
-  console.log("[HazardMap]", stage, payload);
-  fetch("/api/debug/hazard-map", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ stage, payload, ts: Date.now() }),
-  }).catch(() => {});
-}
 
 function flattenCoords(
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
@@ -82,18 +72,6 @@ export function HazardMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
-    debugLog("props_received", {
-      featureCount: data.features.length,
-      firstFeatureProperties: data.features[0]?.properties ?? null,
-      firstFeatureHasGeometry: !!data.features[0]?.geometry,
-    });
-
-    const containerRect = containerRef.current.getBoundingClientRect();
-    debugLog("container_size_before_construct", {
-      width: containerRect.width,
-      height: containerRect.height,
-    });
-
     const map = new MapLibreMap({
       container: containerRef.current,
       style: {
@@ -114,98 +92,39 @@ export function HazardMap({
     });
     mapRef.current = map;
 
-    map.on("error", (e) => {
-      debugLog("map_error_event", {
-        message: e?.error?.message ?? String(e),
-      });
-    });
-
-    debugLog("map_constructed", {
-      isStyleLoaded: map.isStyleLoaded(),
-      boundsAfterConstruct: map.getBounds().toArray(),
-      zoomAfterConstruct: map.getZoom(),
-      centerAfterConstruct: map.getCenter().toArray(),
-      canvasSize: { width: map.getCanvas().width, height: map.getCanvas().height },
-    });
-
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
     map.on("load", () => {
-      debugLog("load_event_fired", {
-        featureCountAtLoad: data.features.length,
-        isStyleLoaded: map.isStyleLoaded(),
-        boundsAtLoad: map.getBounds().toArray(),
-        zoomAtLoad: map.getZoom(),
+      map.addSource("woredas", { type: "geojson", data });
+
+      map.addLayer({
+        id: "woreda-fill",
+        type: "fill",
+        source: "woredas",
+        paint: {
+          "fill-color": [
+            "match",
+            ["get", "level"],
+            "low",
+            LEVEL_COLORS.low,
+            "watch",
+            LEVEL_COLORS.watch,
+            "warning",
+            LEVEL_COLORS.warning,
+            "emergency",
+            LEVEL_COLORS.emergency,
+            LEVEL_COLORS.none,
+          ],
+          "fill-opacity": 0.65,
+        },
       });
 
-      try {
-        map.addSource("woredas", { type: "geojson", data });
-
-        map.addLayer({
-          id: "woreda-fill",
-          type: "fill",
-          source: "woredas",
-          paint: {
-            "fill-color": [
-              "match",
-              ["get", "level"],
-              "low",
-              LEVEL_COLORS.low,
-              "watch",
-              LEVEL_COLORS.watch,
-              "warning",
-              LEVEL_COLORS.warning,
-              "emergency",
-              LEVEL_COLORS.emergency,
-              LEVEL_COLORS.none,
-            ],
-            "fill-opacity": 0.65,
-          },
-        });
-
-        map.addLayer({
-          id: "woreda-line",
-          type: "line",
-          source: "woredas",
-          paint: { "line-color": "#3f3f46", "line-width": 1 },
-        });
-
-        debugLog("after_add_source_and_layers", {
-          sourceExists: !!map.getSource("woredas"),
-          fillLayerExists: !!map.getLayer("woreda-fill"),
-          lineLayerExists: !!map.getLayer("woreda-line"),
-          renderedFillFeatures: map.queryRenderedFeatures(undefined, {
-            layers: ["woreda-fill"],
-          }).length,
-          sourceFeaturesInView: map.querySourceFeatures("woredas").length,
-        });
-      } catch (err) {
-        debugLog("add_source_or_layer_threw", {
-          message: err instanceof Error ? err.message : String(err),
-        });
-      }
-
-      // GeoJSON sources parse asynchronously (off-thread) -- the counts
-      // logged immediately above can read 0 purely from timing, before
-      // parsing finishes. These two checks confirm the *settled* state.
-      map.once("idle", () => {
-        debugLog("idle_after_add", {
-          renderedFillFeatures: map.queryRenderedFeatures(undefined, {
-            layers: ["woreda-fill"],
-          }).length,
-          sourceFeaturesInView: map.querySourceFeatures("woredas").length,
-          sourceLoaded: map.isSourceLoaded("woredas"),
-        });
+      map.addLayer({
+        id: "woreda-line",
+        type: "line",
+        source: "woredas",
+        paint: { "line-color": "#3f3f46", "line-width": 1 },
       });
-      setTimeout(() => {
-        debugLog("settled_after_2s", {
-          renderedFillFeatures: map.queryRenderedFeatures(undefined, {
-            layers: ["woreda-fill"],
-          }).length,
-          sourceFeaturesInView: map.querySourceFeatures("woredas").length,
-          sourceLoaded: map.isSourceLoaded("woredas"),
-        });
-      }, 2000);
 
       const bounds = new LngLatBounds();
       let hasCoords = false;
@@ -216,17 +135,9 @@ export function HazardMap({
           hasCoords = true;
         }
       }
-      debugLog("computed_data_driven_bounds", {
-        hasCoords,
-        computedBounds: hasCoords ? bounds.toArray() : null,
-      });
       if (hasCoords) {
         map.fitBounds(bounds, { padding: 24, duration: 0 });
       }
-      debugLog("bounds_after_fitBounds_call", {
-        boundsNow: map.getBounds().toArray(),
-        zoomNow: map.getZoom(),
-      });
 
       map.on("click", "woreda-fill", (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0];

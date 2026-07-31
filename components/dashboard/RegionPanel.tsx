@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { classifyOutcome } from "@/lib/ai/validators";
 import {
   HAZARD_TYPES,
   LEVEL_BADGE_CLASSES,
@@ -50,6 +51,49 @@ type HealthRiskRow = {
   cited_rule_codes: string[];
 };
 
+function windowsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
+  return aStart <= bEnd && bStart <= aEnd;
+}
+
+/**
+ * Defense-in-depth display-layer merge: latest_health_risks already scopes
+ * out stale rows from superseded hazard assessments (the main source of
+ * duplicate cards), but two rows from the SAME assessment could still
+ * describe the same real-world outcome with different wording (e.g. one
+ * row citing DR-01 and another citing DR-04, both genuinely "malnutrition").
+ * Rows are merged only when they classify to the same outcome category AND
+ * their windows overlap -- two time-phased risks under the same category
+ * with non-overlapping windows are kept as separate cards deliberately.
+ */
+function dedupeHealthRisks(risks: HealthRiskRow[]): HealthRiskRow[] {
+  const merged: HealthRiskRow[] = [];
+  for (const risk of risks) {
+    const category = classifyOutcome(risk.disease) ?? risk.disease;
+    const matchIndex = merged.findIndex((existing) => {
+      const existingCategory = classifyOutcome(existing.disease) ?? existing.disease;
+      return (
+        existingCategory === category &&
+        windowsOverlap(existing.window_start, existing.window_end, risk.window_start, risk.window_end)
+      );
+    });
+
+    if (matchIndex === -1) {
+      merged.push(risk);
+      continue;
+    }
+
+    const existing = merged[matchIndex];
+    const keepRiskAsRepresentative = LEVEL_SEVERITY[risk.risk_level] > LEVEL_SEVERITY[existing.risk_level];
+    merged[matchIndex] = {
+      ...(keepRiskAsRepresentative ? risk : existing),
+      window_start: existing.window_start < risk.window_start ? existing.window_start : risk.window_start,
+      window_end: existing.window_end > risk.window_end ? existing.window_end : risk.window_end,
+      cited_rule_codes: Array.from(new Set([...existing.cited_rule_codes, ...risk.cited_rule_codes])),
+    };
+  }
+  return merged;
+}
+
 export function RegionPanel({
   region,
   onClose,
@@ -76,14 +120,14 @@ export function RegionPanel({
         .select("id, hazard, level, confidence, reasoning, source, valid_from, raw_data")
         .eq("region_id", region.id),
       supabase
-        .from("health_risks")
+        .from("latest_health_risks")
         .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
         .eq("region_id", region.id),
     ]).then(([hazardRes, riskRes]) => {
       if (cancelled) return;
       setHazardStates((hazardRes.data as HazardStateRow[] | null) ?? []);
       setHealthRisks(
-        ((riskRes.data as HealthRiskRow[] | null) ?? []).sort(
+        dedupeHealthRisks((riskRes.data as HealthRiskRow[] | null) ?? []).sort(
           (a, b) => LEVEL_SEVERITY[b.risk_level] - LEVEL_SEVERITY[a.risk_level],
         ),
       );

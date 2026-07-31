@@ -22,7 +22,12 @@ function chatCompletion(risks: unknown[] | null) {
   return { choices: [{ message: { parsed: risks === null ? null : { risks } } }] };
 }
 
-const FL01 = { code: "FL-01", hazard: "flood", lead_time_weeks: "[1,5)" };
+const FL01 = {
+  code: "FL-01",
+  hazard: "flood",
+  disease: "AWD / cholera outbreak risk",
+  lead_time_weeks: "[1,5)",
+};
 
 const baseInput = {
   regionId: "region-1",

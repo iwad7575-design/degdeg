@@ -169,7 +169,7 @@ export async function GET(request: Request) {
 
   const { data: rules, error: rulesError } = await supabase
     .from("impact_rules")
-    .select("code, hazard, lead_time_weeks");
+    .select("code, hazard, lead_time_weeks, disease");
   if (rulesError) {
     return NextResponse.json({ error: rulesError.message }, { status: 500 });
   }

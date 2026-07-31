@@ -289,7 +289,7 @@ async function seedSampleAdvisory(supabase: AdminClient, woreda: WoredaRow) {
       .eq("region_id", woreda.id)
       .eq("needs_review", false),
     supabase
-      .from("health_risks")
+      .from("latest_health_risks")
       .select("disease, risk_level, window_start, window_end, rationale")
       .eq("region_id", woreda.id)
       .eq("needs_review", false),
