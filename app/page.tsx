@@ -99,6 +99,10 @@ export default async function HomePage() {
               region_id: region.id,
               name_so: region.name_so,
               name_en: region.name_en,
+              // Not fetched here: this preview is non-interactive and never
+              // opens a detail panel, so there's nowhere to show a zone name.
+              zone_so: null,
+              zone_en: null,
               level: maxLevel(Object.values(byHazard)),
               droughtLevel: byHazard.drought ?? null,
               floodLevel: byHazard.flood ?? null,

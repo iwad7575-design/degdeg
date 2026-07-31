@@ -32,6 +32,9 @@ export type WoredaProperties = {
   region_id: string;
   name_so: string;
   name_en: string;
+  /** Parent zone name, for the detail panel's "Woreda, Zone" subtitle. Not shown in the hover tooltip (unchanged: name + hazard levels only). */
+  zone_so: string | null;
+  zone_en: string | null;
   level: keyof typeof LEVEL_COLORS;
   droughtLevel: HazardLevel | null;
   floodLevel: HazardLevel | null;
@@ -171,7 +174,7 @@ export function HazardMap({
         type: "line",
         source: "woredas",
         paint: {
-          "line-color": "#0369a1",
+          "line-color": "#1c7293",
           "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 0],
         },
       });
@@ -256,6 +259,8 @@ export function HazardMap({
           id: props.region_id,
           name_so: props.name_so,
           name_en: props.name_en,
+          zone_so: props.zone_so,
+          zone_en: props.zone_en,
         });
       });
     });

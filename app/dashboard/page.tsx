@@ -9,7 +9,14 @@ type RegionGeoJsonRow = {
   id: string;
   name_so: string;
   name_en: string;
+  parent_id: string | null;
   geom: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
+};
+
+type ZoneRow = {
+  id: string;
+  name_so: string;
+  name_en: string;
 };
 
 type LatestHazardRow = {
@@ -25,13 +32,23 @@ export default async function DashboardPage() {
 
   const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
-  const [{ data: regions }, { data: hazardStates }] = await Promise.all([
-    supabase
-      .from("regions_geojson")
-      .select("id, name_so, name_en, geom")
-      .eq("level", "woreda"),
-    supabase.from("latest_hazard_states").select("region_id, hazard, level"),
-  ]);
+  const [{ data: regions }, { data: zones }, { data: hazardStates }, { data: latest }] =
+    await Promise.all([
+      supabase
+        .from("regions_geojson")
+        .select("id, name_so, name_en, parent_id, geom")
+        .eq("level", "woreda"),
+      supabase.from("regions").select("id, name_so, name_en").eq("level", "zone"),
+      supabase.from("latest_hazard_states").select("region_id, hazard, level"),
+      supabase
+        .from("latest_hazard_states")
+        .select("created_at")
+        .order("created_at", { ascending: false })
+        .limit(1),
+    ]);
+
+  const zoneById = new Map(((zones ?? []) as ZoneRow[]).map((z) => [z.id, z]));
+  const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at ?? null;
 
   // Per-hazard breakdown (not just the combined max) so the map hover
   // tooltip can show "Drought: Warning, Flood: Watch" when a woreda has
@@ -51,6 +68,7 @@ export default async function DashboardPage() {
     .filter((region) => region.geom !== null)
     .map((region, index) => {
       const byHazard = hazardLevelsByRegion.get(region.id) ?? {};
+      const zone = region.parent_id ? zoneById.get(region.parent_id) : undefined;
       return {
         type: "Feature",
         // Required for MapLibre's setFeatureState (map hover highlight) --
@@ -74,6 +92,8 @@ export default async function DashboardPage() {
           region_id: region.id,
           name_so: region.name_so,
           name_en: region.name_en,
+          zone_so: zone?.name_so ?? null,
+          zone_en: zone?.name_en ?? null,
           level: maxLevel(Object.values(byHazard)),
           droughtLevel: byHazard.drought ?? null,
           floodLevel: byHazard.flood ?? null,
@@ -86,5 +106,5 @@ export default async function DashboardPage() {
     WoredaProperties
   > = { type: "FeatureCollection", features };
 
-  return <DashboardShell data={data} user={user} />;
+  return <DashboardShell data={data} user={user} lastUpdated={latestCreatedAt} />;
 }

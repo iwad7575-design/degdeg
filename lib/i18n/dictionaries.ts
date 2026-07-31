@@ -10,6 +10,8 @@ export type Dictionary = {
     legendTitle: string;
     loading: string;
     noData: string;
+    /** "{time}" is replaced with a formatted relative/absolute timestamp. */
+    dataAsOfTemplate: string;
   };
   hazard: {
     drought: string;
@@ -33,6 +35,7 @@ export type Dictionary = {
     weeksFromNow: string;
     close: string;
     confidence: string;
+    aiReasoningLabel: string;
   };
   admin: {
     title: string;
@@ -132,6 +135,7 @@ const so: Dictionary = {
     legendTitle: "Heerka Khatarta",
     loading: "Khariidadda ayaa soo shubanaysa...",
     noData: "Xog lama helin",
+    dataAsOfTemplate: "Xogta waa ilaa {time}",
   },
   hazard: {
     drought: "Abaar",
@@ -155,6 +159,7 @@ const so: Dictionary = {
     weeksFromNow: "toddobaad",
     close: "Xir",
     confidence: "Kalsoonida AI",
+    aiReasoningLabel: "Sababta AI",
   },
   admin: {
     title: "Maamulka Khatarta",
@@ -260,6 +265,7 @@ const en: Dictionary = {
     legendTitle: "Hazard Level",
     loading: "Loading map...",
     noData: "No data",
+    dataAsOfTemplate: "Data as of {time}",
   },
   hazard: {
     drought: "Drought",
@@ -283,6 +289,7 @@ const en: Dictionary = {
     weeksFromNow: "weeks from now",
     close: "Close",
     confidence: "AI confidence",
+    aiReasoningLabel: "AI reasoning",
   },
   admin: {
     title: "Hazard Admin",

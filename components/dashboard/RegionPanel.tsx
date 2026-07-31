@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { BrainCircuit } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { classifyOutcome } from "@/lib/ai/validators";
@@ -30,7 +31,28 @@ export type SelectedRegion = {
   id: string;
   name_so: string;
   name_en: string;
+  zone_so: string | null;
+  zone_en: string | null;
 };
+
+/**
+ * SSR-safe (useSyncExternalStore, not a useEffect+useState combo) so there's
+ * no post-hydration flash. Snapshot defaults to `false` (bottom sheet) for
+ * the server render -- matches the task's "bottom sheet on mobile" default
+ * and just widens to a right-side panel once the client confirms >=640px
+ * (Tailwind's own `sm:` breakpoint, reused here for consistency).
+ */
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mql = window.matchMedia("(min-width: 640px)");
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(min-width: 640px)").matches,
+    () => false,
+  );
+}
 
 type HazardStateRow = {
   id: string;
@@ -104,6 +126,7 @@ export function RegionPanel({
   onClose: () => void;
 }) {
   const { lang, t } = useLanguage();
+  const isDesktop = useIsDesktop();
   const [loading, setLoading] = useState(false);
   const [hazardStates, setHazardStates] = useState<HazardStateRow[]>([]);
   const [healthRisks, setHealthRisks] = useState<HealthRiskRow[]>([]);
@@ -145,14 +168,27 @@ export function RegionPanel({
     (h) => h.raw_data?.daily?.precipitation_sum?.length,
   );
 
+  const zoneName = region ? (lang === "so" ? region.zone_so : region.zone_en) : null;
+  const hasReasoning = hazardStates.some((h) => h.confidence || h.reasoning);
+
   return (
     <Sheet open={region !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+      <SheetContent
+        side={isDesktop ? "right" : "bottom"}
+        className={
+          isDesktop
+            ? "w-full overflow-y-auto sm:max-w-md"
+            : "max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl"
+        }
+      >
+        {!isDesktop && <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted" aria-hidden />}
         <SheetHeader>
           <SheetTitle className="font-heading">
             {region ? (lang === "so" ? region.name_so : region.name_en) : ""}
           </SheetTitle>
-          <SheetDescription>{t.panel.title}</SheetDescription>
+          <SheetDescription>
+            {zoneName ? `${zoneName} · ${t.panel.title}` : t.panel.title}
+          </SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-5 px-4 pb-6">
@@ -184,17 +220,28 @@ export function RegionPanel({
                 })}
               </div>
             )}
-            {!loading &&
-              hazardStates.some((h) => h.confidence) &&
-              hazardStates.map((h) =>
-                h.confidence ? (
-                  <p key={h.id} className="mt-1.5 text-xs text-muted-foreground">
-                    {t.hazard[h.hazard]} — {t.panel.confidence}: {h.confidence}
+          </section>
+
+          {/* AI reasoning: supporting evidence, deliberately quieter than the
+              badges above -- a muted disclosure block, not part of the
+              primary hierarchy. */}
+          {!loading && hasReasoning && (
+            <div className="flex flex-col gap-1.5 rounded-lg bg-muted/60 p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                <BrainCircuit className="h-3.5 w-3.5" aria-hidden />
+                {t.panel.aiReasoningLabel}
+              </p>
+              {hazardStates.map((h) =>
+                h.confidence || h.reasoning ? (
+                  <p key={h.id} className="text-xs leading-relaxed text-muted-foreground">
+                    <span className="font-medium text-foreground/80">{t.hazard[h.hazard]}</span>
+                    {h.confidence ? ` · ${t.panel.confidence}: ${h.confidence}` : ""}
                     {h.reasoning ? ` — ${h.reasoning}` : ""}
                   </p>
                 ) : null,
               )}
-          </section>
+            </div>
+          )}
 
           <Separator />
 
@@ -256,9 +303,16 @@ export function RegionPanel({
                         </p>
                         <p className="mt-1 leading-relaxed">{risk.rationale}</p>
                         {risk.cited_rule_codes.length > 0 && (
-                          <p className="mt-1.5 font-mono text-[11px] text-muted-foreground/80">
-                            {risk.cited_rule_codes.join(", ")}
-                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {risk.cited_rule_codes.map((code) => (
+                              <span
+                                key={code}
+                                className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                              >
+                                {code}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </CardContent>
                     </Card>

@@ -22,14 +22,34 @@ type WoredaFeatureCollection = GeoJSON.FeatureCollection<
   WoredaProperties
 >;
 
-function DashboardHeader({ user }: { user: CurrentUser | null }) {
-  const { t } = useLanguage();
+function formatDataAsOf(iso: string | null, lang: string, template: string): string | null {
+  if (!iso) return null;
+  const formatted = new Date(iso).toLocaleString(lang === "so" ? "so" : "en", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return template.replace("{time}", formatted);
+}
+
+function DashboardHeader({
+  user,
+  lastUpdated,
+}: {
+  user: CurrentUser | null;
+  lastUpdated: string | null;
+}) {
+  const { lang, t } = useLanguage();
+  const dataAsOf = formatDataAsOf(lastUpdated, lang, t.map.dataAsOfTemplate);
   return (
     <header className="flex flex-col gap-2 border-b border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="flex items-center justify-between gap-3">
         <Link href="/" className="min-w-0">
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.appName}</h1>
-          <p className="truncate text-xs text-muted-foreground">{t.tagline}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {dataAsOf ?? t.tagline}
+          </p>
         </Link>
         <div className="flex items-center gap-2 sm:hidden">
           <LanguageToggle />
@@ -73,16 +93,18 @@ function DashboardHeader({ user }: { user: CurrentUser | null }) {
 export function DashboardShell({
   data,
   user,
+  lastUpdated,
 }: {
   data: WoredaFeatureCollection;
   user: CurrentUser | null;
+  lastUpdated: string | null;
 }) {
   const [selectedRegion, setSelectedRegion] = useState<SelectedRegion | null>(null);
 
   return (
     <LanguageProvider>
       <div className="flex h-dvh flex-col">
-        <DashboardHeader user={user} />
+        <DashboardHeader user={user} lastUpdated={lastUpdated} />
         <div className="relative flex-1">
           <HazardMap data={data} onSelectRegion={setSelectedRegion} />
           <Legend />
