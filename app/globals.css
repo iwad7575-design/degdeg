@@ -137,6 +137,48 @@
   --sidebar-ring: oklch(0.78 0.11 234);
 }
 
+/*
+ * SHIFA brand scope (landing page only, `.theme-shifa` wrapper): the
+ * literal SHIFA/SCIP brand hex values (navy #0B2545, teal #1C7293, mint
+ * #2FBF9E), contrast-checked per the ui-ux-pro-max skill's
+ * color-accessible-pairs rule before assignment:
+ *   - white text on navy (#0B2545)  -> 15.4:1 (AAA)  -> --primary
+ *   - white text on teal (#1C7293)  ->  5.4:1 (AA)   -> --brand-accent
+ *   - navy text on mint (#2FBF9E)   ->  6.6:1 (AA)   -> --success
+ *   - white text on mint            ->  2.3:1 (FAIL) -> mint therefore never
+ *     gets a white foreground anywhere (checked against the real production
+ *     hazard/text pairings, not assumed).
+ * Scoped rather than applied to :root/.dark so the dashboard, advisor,
+ * advisories, and methodology pages keep the existing navy+sky system
+ * untouched, per the "landing page only" constraint on this pass. The app
+ * has no working dark-mode toggle (`.dark` is defined in this file but
+ * never applied anywhere at runtime), so only one (light) SHIFA variant is
+ * needed -- no `.dark .theme-shifa` branch to maintain.
+ */
+.theme-shifa {
+  --background: #f6faf9;
+  --foreground: #0b2545;
+  --card: #ffffff;
+  --card-foreground: #0b2545;
+  --popover: #ffffff;
+  --popover-foreground: #0b2545;
+  --primary: #0b2545;
+  --primary-foreground: #ffffff;
+  --secondary: #e7f0f1;
+  --secondary-foreground: #0b2545;
+  --muted: #edf3f3;
+  --muted-foreground: #4b6169;
+  --accent: #e4f6f1;
+  --accent-foreground: #0b5b49;
+  --border: #d7e4e4;
+  --input: #d7e4e4;
+  --ring: #1c7293;
+  --brand-accent: #1c7293;
+  --brand-accent-foreground: #ffffff;
+  --success: #2fbf9e;
+  --success-foreground: #0b2545;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

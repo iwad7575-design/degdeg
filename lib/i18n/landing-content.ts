@@ -2,10 +2,24 @@ import type { Language } from "./dictionaries";
 
 export type LandingContent = {
   badge: string;
-  heroTagline: string;
-  heroOneLiner: string;
+  eyebrow: string;
+  heroHeadline: string;
+  heroSubline: string;
   ctaDemo: string;
   ctaMethodology: string;
+  mapPreviewCta: string;
+  mapPreviewFallback: string;
+  stats: {
+    /** "{n}" is replaced with the live woreda count (falls back to 100 if the query fails). */
+    woredasTemplate: string;
+    /** "{n}" is replaced with hours-since-last-ingest when that's under 48h old. */
+    updatedAgoTemplate: string;
+    /** Shown instead of updatedAgoTemplate when there's no live timestamp, or it's stale. */
+    updatedNightly: string;
+    sources: string;
+    passages: string;
+    approved: string;
+  };
   problemTitle: string;
   problemIntro: string;
   problemGaps: { title: string; body: string }[];
@@ -17,52 +31,71 @@ export type LandingContent = {
   credibilityPoints: { title: string; body: string }[];
   audienceTitle: string;
   audienceBody: string;
-  footerTagline: string;
+  footer: {
+    about: string;
+    /** Rendered as `siblingPrefix + <a>SCIP</a> + siblingSuffix`. */
+    siblingPrefix: string;
+    siblingSuffix: string;
+    methodology: string;
+    contact: string;
+  };
 };
 
 const so: LandingContent = {
   badge: "Wax soo saar ka tirsan SHIFA",
-  heroTagline: "Ogeysiis Hore oo Caafimaad iyo Cimilo — Gobolka Soomaalida, Itoobiya",
-  heroOneLiner:
-    "Degdeg waxay saadaasha cimilada ee furan u rogtaa saameyn caafimaad oo la filayo iyo talooyin Af-Soomaali ah — ka hor inta abaarta ama daadku noqonayo xaalad degdeg ah oo caafimaad.",
+  eyebrow: "Ogeysiis Hore oo AI ku Salaysan · Gobolka Soomaalida, Itoobiya",
+  heroHeadline:
+    "Saadaasha cimilada ee furan waxay u rogtaa saameyn caafimaad oo la filayo — ka hor inta masiibadu noqonayo xaalad degdeg ah.",
+  heroSubline:
+    "Talooyin Af-Soomaali ah oo loogu talagalay shaqaalaha caafimaadka degmada — talo kastaa waxay tixraacdaa xeer protocol ah oo la xaqiijiyay, waxaana ansixiya qof ka hor inta la daabicin.",
   ctaDemo: "Daawo Muuqaalka Toos ah",
   ctaMethodology: "Akhri Habraaca Farsamada",
+  mapPreviewCta: "Daawo Guudmarka Toos ah →",
+  mapPreviewFallback: "Khariidadda toos ah ee guudmarka",
+  stats: {
+    woredasTemplate: "{n} degmo (woreda) oo la kormeeraa",
+    updatedAgoTemplate: "Saadaasha {n} saacadood ka hor ayaa la cusboonaysiiyay",
+    updatedNightly: "Saadaasha waa la cusboonaysiiyaa habeen kasta",
+    sources: "8 ilo protocol ah oo WHO iyo qaran ah",
+    passages: "~2,000 qaybood oo protocol ah oo la diiwaangeliyay",
+    approved: "Ogeysiis kasta waxaa ansixiya qof dhab ah",
+  },
   problemTitle: "Dhibaatada",
   problemIntro:
-    "Sayniska ogeysiiska hore ee cimilada wuu adag yahay — ICPAC, Google Flood Hub, FEWS NET — laakiin saddex farac oo waaweyn ayaa wali jira:",
+    "Sayniska ogeysiiska hore wuu adag yahay — laakiin saddex farac ayaa ka hortagaya inuu gaadho dadka fal gal u baahan:",
   problemGaps: [
     {
       title: "Farqiga u dhexeeya xogta iyo dadka",
-      body: "Saadaasha cimilada marnaba ma gaadho xafiisyada caafimaadka woreda-ka, shaqaalaha caafimaadka, ama beeralayda si fal gal ah oo Af-Soomaali ah.",
-      },
+      body: "Saadaasha marar badan ma gaadho xafiisyada caafimaadka degmada ama shaqaalaha caafimaadka qaab fal gal ah oo Af-Soomaali ah.",
+    },
     {
       title: "Farqiga u dhexeeya cimilada iyo caafimaadka",
-      body: "Khariidad muujineysa cimilo aan caadi ahayn kuma sheegto sarkaalka caafimaadka woreda-ka in 'saddex ilaa lix toddobaad gudahood khatar kolera ah ay ku jirto degmooyinka daadku saameeyay.'",
-      },
+      body: "Khariidad cimilo aan caadi ahayn kuma sheegto sarkaalka caafimaadka in kolera laga filayo degmooyinka daadku saameeyay.",
+    },
     {
       title: "Farqiga u dhexeeya digniinta iyo ficilka",
-      body: "Xitaa marka digniinooyinku gaadhaan, aalad u rogta talaabooyin diyaargarow oo dhab ah oo ku salaysan qaacido caafimaad lama helo.",
-      },
+      body: "Xitaa marka digniin timaaddo, waxba uma rogna liis diyaargarow oo ku salaysan qaacido caafimaad.",
+    },
   ],
   howItWorksTitle: "Sida ay u Shaqeyso",
   howItWorksIntro:
-    "Degdeg waa AI si buuxda u dhisan, laakiin mid la xakameeyay — hab kasta wuxuu leeyahay xaqiijin bini'aadantinimo ah oo qeexan.",
+    "Afar tallaabo, mid kasta oo leh xaqiijin bini'aadantinimo oo qeexan — tixraaca xeerarka iyo ansixinta bini'aadamku marnaba lama iska daayo.",
   howItWorksSteps: [
     {
       title: "1. Fasirid",
-      body: "AI-gu wuxuu akhriyaa xogta saadaasha ceyriinka ah ee Open-Meteo iyo warbixinnada gacanta loo geliyay (ICPAC/FEWS NET), kadibna wuxuu soo saaraa qiimeyn khatar oo qeexan (heerka, kalsoonida, sababta).",
+      body: "AI-gu wuxuu akhriyaa xogta saadaasha iyo warbixinnada, kadibna wuxuu soo saaraa qiimeyn khatar oo qeexan: heerka, kalsoonida, iyo sababta.",
     },
     {
       title: "2. Filasho",
-      body: "Qiimeynta khatarta ayaa lagu darsadaa jadwal xeerar caafimaad oo la baaray (15 xeer, dhammaantood la xaqiijiyay). Saameynta caafimaadka la filayo waa in ay xigtaa ugu yaraan hal xeer — soo saaris aan xeer lagu tilmaamin lama aqbalo.",
+      body: "Qiimeynta waxaa lagu hubiyaa 15 xeer oo caafimaad-cimilo ah oo la baaray. Khatar kasta oo la filayo waa in ay tixraacdaa xeer ku habboon — soo saaris aan xeer lagu tilmaamin lama daabici doono.",
     },
     {
-      title: "3. La-tashi",
-      body: "Kaaliyahan AI-ga wuxuu ka jawaabaa oo keliya su'aalaha protocol-ka ee ku salaysan ilo la geliyay (WHO, Sphere), isagoo tixraac ku daraya jawaab kasta. Haddii aan wax ilo ah la helin, wuxuu si toos ah u sheegaa taas — kuma qanciyo jawaab aan la hubin.",
+      title: "3. La-tali",
+      body: "AI-gu wuxuu qoraa qoraalka ogeysiiska — fariin WhatsApp, qoraal raadiye, iyo warqad rasmi ah — isagoo ku salaysan oo keliya khatarrada kor lagu tixraacay, Af-Soomaali iyo Ingiriisi labadaba.",
     },
     {
-      title: "4. Ogeysiin + Ansixin Bini'aadantinimo",
-      body: "AI-gu wuxuu qoraa qoraalka ogeysiiska (fariin WhatsApp, qoraal raadiye, warqad rasmi ah) — laakiin marnaba maahan mid go'aamiya heerka khatarta. Sarkaal caafimaad ama maamule ayaa dhab ahaan ansixiya ka hor inta la daabicin.",
+      title: "4. Ansixi",
+      body: "Waxba si toos ah looma daabicin. Sarkaal caafimaad ama maamule ayaa dib u eega oo ansixiya ogeysiis kasta ka hor inta uu gaadhayo degmada.",
     },
   ],
   credibilityTitle: "Sababta aan ku kalsoonaan karno",
@@ -89,52 +122,70 @@ const so: LandingContent = {
   audienceTitle: "Loo dhisay Xisaabiyayaasha iyo Isbeddelka",
   audienceBody:
     "Degdeg waxaa loogu talagalay wadaxaajood la xisaabiyayaasha sida UNICEF, Wellcome, iyo saraakiisha Xafiiska Caafimaadka Gobolka — nidaam la xisaabtami karo, la baari karo, oo la hubin karo, ma aha bar-bar oo AI ah oo cusub.",
-  footerTagline: "Degdeg waa wax soo saar ka tirsan SHIFA. La-jaanqaadka: SCIP — taageero go'aan caafimaad ee shakhsi ahaaneed.",
+  footer: {
+    about: "Wax soo saar ka tirsan SHIFA",
+    siblingPrefix: "La-jaanqaadka: ",
+    siblingSuffix: " — taageero go'aan caafimaad ee shakhsi ahaaneed",
+    methodology: "Habraaca Farsamada",
+    contact: "La xiriir",
+  },
 };
 
 const en: LandingContent = {
   badge: "A SHIFA product",
-  heroTagline: "AI Climate-Health Early Warning — Somali Region, Ethiopia",
-  heroOneLiner:
-    "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories — before a drought or flood becomes a health emergency.",
+  eyebrow: "AI Climate-Health Early Warning · Somali Region, Ethiopia",
+  heroHeadline:
+    "Turning open climate forecasts into anticipated health impacts — before disaster becomes an emergency.",
+  heroSubline:
+    "Plain-Somali advisories for woreda health workers — every recommendation cites a protocol rule and is approved by a person before it publishes.",
   ctaDemo: "View Live Demo",
   ctaMethodology: "Read Our Methodology",
+  mapPreviewCta: "View live dashboard →",
+  mapPreviewFallback: "Live dashboard preview",
+  stats: {
+    woredasTemplate: "{n} woredas monitored",
+    updatedAgoTemplate: "Forecasts updated {n}h ago",
+    updatedNightly: "Forecasts updated nightly",
+    sources: "8 WHO & national protocol sources",
+    passages: "~2,000 indexed protocol passages",
+    approved: "Every advisory human-approved",
+  },
   problemTitle: "The Problem",
   problemIntro:
-    "Early warning science is strong — ICPAC seasonal outlooks, Google Flood Hub, FEWS NET food security projections — but three gaps persist:",
+    "Early warning science is strong — but three gaps keep it from reaching the people who need to act:",
   problemGaps: [
     {
       title: "The last-mile gap",
-      body: "Forecasts never reach woreda health offices, health extension workers, or pastoralist communities in Somali, in actionable form.",
+      body: "Forecasts rarely reach woreda health offices or health workers in a form they can act on, in Somali.",
     },
     {
-      title: "The climate → health translation gap",
-      body: "A rainfall anomaly map does not tell a woreda health officer \"expect a cholera risk window in 3–6 weeks in flood-affected kebeles.\"",
+      title: "The climate → health gap",
+      body: "A rainfall anomaly map doesn't tell a health officer to expect a cholera risk window in flood-hit kebeles.",
     },
     {
-      title: "The anticipatory action gap",
-      body: "Even where warnings arrive, no tool converts them into concrete, protocol-based preparedness checklists.",
+      title: "The warning → action gap",
+      body: "Even when warnings arrive, nothing converts them into a protocol-based preparedness checklist.",
     },
   ],
   howItWorksTitle: "How It Works",
   howItWorksIntro:
-    "Degdeg is AI-native end to end — but grounded, not freestyling. Every stage carries an explicit human-auditability guarantee.",
+    "Four stages, each with an explicit human-auditability guarantee — rule citations and human approval are never skipped.",
   howItWorksSteps: [
     {
       title: "1. Interpret",
-      body: "The AI reads raw forecast data (Open-Meteo) and manually-entered bulletins (ICPAC/FEWS NET), producing a structured hazard assessment — level, confidence, and stated reasoning.",
+      body: "The AI reads raw forecast and bulletin data and produces a graded hazard assessment: level, confidence, and its stated reasoning.",
     },
     {
       title: "2. Anticipate",
-      body: "The hazard assessment is reasoned over a vetted table of 15 climate→health impact rules. Every anticipated health risk must cite at least one rule — unsupported output is rejected, not published.",
+      body: "The assessment is checked against 15 vetted climate → health impact rules. Every anticipated risk must cite a matching rule — uncited output is rejected, not published.",
     },
     {
       title: "3. Advise",
-      body: "A retrieval-grounded AI assistant answers protocol questions (WHO, Sphere) only from ingested sources, with inline citations. No matching source → it says so, rather than guessing.",
+      body: "The AI drafts advisory text — a WhatsApp message, radio script, and official memo — grounded only in the cited risks above, in Somali and English.",
     },
     {
-      title: "4. Advise + Human Approval",
-      body: "The AI drafts advisory text (WhatsApp message, radio script, official memo) — but never decides the risk level. A health officer or admin must approve before anything publishes.",
+      title: "4. Approve",
+      body: "Nothing publishes automatically. A health officer or admin reviews and approves every advisory before it reaches a woreda.",
     },
   ],
   credibilityTitle: "Why You Can Trust It",
@@ -161,7 +212,13 @@ const en: LandingContent = {
   audienceTitle: "Built for Funders and Partners",
   audienceBody:
     "Degdeg is built for a conversation with funders like UNICEF, Wellcome, and Somali Region Health Bureau officials — a system that is accountable, auditable, and verifiable, not just another AI demo.",
-  footerTagline: "Degdeg is a SHIFA product. Sibling product: SCIP — individual clinical decision support.",
+  footer: {
+    about: "A SHIFA product",
+    siblingPrefix: "Sibling product: ",
+    siblingSuffix: " — individual clinical decision support",
+    methodology: "Methodology",
+    contact: "Contact",
+  },
 };
 
 export const landingContent: Record<Language, LandingContent> = { so, en };

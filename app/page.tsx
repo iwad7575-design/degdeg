@@ -1,5 +1,8 @@
 import { LandingPage } from "@/components/landing/LandingPage";
 import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
+import type { WoredaProperties } from "@/components/dashboard/HazardMap";
 
 export const metadata = {
   title: "Degdeg — AI Climate-Health Early Warning | Somali Region, Ethiopia",
@@ -7,11 +10,114 @@ export const metadata = {
     "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories for the Somali Region of Ethiopia. A SHIFA product.",
 };
 
+type RegionGeoJsonRow = {
+  id: string;
+  name_so: string;
+  name_en: string;
+  geom: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
+};
+
+type LatestHazardRow = {
+  region_id: string;
+  hazard: HazardType;
+  level: HazardLevel;
+};
+
+type PreviewFeatureCollection = GeoJSON.FeatureCollection<
+  GeoJSON.Polygon | GeoJSON.MultiPolygon,
+  WoredaProperties
+>;
+
 export default async function HomePage() {
   // Deliberately resilient to a not-yet-configured Supabase project: the
   // landing page is a static pitch and should render even before the demo
-  // is live. Just treat the visitor as signed out rather than showing
-  // NotConfigured.
-  const user = process.env.NEXT_PUBLIC_SUPABASE_URL ? await getCurrentUser() : null;
-  return <LandingPage user={user} />;
+  // is live. Just treat the visitor as signed out, with no live stats/map
+  // preview, rather than showing NotConfigured.
+  const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
+
+  let previewMapData: PreviewFeatureCollection | null = null;
+  let woredaCount: number | null = null;
+  let updatedHoursAgo: number | null = null;
+
+  const [user] = await Promise.all([
+    configured ? getCurrentUser() : Promise.resolve(null),
+    (async () => {
+      if (!configured) return;
+      const supabase = await createClient();
+
+      // Built independently from app/dashboard/page.tsx (not imported/shared)
+      // so this landing-page-only pass can't regress the dashboard -- the
+      // underlying reads are the same public views, just re-fetched here.
+      const [{ data: regions }, { data: hazardStates }, { count }, { data: latest }] =
+        await Promise.all([
+          supabase
+            .from("regions_geojson")
+            .select("id, name_so, name_en, geom")
+            .eq("level", "woreda"),
+          supabase.from("latest_hazard_states").select("region_id, hazard, level"),
+          supabase.from("regions").select("id", { count: "exact", head: true }).eq("level", "woreda"),
+          supabase
+            .from("latest_hazard_states")
+            .select("created_at")
+            .order("created_at", { ascending: false })
+            .limit(1),
+        ]);
+
+      woredaCount = count ?? null;
+
+      const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at;
+      if (latestCreatedAt) {
+        updatedHoursAgo = Math.max(
+          0,
+          Math.round((Date.now() - new Date(latestCreatedAt).getTime()) / 3_600_000),
+        );
+      }
+
+      const hazardLevelsByRegion = new Map<string, Partial<Record<HazardType, HazardLevel>>>();
+      for (const row of (hazardStates ?? []) as LatestHazardRow[]) {
+        const existing = hazardLevelsByRegion.get(row.region_id) ?? {};
+        existing[row.hazard] = row.level;
+        hazardLevelsByRegion.set(row.region_id, existing);
+      }
+
+      const features = ((regions ?? []) as RegionGeoJsonRow[])
+        .filter((region) => region.geom !== null)
+        .map((region, index) => {
+          const byHazard = hazardLevelsByRegion.get(region.id) ?? {};
+          return {
+            type: "Feature" as const,
+            // Numeric surrogate id, same convention as the dashboard (a UUID
+            // string breaks MapLibre's feature-state via lossy parseInt
+            // coercion in its protobuf tile transport -- see
+            // app/dashboard/page.tsx). This preview is non-interactive and
+            // never calls setFeatureState, but keeping the same id shape
+            // costs nothing and avoids reintroducing that bug if hover is
+            // ever enabled here later.
+            id: index,
+            geometry: region.geom as GeoJSON.Polygon | GeoJSON.MultiPolygon,
+            properties: {
+              region_id: region.id,
+              name_so: region.name_so,
+              name_en: region.name_en,
+              level: maxLevel(Object.values(byHazard)),
+              droughtLevel: byHazard.drought ?? null,
+              floodLevel: byHazard.flood ?? null,
+            },
+          };
+        });
+
+      if (features.length > 0) {
+        previewMapData = { type: "FeatureCollection", features };
+      }
+    })(),
+  ]);
+
+  return (
+    <LandingPage
+      user={user}
+      previewMapData={previewMapData}
+      woredaCount={woredaCount}
+      updatedHoursAgo={updatedHoursAgo}
+    />
+  );
 }

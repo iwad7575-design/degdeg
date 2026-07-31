@@ -72,9 +72,19 @@ function flattenCoords(
 export function HazardMap({
   data,
   onSelectRegion,
+  interactive = true,
 }: {
   data: WoredaFeatureCollection;
-  onSelectRegion: (region: SelectedRegion) => void;
+  onSelectRegion?: (region: SelectedRegion) => void;
+  /**
+   * false renders a decorative, non-interactive preview (landing page hero):
+   * no pan/zoom/rotate, no navigation control, no hover tooltip, no click
+   * selection -- just the choropleth. `interactive: false` is a built-in
+   * MapLibre Map option that disables every default interaction handler in
+   * one place (also drops the canvas's tabindex, so it isn't a phantom
+   * keyboard stop) rather than disabling each handler individually.
+   */
+  interactive?: boolean;
 }) {
   const { lang, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -108,10 +118,13 @@ export function HazardMap({
       bounds: SOMALI_REGION_BOUNDS,
       fitBoundsOptions: { padding: 24 },
       attributionControl: { compact: true },
+      interactive,
     });
     mapRef.current = map;
 
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    if (interactive) {
+      map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    }
 
     map.on("load", () => {
       map.addSource("woredas", { type: "geojson", data });
@@ -176,6 +189,13 @@ export function HazardMap({
         map.fitBounds(bounds, { padding: 24, duration: 0 });
       }
 
+      // Decorative preview (landing hero): the choropleth fill/line layers
+      // above already render, but no hover tooltip and no click-to-select --
+      // `interactive: false` on the Map itself (above) already strips
+      // pan/zoom/rotate, so skipping these listeners too keeps a preview
+      // instance from ever touching feature-state or the selection callback.
+      if (!interactive) return;
+
       let hoveredId: string | number | undefined;
 
       // Hover: name + level(s) tooltip and a highlight outline. Supplementary
@@ -232,7 +252,7 @@ export function HazardMap({
         const feature = e.features?.[0];
         if (!feature) return;
         const props = feature.properties as WoredaProperties;
-        onSelectRegionRef.current({
+        onSelectRegionRef.current?.({
           id: props.region_id,
           name_so: props.name_so,
           name_en: props.name_en,
@@ -245,14 +265,15 @@ export function HazardMap({
       mapRef.current = null;
     };
     // Intentionally run once: `data` doesn't change after initial load in
-    // this MVP (no live re-fetch loop yet), and onSelectRegion/lang are read
-    // via refs so the map isn't torn down on every re-render or language
-    // toggle.
+    // this MVP (no live re-fetch loop yet), onSelectRegion/lang are read via
+    // refs so the map isn't torn down on every re-render or language toggle,
+    // and `interactive` is a fixed prop per call site (dashboard vs. landing
+    // preview never toggle it at runtime).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
-    <div ref={containerRef} className="relative h-full w-full">
+    <div ref={containerRef} className="relative h-full w-full" aria-hidden={!interactive}>
       {hover && (
         <div
           className="pointer-events-none absolute z-20 flex max-w-56 flex-col gap-1 rounded-lg border border-border bg-popover/95 px-3 py-2 text-xs text-popover-foreground shadow-lg backdrop-blur-sm"

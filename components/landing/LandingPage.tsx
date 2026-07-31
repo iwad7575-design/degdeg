@@ -1,20 +1,87 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  BookOpenCheck,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Database,
+  FileCheck2,
+  Link2,
+  Map as MapIcon,
+  MessageSquareText,
+  Radar,
+  Radio,
+  ScrollText,
+  ShieldCheck,
+  TrendingUp,
+  UserCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { landingContent } from "@/lib/i18n/landing-content";
 import type { CurrentUser } from "@/lib/auth/types";
+import type { WoredaProperties } from "@/components/dashboard/HazardMap";
 
-function LandingContent({ user }: { user: CurrentUser | null }) {
+const HazardMap = dynamic(() => import("@/components/dashboard/HazardMap").then((m) => m.HazardMap), {
+  ssr: false,
+  loading: () => <Skeleton className="h-full w-full rounded-none" />,
+});
+
+type PreviewFeatureCollection = GeoJSON.FeatureCollection<
+  GeoJSON.Polygon | GeoJSON.MultiPolygon,
+  WoredaProperties
+>;
+
+const PROBLEM_ICONS: LucideIcon[] = [Radio, ArrowLeftRight, ClipboardCheck];
+const HOW_IT_WORKS_ICONS: LucideIcon[] = [Radar, TrendingUp, MessageSquareText, ShieldCheck];
+const CREDIBILITY_ICONS: LucideIcon[] = [Link2, FileCheck2, UserCheck, ScrollText];
+
+function resolveTemplate(template: string, n: number): string {
+  return template.replace("{n}", String(n));
+}
+
+function LandingContent({
+  user,
+  previewMapData,
+  woredaCount,
+  updatedHoursAgo,
+}: {
+  user: CurrentUser | null;
+  previewMapData: PreviewFeatureCollection | null;
+  woredaCount: number | null;
+  updatedHoursAgo: number | null;
+}) {
   const { lang, t } = useLanguage();
   const c = landingContent[lang];
 
+  const stats: { icon: LucideIcon; text: string }[] = [
+    { icon: Users, text: resolveTemplate(c.stats.woredasTemplate, woredaCount ?? 100) },
+    {
+      icon: Clock,
+      text:
+        updatedHoursAgo != null && updatedHoursAgo <= 48
+          ? resolveTemplate(c.stats.updatedAgoTemplate, updatedHoursAgo)
+          : c.stats.updatedNightly,
+    },
+    { icon: BookOpenCheck, text: c.stats.sources },
+    { icon: Database, text: c.stats.passages },
+    { icon: ShieldCheck, text: c.stats.approved },
+  ];
+
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="theme-shifa flex min-h-dvh flex-col bg-background text-foreground">
       <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
         <div className="min-w-0">
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.appName}</h1>
@@ -27,78 +94,153 @@ function LandingContent({ user }: { user: CurrentUser | null }) {
       </header>
 
       <main className="flex-1">
-        {/* Hero */}
-        <section className="mx-auto flex max-w-3xl flex-col items-center gap-4 px-4 py-14 text-center">
-          <h2 className="text-balance text-2xl font-semibold text-foreground sm:text-4xl">
-            {c.heroTagline}
-          </h2>
-          <p className="max-w-xl text-pretty text-muted-foreground">{c.heroOneLiner}</p>
-          <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button size="lg" className="h-11" render={<Link href="/dashboard" />}>
-              {c.ctaDemo}
-            </Button>
-            <Button size="lg" variant="outline" className="h-11" render={<Link href="/about/methodology" />}>
-              {c.ctaMethodology}
-            </Button>
-          </div>
-        </section>
+        {/* Hero: copy left, live map preview right (mobile: copy first, map below) */}
+        <section className="border-b border-border">
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 lg:grid-cols-2 lg:items-center lg:gap-12 lg:py-16">
+            <div className="flex flex-col items-start gap-4 text-left">
+              <p className="text-xs font-semibold tracking-wide text-brand-accent uppercase">{c.eyebrow}</p>
+              <h2 className="text-balance font-heading text-3xl font-bold leading-tight text-foreground sm:text-4xl lg:text-5xl">
+                {c.heroHeadline}
+              </h2>
+              <p className="max-w-xl text-pretty text-base text-muted-foreground sm:text-lg">
+                {c.heroSubline}
+              </p>
+              <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <Button size="lg" className="h-11" render={<Link href="/dashboard" />}>
+                  {c.ctaDemo}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Button>
+                <Button size="lg" variant="outline" className="h-11" render={<Link href="/about/methodology" />}>
+                  {c.ctaMethodology}
+                </Button>
+              </div>
+            </div>
 
-        {/* Problem */}
-        <section className="border-t border-border bg-muted/40 px-4 py-12">
-          <div className="mx-auto max-w-4xl">
-            <h3 className="text-xl font-semibold text-foreground">{c.problemTitle}</h3>
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{c.problemIntro}</p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
-              {c.problemGaps.map((gap) => (
-                <Card key={gap.title}>
-                  <CardHeader>
-                    <CardTitle className="font-heading text-base">{gap.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-sm text-muted-foreground">{gap.body}</CardContent>
-                </Card>
-              ))}
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-lg sm:aspect-video lg:aspect-[4/3]">
+              <div className="absolute inset-0">
+                {previewMapData ? (
+                  <HazardMap data={previewMapData} interactive={false} />
+                ) : (
+                  <div
+                    className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-accent"
+                    role="img"
+                    aria-label={c.mapPreviewFallback}
+                  >
+                    <MapIcon className="h-10 w-10 text-brand-accent/50" aria-hidden />
+                  </div>
+                )}
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-start bg-gradient-to-t from-primary/90 via-primary/50 to-transparent px-4 pb-4 pt-10">
+                <Link
+                  href="/dashboard"
+                  className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary-foreground px-4 text-sm font-semibold text-primary shadow-md transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {c.mapPreviewCta}
+                </Link>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* How it works */}
-        <section className="border-t border-border px-4 py-12">
-          <div className="mx-auto max-w-4xl">
+        {/* Proof / stats strip */}
+        <section className="border-b border-border bg-secondary/60 px-4 py-6">
+          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {stats.map((stat, i) => (
+              <div key={i} className="flex items-start gap-2.5">
+                <stat.icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" aria-hidden />
+                <p className="text-sm leading-snug font-medium text-foreground">{stat.text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Problem */}
+        <section className="border-b border-border px-4 py-12">
+          <div className="mx-auto max-w-5xl">
+            <h3 className="text-xl font-semibold text-foreground">{c.problemTitle}</h3>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{c.problemIntro}</p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              {c.problemGaps.map((gap, i) => {
+                const Icon = PROBLEM_ICONS[i];
+                return (
+                  <Card key={gap.title} className="shadow-sm">
+                    <CardHeader>
+                      <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                        <Icon className="h-4.5 w-4.5" aria-hidden />
+                      </div>
+                      <CardTitle className="text-base">{gap.title}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-sm leading-relaxed text-muted-foreground">
+                      {gap.body}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* How it works: 4-stage horizontal flow */}
+        <section className="border-b border-border bg-secondary/60 px-4 py-12">
+          <div className="mx-auto max-w-6xl">
             <h3 className="text-xl font-semibold text-foreground">{c.howItWorksTitle}</h3>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{c.howItWorksIntro}</p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {c.howItWorksSteps.map((step) => (
-                <Card key={step.title}>
-                  <CardHeader>
-                    <CardTitle className="font-heading text-base">{step.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-sm text-muted-foreground">{step.body}</CardContent>
-                </Card>
-              ))}
+            <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-stretch lg:gap-0">
+              {c.howItWorksSteps.map((step, i) => {
+                const Icon = HOW_IT_WORKS_ICONS[i];
+                return (
+                  <Fragment key={step.title}>
+                    <Card className="flex-1 shadow-sm">
+                      <CardHeader>
+                        <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                          <Icon className="h-4.5 w-4.5" aria-hidden />
+                        </div>
+                        <CardTitle className="text-base">{step.title}</CardTitle>
+                      </CardHeader>
+                      <CardContent className="text-sm leading-relaxed text-muted-foreground">
+                        {step.body}
+                      </CardContent>
+                    </Card>
+                    {i < c.howItWorksSteps.length - 1 && (
+                      <div className="hidden shrink-0 items-center justify-center px-2 lg:flex" aria-hidden>
+                        <ChevronRight className="h-5 w-5 text-brand-accent" />
+                      </div>
+                    )}
+                  </Fragment>
+                );
+              })}
             </div>
           </div>
         </section>
 
         {/* Credibility */}
-        <section className="border-t border-border bg-muted/40 px-4 py-12">
-          <div className="mx-auto max-w-4xl">
+        <section className="border-b border-border px-4 py-12">
+          <div className="mx-auto max-w-5xl">
             <h3 className="text-xl font-semibold text-foreground">{c.credibilityTitle}</h3>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{c.credibilityIntro}</p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {c.credibilityPoints.map((point) => (
-                <Card key={point.title}>
-                  <CardHeader>
-                    <CardTitle className="font-heading text-base">{point.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-sm text-muted-foreground">{point.body}</CardContent>
-                </Card>
-              ))}
+              {c.credibilityPoints.map((point, i) => {
+                const Icon = CREDIBILITY_ICONS[i];
+                return (
+                  <Card key={point.title} className="shadow-sm">
+                    <CardHeader>
+                      <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                        <Icon className="h-4.5 w-4.5" aria-hidden />
+                      </div>
+                      <CardTitle className="text-base">{point.title}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-sm leading-relaxed text-muted-foreground">
+                      {point.body}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           </div>
         </section>
 
         {/* Audience */}
-        <section className="border-t border-border px-4 py-12">
+        <section className="px-4 py-12">
           <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
             <h3 className="text-xl font-semibold text-foreground">{c.audienceTitle}</h3>
             <p className="max-w-2xl text-sm text-muted-foreground">{c.audienceBody}</p>
@@ -109,17 +251,71 @@ function LandingContent({ user }: { user: CurrentUser | null }) {
         </section>
       </main>
 
-      <footer className="border-t border-border px-4 py-6 text-center text-xs text-muted-foreground">
-        {c.footerTagline}
+      <footer className="border-t border-border bg-card px-4 py-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <a
+              href="https://shifa-et.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-fit rounded-sm font-heading text-sm font-semibold text-foreground underline underline-offset-2 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {c.footer.about}
+            </a>
+            <p className="text-xs text-muted-foreground">
+              {c.footer.siblingPrefix}
+              <a
+                href="https://scip-et.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-sm underline underline-offset-2 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                SCIP
+              </a>
+              {c.footer.siblingSuffix}
+            </p>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <Link
+              href="/about/methodology"
+              className="rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {c.footer.methodology}
+            </Link>
+            <a
+              href="mailto:info@shifa-et.org"
+              className="rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {c.footer.contact}: info@shifa-et.org
+            </a>
+            <LanguageToggle />
+          </nav>
+        </div>
       </footer>
     </div>
   );
 }
 
-export function LandingPage({ user }: { user: CurrentUser | null }) {
+export function LandingPage({
+  user,
+  previewMapData = null,
+  woredaCount = null,
+  updatedHoursAgo = null,
+}: {
+  user: CurrentUser | null;
+  previewMapData?: PreviewFeatureCollection | null;
+  woredaCount?: number | null;
+  updatedHoursAgo?: number | null;
+}) {
   return (
     <LanguageProvider>
-      <LandingContent user={user} />
+      <LandingContent
+        user={user}
+        previewMapData={previewMapData}
+        woredaCount={woredaCount}
+        updatedHoursAgo={updatedHoursAgo}
+      />
     </LanguageProvider>
   );
 }
