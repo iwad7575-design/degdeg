@@ -49,13 +49,26 @@ export default async function DashboardPage() {
     WoredaProperties
   >[] = ((regions ?? []) as RegionGeoJsonRow[])
     .filter((region) => region.geom !== null)
-    .map((region) => {
+    .map((region, index) => {
       const byHazard = hazardLevelsByRegion.get(region.id) ?? {};
       return {
         type: "Feature",
         // Required for MapLibre's setFeatureState (map hover highlight) --
         // must be a plain feature-level id, not nested under properties.
-        id: region.id,
+        // Deliberately the array INDEX, not region.id: MapLibre transfers
+        // tiled GeoJSON features from its worker to the main thread as
+        // protobuf vector tiles (@maplibre/vt-pbf), whose `id` field is a
+        // varint (numbers only). A UUID string survives that as
+        // `parseInt(uuid, 10)`, which stops at the first non-digit
+        // character -- so most of our (hex-leading) region.id UUIDs
+        // collapsed to the same few small ints or NaN, and hovering one
+        // woreda highlighted every other woreda sharing that collided id
+        // (confirmed against production data: 100 real UUIDs collapsed to
+        // 51 distinct coerced ids, 40 of them landing on NaN alone). The
+        // real UUID is unaffected and still carried in properties.region_id
+        // below for the click handler / region lookups; this id exists
+        // purely so feature-state hover matching is unambiguous.
+        id: index,
         geometry: region.geom as GeoJSON.Polygon | GeoJSON.MultiPolygon,
         properties: {
           region_id: region.id,
