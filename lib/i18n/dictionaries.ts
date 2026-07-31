@@ -1,6 +1,6 @@
 export const LANGUAGES = ["so", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
-export const DEFAULT_LANGUAGE: Language = "so";
+export const DEFAULT_LANGUAGE: Language = "en";
 
 export type Dictionary = {
   appName: string;
