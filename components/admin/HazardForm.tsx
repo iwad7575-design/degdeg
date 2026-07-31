@@ -44,7 +44,7 @@ export function HazardForm({ woredas }: { woredas: Woreda[] }) {
               id="region_id"
               name="region_id"
               required
-              className="h-9 rounded-md border bg-background px-3 text-sm"
+              className="h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50"
             >
               {sortedWoredas.map((woreda) => (
                 <option key={woreda.id} value={woreda.id}>
@@ -63,7 +63,7 @@ export function HazardForm({ woredas }: { woredas: Woreda[] }) {
                 id="hazard"
                 name="hazard"
                 required
-                className="h-9 rounded-md border bg-background px-3 text-sm"
+                className="h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50"
               >
                 {HAZARD_TYPES.map((hazard) => (
                   <option key={hazard} value={hazard}>
@@ -81,7 +81,7 @@ export function HazardForm({ woredas }: { woredas: Woreda[] }) {
                 id="level"
                 name="level"
                 required
-                className="h-9 rounded-md border bg-background px-3 text-sm"
+                className="h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50"
               >
                 {HAZARD_LEVELS.map((level) => (
                   <option key={level} value={level}>
@@ -103,7 +103,7 @@ export function HazardForm({ woredas }: { woredas: Woreda[] }) {
                 type="date"
                 required
                 defaultValue={todayIso()}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
+                className="h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50"
               />
             </div>
             <div className="flex flex-col gap-1.5">
@@ -116,7 +116,7 @@ export function HazardForm({ woredas }: { woredas: Woreda[] }) {
                 type="date"
                 required
                 defaultValue={todayIso(14)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
+                className="h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50"
               />
             </div>
           </div>
@@ -130,19 +130,19 @@ export function HazardForm({ woredas }: { woredas: Woreda[] }) {
               name="reasoning"
               rows={2}
               placeholder={t.admin.formReasoningPlaceholder}
-              className="rounded-md border bg-background px-3 py-2 text-sm"
+              className="rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50"
             />
           </div>
 
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" className="h-11" disabled={pending}>
             {pending ? t.admin.submitting : t.admin.submit}
           </Button>
 
           {state.status === "success" && (
-            <p className="text-sm text-green-700 dark:text-green-400">{t.admin.success}</p>
+            <p className="text-sm text-success" role="status">{t.admin.success}</p>
           )}
           {state.status === "error" && (
-            <p className="text-sm text-red-700 dark:text-red-400">{state.message}</p>
+            <p className="text-sm text-destructive" role="alert">{state.message}</p>
           )}
         </form>
       </CardContent>

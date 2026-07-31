@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
@@ -36,15 +36,15 @@ function AdminContent({
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1">
           <Link
             href="/dashboard"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             aria-label="Back"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
-          <h1 className="truncate text-lg font-semibold">{t.admin.title}</h1>
+          <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.admin.title}</h1>
         </div>
         <div className="flex items-center gap-2">
           <LanguageToggle />
@@ -58,9 +58,9 @@ function AdminContent({
         <h2 className="mb-2 text-sm font-medium text-muted-foreground">
           {t.admin.currentStateTitle}
         </h2>
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+            <thead className="bg-muted text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 font-medium">{t.admin.tableRegion}</th>
                 <th className="px-3 py-2 font-medium">{t.admin.tableHazard}</th>
@@ -74,19 +74,26 @@ function AdminContent({
               {hazardStates.map((row) => {
                 const woreda = woredaById.get(row.region_id);
                 return (
-                  <tr key={`${row.region_id}-${row.hazard}`} className="border-t">
-                    <td className="px-3 py-2">
+                  <tr key={`${row.region_id}-${row.hazard}`} className="border-t border-border">
+                    <td className="px-3 py-2 text-foreground">
                       {woreda ? (lang === "so" ? woreda.name_so : woreda.name_en) : row.region_id}
                     </td>
-                    <td className="px-3 py-2">{t.hazard[row.hazard]}</td>
+                    <td className="px-3 py-2 text-foreground">{t.hazard[row.hazard]}</td>
                     <td className="px-3 py-2">
                       <Badge variant="secondary" className={LEVEL_BADGE_CLASSES[row.level]}>
                         {t.level[row.level]}
                       </Badge>
                     </td>
-                    <td className="px-3 py-2">{row.source}</td>
-                    <td className="px-3 py-2">{row.valid_from.slice(0, 10)}</td>
-                    <td className="px-3 py-2">{row.needs_review ? "⚠" : ""}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{row.source}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{row.valid_from.slice(0, 10)}</td>
+                    <td className="px-3 py-2">
+                      {row.needs_review && (
+                        <TriangleAlert
+                          className="h-4 w-4 text-destructive"
+                          aria-label={t.admin.tableNeedsReview}
+                        />
+                      )}
+                    </td>
                   </tr>
                 );
               })}
