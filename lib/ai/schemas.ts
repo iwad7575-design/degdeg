@@ -3,7 +3,7 @@ import { z } from "zod";
 export const HAZARD_LEVELS = ["low", "watch", "warning", "emergency"] as const;
 export const CONFIDENCE_LEVELS = ["low", "medium", "high"] as const;
 
-/** AI Stage 1 (interpret) output. */
+/** AI Stage 1 (interpret) output for a single hazard. */
 export const hazardAssessmentSchema = z.object({
   hazard: z.enum(["drought", "flood"]),
   level: z.enum(HAZARD_LEVELS),
@@ -11,6 +11,27 @@ export const hazardAssessmentSchema = z.object({
   reasoning: z.string().min(1),
 });
 export type HazardAssessment = z.infer<typeof hazardAssessmentSchema>;
+
+/**
+ * Wire schema for the actual Stage 1 model call: drought and flood are
+ * assessed independently, every run, for every woreda -- a woreda that only
+ * ever gets a drought assessment (the historical bug this replaced) can
+ * never legitimately have a flood row written. `hazard` is omitted from
+ * each nested object since the key ("drought"/"flood") already says which
+ * one it is; interpret.ts adds it back in when building the two
+ * `HazardAssessment` objects the rest of the app (anticipate.ts,
+ * hazard_states inserts) already knows how to handle unchanged.
+ */
+const singleHazardAssessmentFields = z.object({
+  level: z.enum(HAZARD_LEVELS),
+  confidence: z.enum(CONFIDENCE_LEVELS),
+  reasoning: z.string().min(1),
+});
+export const dualHazardAssessmentSchema = z.object({
+  drought: singleHazardAssessmentFields,
+  flood: singleHazardAssessmentFields,
+});
+export type DualHazardAssessment = z.infer<typeof dualHazardAssessmentSchema>;
 
 /**
  * AI Stage 2 (anticipate) output, one row per anticipated health risk.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hazardAssessmentSchema, healthRiskSchema } from "./schemas";
+import { dualHazardAssessmentSchema, hazardAssessmentSchema, healthRiskSchema } from "./schemas";
 
 describe("hazardAssessmentSchema", () => {
   it("accepts a well-formed assessment", () => {
@@ -38,6 +38,51 @@ describe("hazardAssessmentSchema", () => {
       level: "warning",
       confidence: "high",
       reasoning: "",
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("dualHazardAssessmentSchema", () => {
+  const drought = {
+    level: "watch",
+    confidence: "medium",
+    reasoning: "Total 14-day precipitation of 12mm is well below the seasonal average.",
+  };
+  const flood = {
+    level: "low",
+    confidence: "low",
+    reasoning:
+      "Only local rainfall (Open-Meteo) is available -- no upstream discharge data for the Shabelle/Fafan basins, so this reflects local heavy-rain signal only, not confirmed riverine flood risk.",
+  };
+
+  it("accepts a well-formed dual assessment", () => {
+    const result = dualHazardAssessmentSchema.safeParse({ drought, flood });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects a payload missing the flood assessment", () => {
+    const result = dualHazardAssessmentSchema.safeParse({ drought });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a payload missing the drought assessment", () => {
+    const result = dualHazardAssessmentSchema.safeParse({ flood });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects an unknown level value in either hazard", () => {
+    const result = dualHazardAssessmentSchema.safeParse({
+      drought,
+      flood: { ...flood, level: "severe" },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects empty reasoning in either hazard", () => {
+    const result = dualHazardAssessmentSchema.safeParse({
+      drought: { ...drought, reasoning: "" },
+      flood,
     });
     expect(result.success).toBe(false);
   });

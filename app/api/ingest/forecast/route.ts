@@ -4,10 +4,12 @@ import {
   getWoredaCentroids,
   fetchForecast,
   summarizeForecast,
+  type OpenMeteoForecast,
   type WoredaCentroid,
 } from "@/lib/data-sources/openMeteo";
 import { interpretHazard } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
+import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
 
 export const maxDuration = 300;
@@ -19,10 +21,14 @@ export const maxDuration = 300;
 const BATCH_SIZE = 10;
 
 type IngestResult =
-  | { region_id: string; status: "ok"; hazard_state_id: string; health_risks_inserted: number; escalated_health_risks: number }
+  | { region_id: string; status: "ok"; hazard_state_ids: string[]; health_risks_inserted: number; escalated_health_risks: number }
   | { region_id: string; status: "escalated_interpret" }
   | { region_id: string; status: "hazard_state_insert_failed" | "health_risks_insert_failed"; error: string }
   | { region_id: string; status: "error"; error: string };
+
+type HazardOutcome =
+  | { ok: true; hazardStateId: string; healthRisksInserted: number; escalatedHealthRisks: number }
+  | { ok: false; step: "hazard_state" | "health_risks"; error: string };
 
 type Failure = Extract<IngestResult, { error: string }>;
 
@@ -47,7 +53,85 @@ function chunk<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
-/** One woreda's full interpret -> anticipate -> insert pipeline. Never throws -- every failure mode is returned as a result so one bad woreda can't take its batch down. */
+/**
+ * One hazard's insert -> anticipate -> insert pipeline, for one woreda.
+ * Split out from processWoreda so drought and flood (assessed independently
+ * by interpretHazard, see lib/ai/interpret.ts) can each run this exact same
+ * path -- there's nothing hazard-specific here, anticipateHealthRisks
+ * already takes a single HazardAssessment and filters rules by its hazard.
+ */
+async function processHazardAssessment(
+  supabase: ReturnType<typeof createAdminClient>,
+  woreda: WoredaCentroid,
+  assessment: HazardAssessment,
+  rules: ImpactRuleRow[],
+  raw: OpenMeteoForecast,
+  validFrom: Date,
+  validTo: Date,
+): Promise<HazardOutcome> {
+  const needsReview = assessment.confidence === "low" || assessment.level === "emergency";
+
+  const { data: hazardState, error: hazardError } = await supabase
+    .from("hazard_states")
+    .insert({
+      region_id: woreda.region_id,
+      hazard: assessment.hazard,
+      level: assessment.level,
+      confidence: assessment.confidence,
+      reasoning: assessment.reasoning,
+      source: "ai",
+      valid_from: validFrom.toISOString(),
+      valid_to: validTo.toISOString(),
+      raw_data: raw,
+      needs_review: needsReview,
+    })
+    .select("id, valid_from")
+    .single();
+
+  if (hazardError || !hazardState) {
+    return { ok: false, step: "hazard_state", error: `${assessment.hazard}: ${hazardError?.message ?? "no row returned"}` };
+  }
+
+  const relevantRules = rules.filter(
+    (rule) => rule.hazard === assessment.hazard || rule.hazard === "any",
+  );
+
+  const anticipation = await anticipateHealthRisks({
+    regionId: woreda.region_id,
+    regionName: woreda.name_en,
+    hazardAssessment: assessment,
+    rules: relevantRules,
+  });
+
+  const baseDate = new Date(hazardState.valid_from as string);
+  const rowsToInsert = anticipation.accepted.map((risk) => ({
+    region_id: woreda.region_id,
+    disease: risk.disease,
+    risk_level: risk.risk_level,
+    window_start: addWeeksAsDate(baseDate, risk.window_start_weeks),
+    window_end: addWeeksAsDate(baseDate, risk.window_end_weeks),
+    derived_from_hazard_id: hazardState.id,
+    rationale: risk.rationale,
+    cited_rule_codes: risk.cited_rule_codes,
+    needs_review: needsReview || risk.risk_level === "emergency",
+  }));
+
+  if (rowsToInsert.length > 0) {
+    const { error: healthRiskError } = await supabase.from("health_risks").insert(rowsToInsert);
+    if (healthRiskError) {
+      return { ok: false, step: "health_risks", error: `${assessment.hazard}: ${healthRiskError.message}` };
+    }
+  }
+
+  return {
+    ok: true,
+    hazardStateId: hazardState.id as string,
+    healthRisksInserted: rowsToInsert.length,
+    escalatedHealthRisks: anticipation.escalatedCount,
+  };
+}
+
+/** One woreda's full interpret -> (drought + flood) insert/anticipate pipeline. Never throws -- every failure mode is returned as a result so one bad woreda can't take its batch down. */
 async function processWoreda(
   supabase: ReturnType<typeof createAdminClient>,
   woreda: WoredaCentroid,
@@ -67,79 +151,39 @@ async function processWoreda(
       return { region_id: woreda.region_id, status: "escalated_interpret" };
     }
 
-    const { assessment } = interpretation;
-    const needsReview = assessment.confidence === "low" || assessment.level === "emergency";
     const validFrom = new Date();
     const validTo = new Date(validFrom.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-    const { data: hazardState, error: hazardError } = await supabase
-      .from("hazard_states")
-      .insert({
-        region_id: woreda.region_id,
-        hazard: assessment.hazard,
-        level: assessment.level,
-        confidence: assessment.confidence,
-        reasoning: assessment.reasoning,
-        source: "ai",
-        valid_from: validFrom.toISOString(),
-        valid_to: validTo.toISOString(),
-        raw_data: raw,
-        needs_review: needsReview,
-      })
-      .select("id, valid_from")
-      .single();
+    // Drought and flood are two independent hazard_states rows now (the
+    // fix for the bug where only one hazard was ever assessed/written per
+    // woreda) -- each runs the identical insert/anticipate path.
+    const outcomes = await Promise.all(
+      [interpretation.assessments.drought, interpretation.assessments.flood].map((assessment) =>
+        processHazardAssessment(supabase, woreda, assessment, rules, raw, validFrom, validTo),
+      ),
+    );
 
-    if (hazardError || !hazardState) {
+    const failures = outcomes.filter(
+      (o): o is Extract<HazardOutcome, { ok: false }> => !o.ok,
+    );
+    if (failures.length > 0) {
+      const status = failures.some((f) => f.step === "hazard_state")
+        ? "hazard_state_insert_failed"
+        : "health_risks_insert_failed";
       return {
         region_id: woreda.region_id,
-        status: "hazard_state_insert_failed",
-        error: hazardError?.message ?? "no row returned",
+        status,
+        error: failures.map((f) => f.error).join("; "),
       };
     }
 
-    const relevantRules = rules.filter(
-      (rule) => rule.hazard === assessment.hazard || rule.hazard === "any",
-    );
-
-    const anticipation = await anticipateHealthRisks({
-      regionId: woreda.region_id,
-      regionName: woreda.name_en,
-      hazardAssessment: assessment,
-      rules: relevantRules,
-    });
-
-    const baseDate = new Date(hazardState.valid_from as string);
-    const rowsToInsert = anticipation.accepted.map((risk) => ({
-      region_id: woreda.region_id,
-      disease: risk.disease,
-      risk_level: risk.risk_level,
-      window_start: addWeeksAsDate(baseDate, risk.window_start_weeks),
-      window_end: addWeeksAsDate(baseDate, risk.window_end_weeks),
-      derived_from_hazard_id: hazardState.id,
-      rationale: risk.rationale,
-      cited_rule_codes: risk.cited_rule_codes,
-      needs_review: needsReview || risk.risk_level === "emergency",
-    }));
-
-    if (rowsToInsert.length > 0) {
-      const { error: healthRiskError } = await supabase
-        .from("health_risks")
-        .insert(rowsToInsert);
-      if (healthRiskError) {
-        return {
-          region_id: woreda.region_id,
-          status: "health_risks_insert_failed",
-          error: healthRiskError.message,
-        };
-      }
-    }
-
+    const successes = outcomes as Extract<HazardOutcome, { ok: true }>[];
     return {
       region_id: woreda.region_id,
       status: "ok",
-      hazard_state_id: hazardState.id as string,
-      health_risks_inserted: rowsToInsert.length,
-      escalated_health_risks: anticipation.escalatedCount,
+      hazard_state_ids: successes.map((s) => s.hazardStateId),
+      health_risks_inserted: successes.reduce((sum, s) => sum + s.healthRisksInserted, 0),
+      escalated_health_risks: successes.reduce((sum, s) => sum + s.escalatedHealthRisks, 0),
     };
   } catch (err) {
     return {

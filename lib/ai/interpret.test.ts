@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { vi } from "vitest";
 import type { AILogInput } from "./log";
 import type { ReviewQueueInput } from "./reviewQueue";
 
@@ -29,8 +30,23 @@ const baseInput = {
     totalPrecipitationMm: 180,
     maxDailyPrecipitationMm: 60,
     daysWithHeavyRain: 3,
+    maxConsecutiveWetDays: 4,
     maxTempC: 34,
     avgMaxTempC: 31,
+  },
+};
+
+const validDualAssessment = {
+  drought: {
+    level: "watch",
+    confidence: "medium",
+    reasoning: "Total 14-day precipitation of 180mm is above the seasonal average, so no drought signal.",
+  },
+  flood: {
+    level: "warning",
+    confidence: "low",
+    reasoning:
+      "Based on local rainfall forecast only: 180mm total, 3 days over the heavy-rain threshold, 4 consecutive wet days. Does not reflect upstream/riverine conditions on the Shabelle.",
   },
 };
 
@@ -41,19 +57,16 @@ beforeEach(() => {
 });
 
 describe("interpretHazard", () => {
-  it("returns ok on a valid first attempt, without retrying", async () => {
-    parseMock.mockResolvedValueOnce(
-      chatCompletion({
-        hazard: "flood",
-        level: "warning",
-        confidence: "high",
-        reasoning: "180mm of rain over 14 days, 3 days above the heavy-rain threshold.",
-      }),
-    );
+  it("returns ok with both drought and flood assessments on a valid first attempt, without retrying", async () => {
+    parseMock.mockResolvedValueOnce(chatCompletion(validDualAssessment));
 
     const result = await interpretHazard(baseInput);
 
     expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.assessments.drought).toEqual({ hazard: "drought", ...validDualAssessment.drought });
+      expect(result.assessments.flood).toEqual({ hazard: "flood", ...validDualAssessment.flood });
+    }
     expect(parseMock).toHaveBeenCalledTimes(1);
     expect(logAICallMock).toHaveBeenCalledTimes(1);
     expect(logAICallMock.mock.calls[0][0].validationResult).toBe("valid");
@@ -78,14 +91,7 @@ describe("interpretHazard", () => {
   it("recovers on a valid retry after an invalid first attempt", async () => {
     parseMock
       .mockResolvedValueOnce(chatCompletion(null))
-      .mockResolvedValueOnce(
-        chatCompletion({
-          hazard: "drought",
-          level: "watch",
-          confidence: "medium",
-          reasoning: "Below-average precipitation trend over the 14-day window.",
-        }),
-      );
+      .mockResolvedValueOnce(chatCompletion(validDualAssessment));
 
     const result = await interpretHazard(baseInput);
 
@@ -103,5 +109,38 @@ describe("interpretHazard", () => {
     expect(result.status).toBe("escalated");
     expect(parseMock).toHaveBeenCalledTimes(2);
     expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a structurally-valid response that claims non-low flood confidence, retries, then escalates", async () => {
+    const overconfidentFlood = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, confidence: "high" },
+    };
+    parseMock.mockResolvedValue(chatCompletion(overconfidentFlood));
+
+    const result = await interpretHazard(baseInput);
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(logAICallMock.mock.calls[0][0].validationResult).toBe("invalid");
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers when the retry brings flood confidence back down to low", async () => {
+    const overconfidentFlood = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, confidence: "medium" },
+    };
+    parseMock
+      .mockResolvedValueOnce(chatCompletion(overconfidentFlood))
+      .mockResolvedValueOnce(chatCompletion(validDualAssessment));
+
+    const result = await interpretHazard(baseInput);
+
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.assessments.flood.confidence).toBe("low");
+    }
+    expect(parseMock).toHaveBeenCalledTimes(2);
   });
 });

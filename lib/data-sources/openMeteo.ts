@@ -111,11 +111,14 @@ export type ForecastSummary = {
   totalPrecipitationMm: number;
   maxDailyPrecipitationMm: number;
   daysWithHeavyRain: number;
+  /** Longest run of consecutive days with measurable rain (>= WET_DAY_THRESHOLD_MM) — a saturated-ground/runoff signal distinct from a single heavy-rain day. */
+  maxConsecutiveWetDays: number;
   maxTempC: number;
   avgMaxTempC: number;
 };
 
 const HEAVY_RAIN_THRESHOLD_MM = 30;
+const WET_DAY_THRESHOLD_MM = 1;
 
 /**
  * Reduces the raw Open-Meteo payload to the handful of numbers the AI
@@ -129,6 +132,18 @@ export function summarizeForecast(forecast: OpenMeteoForecast): ForecastSummary 
   const totalPrecipitationMm = precip.reduce((sum, v) => sum + v, 0);
   const maxDailyPrecipitationMm = precip.length > 0 ? Math.max(...precip) : 0;
   const daysWithHeavyRain = precip.filter((v) => v >= HEAVY_RAIN_THRESHOLD_MM).length;
+
+  let maxConsecutiveWetDays = 0;
+  let currentWetStreak = 0;
+  for (const v of precip) {
+    if (v >= WET_DAY_THRESHOLD_MM) {
+      currentWetStreak += 1;
+      maxConsecutiveWetDays = Math.max(maxConsecutiveWetDays, currentWetStreak);
+    } else {
+      currentWetStreak = 0;
+    }
+  }
+
   const maxTempC = maxTemps.length > 0 ? Math.max(...maxTemps) : 0;
   const avgMaxTempC =
     maxTemps.length > 0 ? maxTemps.reduce((sum, v) => sum + v, 0) / maxTemps.length : 0;
@@ -137,6 +152,7 @@ export function summarizeForecast(forecast: OpenMeteoForecast): ForecastSummary 
     totalPrecipitationMm,
     maxDailyPrecipitationMm,
     daysWithHeavyRain,
+    maxConsecutiveWetDays,
     maxTempC,
     avgMaxTempC,
   };
