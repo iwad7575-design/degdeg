@@ -28,7 +28,7 @@ export default function OpengraphImage() {
           backgroundColor: "#0b2545",
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders its own image pipeline, not next/image */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders its own image pipeline, not next/image, so this <img> never hits the browser LCP path the rule is protecting */}
         <img src={iconDataUri} width={130} height={130} style={{ borderRadius: "9999px" }} alt="" />
         <div style={{ display: "flex", fontSize: 76, fontWeight: 700, color: "#ffffff", letterSpacing: -1 }}>
           Degdeg
