@@ -284,25 +284,29 @@ function LandingContent({
             <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
               {c.backedByText}
             </p>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
-              {/* UNDP's mark has a solid blue background baked into the file
-                  itself -- padding on this wrapper (not the image) keeps
-                  that blue square from touching the row's edges, matching
-                  the other two partners' visual weight. */}
-              <div className="relative h-10 w-28 p-1.5">
-                <Image src="/logos/partners/undp.png" alt="UNDP Ethiopia" fill className="object-contain" />
-              </div>
-              <div className="relative h-10 w-28">
-                <Image
-                  src="/logos/partners/eaii.png"
-                  alt="Ethiopian Artificial Intelligence Institute"
-                  fill
-                  className="object-contain"
-                />
-              </div>
-              <div className="relative h-10 w-28">
-                <Image src="/logos/partners/aau.png" alt="Addis Ababa University" fill className="object-contain" />
-              </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-4">
+              {/* Uniform white card behind every logo, not just UNDP's: none
+                  of the three source files are actually transparent --
+                  UNDP has a solid blue square baked in, AAU and EAII have
+                  off-white/white baked in that's subtly different from the
+                  page's teal-tinted background. A matching card behind all
+                  three avoids both the blue-square clash and a faint
+                  background-mismatch halo on the other two, and keeps them
+                  reading as one consistent row. */}
+              {[
+                { src: "/logos/partners/undp.png", alt: "UNDP Ethiopia" },
+                { src: "/logos/partners/eaii.png", alt: "Ethiopian Artificial Intelligence Institute" },
+                { src: "/logos/partners/aau.png", alt: "Addis Ababa University" },
+              ].map((logo) => (
+                <div
+                  key={logo.src}
+                  className="flex h-16 w-32 items-center justify-center rounded-lg border border-border bg-card p-2.5 shadow-sm"
+                >
+                  <div className="relative h-full w-full">
+                    <Image src={logo.src} alt={logo.alt} fill className="object-contain" />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
