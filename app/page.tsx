@@ -5,9 +5,9 @@ import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels
 import type { WoredaProperties } from "@/components/dashboard/HazardMap";
 
 export const metadata = {
-  title: "Degdeg — AI Climate-Health Early Warning | Somali Region, Ethiopia",
+  title: "Degdeg — AI Climate-Health Early Warning | Piloted in Somali Region, Built for Ethiopia",
   description:
-    "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories for the Somali Region of Ethiopia. A SHIFA product.",
+    "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories — first deployed across 100 woredas in Ethiopia's Somali Region, built to scale nationally. A SHIFA product.",
 };
 
 type RegionGeoJsonRow = {

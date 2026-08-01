@@ -20,9 +20,16 @@ const body = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
-  title: "Degdeg — Climate-Health Intelligence for the Somali Region",
+  metadataBase: new URL("https://www.degdegai.com"),
+  title: "Degdeg — AI Climate-Health Early Warning, Built for Ethiopia",
   description:
-    "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories for health workers, DRM officers, and communities in the Somali Region of Ethiopia.",
+    "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories for health workers, DRM officers, and communities — first deployed across 100 woredas in the Somali Region, built to scale nationally.",
+  icons: {
+    apple: "/logos/apple-touch-icon.png",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 export default function RootLayout({

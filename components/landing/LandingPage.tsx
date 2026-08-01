@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -85,7 +86,16 @@ function LandingContent({
       <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
         <div className="min-w-0">
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.appName}</h1>
-          <p className="truncate text-xs text-muted-foreground">{c.badge}</p>
+          <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+            <Image
+              src="/logos/icon-512.png"
+              alt=""
+              width={14}
+              height={14}
+              className="shrink-0 rounded-full"
+            />
+            {c.badge}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <LanguageToggle />
@@ -104,6 +114,9 @@ function LandingContent({
               </h2>
               <p className="max-w-xl text-pretty text-base text-muted-foreground sm:text-lg">
                 {c.heroSubline}
+              </p>
+              <p className="max-w-xl text-pretty text-sm text-muted-foreground/90">
+                {c.scopeLine}
               </p>
               <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <Button size="lg" className="h-11" render={<Link href="/dashboard" />}>
@@ -249,31 +262,74 @@ function LandingContent({
             </Button>
           </div>
         </section>
+
+        {/* Backed by / recognition -- understated on purpose, placed after
+            the main value-prop arc rather than competing with it. */}
+        <section className="border-t border-border bg-secondary/40 px-4 py-10">
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-4 text-center">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {c.backedByLabel}
+            </p>
+            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+              {c.backedByText}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+              {/* UNDP's mark has a solid blue background baked into the file
+                  itself -- padding on this wrapper (not the image) keeps
+                  that blue square from touching the row's edges, matching
+                  the other two partners' visual weight. */}
+              <div className="relative h-10 w-28 p-1.5">
+                <Image src="/logos/partners/undp.png" alt="UNDP Ethiopia" fill className="object-contain" />
+              </div>
+              <div className="relative h-10 w-28">
+                <Image
+                  src="/logos/partners/eaii.png"
+                  alt="Ethiopian Artificial Intelligence Institute"
+                  fill
+                  className="object-contain"
+                />
+              </div>
+              <div className="relative h-10 w-28">
+                <Image src="/logos/partners/aau.png" alt="Addis Ababa University" fill className="object-contain" />
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-border bg-card px-4 py-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2">
             <a
               href="https://shifa-et.org/"
               target="_blank"
               rel="noopener noreferrer"
-              className="w-fit rounded-sm font-heading text-sm font-semibold text-foreground underline underline-offset-2 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex w-fit items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {c.footer.about}
+              <Image
+                src="/logos/icon-512.png"
+                alt=""
+                width={20}
+                height={20}
+                className="shrink-0 rounded-full"
+              />
+              <span className="font-heading text-sm font-semibold text-foreground underline underline-offset-2">
+                SHIFA
+              </span>
+              <span className="text-xs text-muted-foreground">{c.footer.shifaTagline}</span>
             </a>
-            <p className="text-xs text-muted-foreground">
-              {c.footer.siblingPrefix}
-              <a
-                href="https://scip-et.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-sm underline underline-offset-2 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
+            <a
+              href="https://scip-et.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-fit items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="h-5 w-5 shrink-0" aria-hidden />
+              <span className="font-heading text-sm font-semibold text-foreground underline underline-offset-2">
                 SCIP
-              </a>
-              {c.footer.siblingSuffix}
-            </p>
+              </span>
+              <span className="text-xs text-muted-foreground">{c.footer.scipTagline}</span>
+            </a>
           </div>
 
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">

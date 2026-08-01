@@ -5,6 +5,8 @@ export type LandingContent = {
   eyebrow: string;
   heroHeadline: string;
   heroSubline: string;
+  /** "First deployed across 100 woredas..." -- the pilot-to-national framing line, shown between the subline and the CTAs. */
+  scopeLine: string;
   ctaDemo: string;
   ctaMethodology: string;
   mapPreviewCta: string;
@@ -31,11 +33,13 @@ export type LandingContent = {
   credibilityPoints: { title: string; body: string }[];
   audienceTitle: string;
   audienceBody: string;
+  /** Understated credibility band near the footer -- bootcamp/backing recognition. */
+  backedByLabel: string;
+  backedByText: string;
   footer: {
-    about: string;
-    /** Rendered as `siblingPrefix + <a>SCIP</a> + siblingSuffix`. */
-    siblingPrefix: string;
-    siblingSuffix: string;
+    /** SHIFA/SCIP are literal brand names, rendered as-is by the component -- these are the short descriptors next to each. */
+    shifaTagline: string;
+    scipTagline: string;
     methodology: string;
     contact: string;
   };
@@ -43,11 +47,13 @@ export type LandingContent = {
 
 const so: LandingContent = {
   badge: "Wax soo saar ka tirsan SHIFA",
-  eyebrow: "Ogeysiis Hore oo AI ku Salaysan · Gobolka Soomaalida, Itoobiya",
+  eyebrow: "Ogeysiis Hore oo AI ku Salaysan",
   heroHeadline:
     "Saadaasha cimilada ee furan waxay u rogtaa saameyn caafimaad oo la filayo — ka hor inta masiibadu noqonayo xaalad degdeg ah.",
   heroSubline:
     "Talooyin Af-Soomaali ah oo loogu talagalay shaqaalaha caafimaadka degmada — talo kastaa waxay tixraacdaa xeer protocol ah oo la xaqiijiyay, waxaana ansixiya qof ka hor inta la daabicin.",
+  scopeLine:
+    "Waxaa markii ugu horreysay lagu hirgeliyay 100 degmo (woreda) oo ku yaal Gobolka Soomaalida — waxaana loo dhisay in lagu balaariyo Itoobiya oo dhan.",
   ctaDemo: "Daawo Muuqaalka Toos ah",
   ctaMethodology: "Akhri Habraaca Farsamada",
   mapPreviewCta: "Daawo Guudmarka Toos ah →",
@@ -122,10 +128,12 @@ const so: LandingContent = {
   audienceTitle: "Loo dhisay Xisaabiyayaasha iyo Isbeddelka",
   audienceBody:
     "Degdeg waxaa loogu talagalay wadaxaajood la xisaabiyayaasha sida UNICEF, Wellcome, iyo saraakiisha Xafiiska Caafimaadka Gobolka — nidaam la xisaabtami karo, la baari karo, oo la hubin karo, ma aha bar-bar oo AI ah oo cusub.",
+  backedByLabel: "Taageerada iyo Aqoonsiga",
+  backedByText:
+    "Degdeg waxaa dhisay SHIFA, kaas oo loo doortay AI UniPod Bootcamp — Kooxda Labaad ee hindisaha, oo ay awood siiso timbuktoo, iyagoo la kaashanaya UNDP Ethiopia, Ethiopian Artificial Intelligence Institute, iyo Addis Ababa University. Barnaamijka SCIP ee SHIFA — oo bixiya taageero go'aan caafimaad oo shakhsi ahaaneed — ayaa sidoo kale loo doortay African Impact Challenge 2026 Bootcamp.",
   footer: {
-    about: "Wax soo saar ka tirsan SHIFA",
-    siblingPrefix: "La-jaanqaadka: ",
-    siblingSuffix: " — taageero go'aan caafimaad ee shakhsi ahaaneed",
+    shifaTagline: "Hay'adda hooseeya",
+    scipTagline: "La-jaanqaadka — taageero go'aan caafimaad ee shakhsi ahaaneed",
     methodology: "Habraaca Farsamada",
     contact: "La xiriir",
   },
@@ -133,11 +141,13 @@ const so: LandingContent = {
 
 const en: LandingContent = {
   badge: "A SHIFA product",
-  eyebrow: "AI Climate-Health Early Warning · Somali Region, Ethiopia",
+  eyebrow: "AI Climate-Health Early Warning",
   heroHeadline:
     "Turning open climate forecasts into anticipated health impacts — before disaster becomes an emergency.",
   heroSubline:
     "Plain-Somali advisories for woreda health workers — every recommendation cites a protocol rule and is approved by a person before it publishes.",
+  scopeLine:
+    "First deployed across 100 woredas in the Somali Region — built to scale across Ethiopia.",
   ctaDemo: "View Live Demo",
   ctaMethodology: "Read Our Methodology",
   mapPreviewCta: "View live dashboard →",
@@ -212,10 +222,12 @@ const en: LandingContent = {
   audienceTitle: "Built for Funders and Partners",
   audienceBody:
     "Degdeg is built for a conversation with funders like UNICEF, Wellcome, and Somali Region Health Bureau officials — a system that is accountable, auditable, and verifiable, not just another AI demo.",
+  backedByLabel: "Backing & Recognition",
+  backedByText:
+    "Degdeg is built by SHIFA, selected for the AI UniPod Bootcamp — Second Cohort, an initiative powered by timbuktoo with UNDP Ethiopia, the Ethiopian Artificial Intelligence Institute, and Addis Ababa University. SHIFA's clinical decision-support platform, SCIP, was also selected for the African Impact Challenge 2026 Bootcamp.",
   footer: {
-    about: "A SHIFA product",
-    siblingPrefix: "Sibling product: ",
-    siblingSuffix: " — individual clinical decision support",
+    shifaTagline: "Parent organization",
+    scipTagline: "Sibling product — individual clinical decision support",
     methodology: "Methodology",
     contact: "Contact",
   },
