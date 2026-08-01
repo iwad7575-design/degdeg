@@ -11,6 +11,8 @@ export type LandingContent = {
   ctaMethodology: string;
   mapPreviewCta: string;
   mapPreviewFallback: string;
+  /** aria-label for the full-preview-area link -- the map itself conveys no text to screen readers. */
+  mapPreviewAriaLabel: string;
   stats: {
     /** "{n}" is replaced with the live woreda count (falls back to 100 if the query fails). */
     woredasTemplate: string;
@@ -58,6 +60,7 @@ const so: LandingContent = {
   ctaMethodology: "Akhri Habraaca Farsamada",
   mapPreviewCta: "Daawo Guudmarka Toos ah →",
   mapPreviewFallback: "Khariidadda toos ah ee guudmarka",
+  mapPreviewAriaLabel: "Daawo guudmarka toos ah ee caafimaadka-cimilada ee Gobolka Soomaalida",
   stats: {
     woredasTemplate: "{n} degmo (woreda) oo la kormeeraa",
     updatedAgoTemplate: "Saadaasha {n} saacadood ka hor ayaa la cusboonaysiiyay",
@@ -152,6 +155,7 @@ const en: LandingContent = {
   ctaMethodology: "Read Our Methodology",
   mapPreviewCta: "View live dashboard →",
   mapPreviewFallback: "Live dashboard preview",
+  mapPreviewAriaLabel: "View the live climate-health dashboard for the Somali Region",
   stats: {
     woredasTemplate: "{n} woredas monitored",
     updatedAgoTemplate: "Forecasts updated {n}h ago",

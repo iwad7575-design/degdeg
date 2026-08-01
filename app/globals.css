@@ -171,3 +171,17 @@
     @apply font-heading;
   }
 }
+
+/*
+ * Landing hero map preview (components/landing/LandingPage.tsx): the map
+ * layer sits under pointer-events-none so clicks fall through to the
+ * full-area dashboard link stacked above it (z-10). MapLibre's own
+ * attribution control must stay independently clickable for OSM licensing
+ * compliance, so it re-enables pointer-events and is raised above that
+ * overlay link specifically -- everywhere else on the map still passes
+ * clicks through.
+ */
+.hero-map-preview .maplibregl-ctrl-bottom-right {
+  z-index: 20;
+  pointer-events: auto;
+}

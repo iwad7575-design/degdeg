@@ -129,8 +129,13 @@ function LandingContent({
               </div>
             </div>
 
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-lg sm:aspect-video lg:aspect-[4/3]">
-              <div className="absolute inset-0">
+            <div className="hero-map-preview group relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-accent/50 hover:shadow-xl sm:aspect-video lg:aspect-[4/3]">
+              {/* Map layer: pointer-events disabled so clicks fall through
+                  to the full-area link below. The MapLibre attribution
+                  control re-enables its own pointer-events (see globals.css)
+                  so it stays independently clickable, per OSM's licensing
+                  requirement, above the overlay link. */}
+              <div className="pointer-events-none absolute inset-0">
                 {previewMapData ? (
                   <HazardMap data={previewMapData} interactive={false} />
                 ) : (
@@ -143,13 +148,19 @@ function LandingContent({
                   </div>
                 )}
               </div>
+
+              {/* Full-area click target -- the map itself has no text, so
+                  the accessible name lives entirely on this link. */}
+              <Link
+                href="/dashboard"
+                aria-label={c.mapPreviewAriaLabel}
+                className="absolute inset-0 z-10 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+
               <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-start bg-gradient-to-t from-primary/90 via-primary/50 to-transparent px-4 pb-4 pt-10">
-                <Link
-                  href="/dashboard"
-                  className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary-foreground px-4 text-sm font-semibold text-primary shadow-md transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
+                <span className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary-foreground px-4 text-sm font-semibold text-primary shadow-md transition-transform duration-200 group-hover:scale-[1.02]">
                   {c.mapPreviewCta}
-                </Link>
+                </span>
               </div>
             </div>
           </div>
