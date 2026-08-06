@@ -82,6 +82,8 @@ export type Dictionary = {
     filterDate: string;
     interpret: string;
     anticipate: string;
+    advisor: string;
+    advisory: string;
     tableStage: string;
     tableRegion: string;
     tableReason: string;
@@ -121,6 +123,8 @@ export type Dictionary = {
     resultRetryValid: string;
     resultRetryInvalid: string;
     resultEscalated: string;
+    resultRefusedNoSources: string;
+    resultRefusedDosingQuestion: string;
     detailTitle: string;
     detailPrompt: string;
     detailRawResponse: string;
@@ -289,6 +293,8 @@ const so: Dictionary = {
     filterDate: "Taariikhda",
     interpret: "Fasiraadda (Stage 1)",
     anticipate: "Saadaasha (Stage 2)",
+    advisor: "La-taliyaha (RAG Chat)",
+    advisory: "Abuurista Ogeysiiska",
     tableStage: "Marxaladda",
     tableRegion: "Degmada",
     tableReason: "Sababta",
@@ -328,6 +334,8 @@ const so: Dictionary = {
     resultRetryValid: "Isku day 2aad — Sax",
     resultRetryInvalid: "Isku day 2aad — Khalad",
     resultEscalated: "Loo gudbiyay Baaritaan",
+    resultRefusedNoSources: "La diiday — Ilo lama helin",
+    resultRefusedDosingQuestion: "La diiday — Su'aal qiyaas daawo",
     detailTitle: "Faahfaahinta Wicitaanka AI",
     detailPrompt: "Talada la siiyay AI-ga",
     detailRawResponse: "Jawaabta Ceyriinka ah",
@@ -505,6 +513,8 @@ const en: Dictionary = {
     filterDate: "Date",
     interpret: "Interpret (Stage 1)",
     anticipate: "Anticipate (Stage 2)",
+    advisor: "Advisor (RAG Chat)",
+    advisory: "Advisory Generator",
     tableStage: "Stage",
     tableRegion: "Woreda",
     tableReason: "Reason",
@@ -544,6 +554,8 @@ const en: Dictionary = {
     resultRetryValid: "Retry — Valid",
     resultRetryInvalid: "Retry — Invalid",
     resultEscalated: "Escalated to Review",
+    resultRefusedNoSources: "Refused — No Sources",
+    resultRefusedDosingQuestion: "Refused — Dosing Question",
     detailTitle: "AI Call Detail",
     detailPrompt: "Prompt given to the AI",
     detailRawResponse: "Raw Response",

@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { resolveReviewQueueItem, type ReviewQueueResolution } from "@/app/admin/review-queue/actions";
 import type { CurrentUser } from "@/lib/auth/types";
 
-type ReviewQueueStage = "interpret" | "anticipate";
+type ReviewQueueStage = "interpret" | "anticipate" | "advisor" | "advisory";
 type ReviewQueueStatus = "pending" | "resolved" | "dismissed";
 
 type ReviewQueueRow = {
@@ -190,6 +190,12 @@ function ReviewQueueContent({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/admin/ai-logs"
+            className="rounded-md px-2 py-1 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.aiLogs}
+          </Link>
           <LanguageToggle />
           <UserMenu user={user} />
         </div>
@@ -206,6 +212,8 @@ function ReviewQueueContent({
             <option value="all">{t.reviewQueue.filterAllStages}</option>
             <option value="interpret">{t.reviewQueue.interpret}</option>
             <option value="anticipate">{t.reviewQueue.anticipate}</option>
+            <option value="advisor">{t.reviewQueue.advisor}</option>
+            <option value="advisory">{t.reviewQueue.advisory}</option>
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm text-muted-foreground">
