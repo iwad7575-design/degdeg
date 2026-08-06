@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrainCircuit, CircleAlert, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { classifyOutcome } from "@/lib/ai/validators";
+import { hasRole, type CurrentUser } from "@/lib/auth/types";
+import { createAlertFromHealthRisk } from "@/app/alerts/actions";
 import {
   HAZARD_TYPES,
   isActionApplicableAtLevel,
@@ -23,6 +26,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -128,12 +132,62 @@ function dedupeHealthRisks(risks: HealthRiskRow[]): HealthRiskRow[] {
   return merged;
 }
 
+/**
+ * Point 5 (Section D): the only way an alert gets created is this explicit
+ * button, by an admin/health_officer, from one specific health_risk --
+ * never an automatic side effect of an ingestion run. See app/alerts/
+ * actions.ts for why (the needs_review-style "auto-fire hundreds of
+ * unreviewed alerts" mistake this is deliberately avoiding).
+ */
+function CreateAlertControl({ healthRiskId }: { healthRiskId: string }) {
+  const { t } = useLanguage();
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<{ kind: "success"; alertId: string } | { kind: "error"; message: string } | null>(
+    null,
+  );
+
+  async function handleClick() {
+    setPending(true);
+    setResult(null);
+    const outcome = await createAlertFromHealthRisk(healthRiskId);
+    setPending(false);
+    setResult(
+      outcome.status === "success"
+        ? { kind: "success", alertId: outcome.alertId }
+        : { kind: "error", message: outcome.message },
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Button size="sm" variant="outline" className="h-8" disabled={pending} onClick={handleClick}>
+        {pending ? t.alerts.creatingAlert : t.alerts.createAlertAction}
+      </Button>
+      {result?.kind === "success" && (
+        <Link
+          href={`/alerts/${result.alertId}`}
+          className="text-xs text-success underline-offset-2 hover:underline"
+        >
+          {t.alerts.createAlertSuccess}
+        </Link>
+      )}
+      {result?.kind === "error" && (
+        <span className="text-xs text-destructive" role="alert">
+          {result.message}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function RegionPanel({
   region,
   onClose,
+  user,
 }: {
   region: SelectedRegion | null;
   onClose: () => void;
+  user: CurrentUser | null;
 }) {
   const { lang, t } = useLanguage();
   const isDesktop = useIsDesktop();
@@ -396,6 +450,12 @@ export function RegionPanel({
                             </ul>
                           )}
                         </div>
+
+                        {hasRole(user, ["admin", "health_officer"]) && (
+                          <div className="mt-2 border-t border-border pt-2">
+                            <CreateAlertControl healthRiskId={risk.id} />
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   );

@@ -48,6 +48,15 @@ const so: MethodologyContent = {
       ],
     },
     {
+      id: "alerts",
+      heading: "Taariikhda Nolosha Digniinta",
+      body: [
+        "Marka lagu daro ogeysiisyada (qoraalka la diyaariyay), Degdeg wuxuu la socodaa digniinaha — dhacdooyin ogeysiis ah oo leh taariikh nololeed gaar ah, oo ka duwan qoraalka ogeysiiska kasta. Digniin waxaa si ula kac ah u abuura maamule ama sarkaal caafimaad, isagoo ka bilaabaya khatar caafimaad oo horay loo xaqiijiyay; marnaba lama soo saarto si toos ah wicitaanka saadaasha habeenkasta, isla taxaddarka ay ku xiran yihiin qabyaha ogeysiisyada.",
+        "Taariikhda digniin kastaa — la abuuray, la aqoonsaday, tallaabo la qaaday, natiijo la diiwaangeliyay — waxaa lagu kaydiyaa diiwaan aan la beddeli karin, halkii ay ahaan lahayd meel xaalad oo si qarsoodi ah uga leexan karta waxa dhab ahaan dhacay. Dhacdo kasta waxay diiwaangelisaa qofka falkay iyo goorta, iyo faallo ama tallaabadii la talinayay ee la fuliyay, marka ay khusayso.",
+        "Daacadnimo ku saabsan waxa dhab ahaan hadda jira: Degdeg wali ma lahan xiriirin SMS, iimayl, ama WhatsApp. Digniintu waxay u muuqataa shaqaalaha oggolaanshaha leh bogga /alerts laga bilaabo xilliga la abuuro; wax lama calaamadeeyo 'la diray' ama 'la helay' ilaa dirid dhab ah dhacdo ama qof si cad u diiwaangeliyo in ay dhacday. Dhisidda qaab dirid dhab ah waa mid la qorsheeyay, la raad-raacayo, mustaqbalka — mana aha wax boggani iska dhigayo inay horeba u jirto.",
+      ],
+    },
+    {
       heading: "Ilaha Xogta",
       body: [
         "Saadaasha roobka: Open-Meteo, oo ah adeeg bilaash ah, la isticmaalo si toos ah maalin kasta.",
@@ -105,6 +114,15 @@ const en: MethodologyContent = {
       body: [
         "The system defines four roles: Admin (full access), Health Officer (can approve advisories for their assigned region), Disaster Risk Management (DRM) Officer, and Viewer (read-only).",
         "An elevated hazard assessment (warning or emergency severity) paired with low AI confidence is withheld from public display until an admin or health officer explicitly confirms or rejects it — a routine low/watch assessment publishes automatically regardless of confidence. AI-drafted advisories stay in draft status until a Health Officer (for their own region) or Admin (any region) approves them — both the approval timestamp and the approver are recorded.",
+      ],
+    },
+    {
+      id: "alerts",
+      heading: "Alert Lifecycle",
+      body: [
+        "Beyond advisories (drafted communication content), Degdeg tracks alerts — notification events with their own lifecycle, separate from any advisory text. An alert is created deliberately by an admin or health officer from a specific, already-confirmed health risk; it is never generated automatically by the nightly forecast pipeline, the same caution that governs advisory drafts.",
+        "Every alert's history — created, acknowledged, action taken, outcome recorded — is kept as an append-only event log, not a status field that could silently drift from what actually happened. Each event records who did it and when, plus a comment or which recommended action was performed, where relevant.",
+        "Honesty about what's real today: Degdeg has no SMS, email, or WhatsApp delivery integration yet. An alert is visible to authorized staff on the /alerts dashboard from the moment it's created; nothing is ever marked 'sent' or 'received' unless a real dispatch happens or a human explicitly records that it did. Building an actual delivery channel is planned, tracked, future work — not something this page pretends already exists.",
       ],
     },
     {

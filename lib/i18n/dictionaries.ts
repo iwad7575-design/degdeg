@@ -157,6 +157,61 @@ export type Dictionary = {
     adminSaving: string;
     adminSaved: string;
   };
+  alerts: {
+    title: string;
+    subtitle: string;
+    filterStatus: string;
+    filterAllStatuses: string;
+    filterLevel: string;
+    filterAllLevels: string;
+    filterWoreda: string;
+    filterAllWoredas: string;
+    filterDate: string;
+    applyFilters: string;
+    tableWoreda: string;
+    tableRisk: string;
+    tableLevel: string;
+    tableWindow: string;
+    tableStatus: string;
+    tableAge: string;
+    empty: string;
+    viewDetail: string;
+    ageJustNow: string;
+    /** "{hours}" replaced with a number. */
+    ageHoursTemplate: string;
+    /** "{days}" replaced with a number. */
+    ageDaysTemplate: string;
+    statusCreated: string;
+    statusSent: string;
+    statusReceived: string;
+    statusAcknowledged: string;
+    statusActionTaken: string;
+    statusOutcomeRecorded: string;
+    createAlertAction: string;
+    creatingAlert: string;
+    createAlertSuccess: string;
+    detailTitle: string;
+    detailBackToList: string;
+    detailNoChannelNotice: string;
+    detailTimelineTitle: string;
+    detailLinkedRiskTitle: string;
+    detailRecommendedActionsTitle: string;
+    detailAcknowledgeAction: string;
+    detailAcknowledging: string;
+    detailAcknowledged: string;
+    detailRecordActionTaken: string;
+    detailRecordingActionTaken: string;
+    detailActionTakenRecorded: string;
+    detailCommentLabel: string;
+    detailCommentPlaceholder: string;
+    detailLinkRecommendedActionLabel: string;
+    detailLinkRecommendedActionNone: string;
+    detailRecordOutcome: string;
+    detailRecordingOutcome: string;
+    detailOutcomeRecorded: string;
+    detailOutcomePlaceholder: string;
+    detailEventActorTemplate: string;
+  };
   advisor: {
     title: string;
     disclaimer: string;
@@ -227,6 +282,7 @@ export type Dictionary = {
     reviewQueue: string;
     aiLogs: string;
     actions: string;
+    alerts: string;
   };
   accessDenied: {
     title: string;
@@ -389,6 +445,60 @@ const so: Dictionary = {
     adminSaving: "Waa la kaydinayaa...",
     adminSaved: "Waa la kaydiyay.",
   },
+  alerts: {
+    title: "Digniinaha",
+    subtitle: "Dhacdooyinka ogeysiiska ee la abuuray, oo leh taariikh nolosha oo la raad-raaco",
+    filterStatus: "Xaaladda",
+    filterAllStatuses: "Dhammaan Xaaladaha",
+    filterLevel: "Heerka",
+    filterAllLevels: "Dhammaan Heerarka",
+    filterWoreda: "Degmada",
+    filterAllWoredas: "Dhammaan Degmooyinka",
+    filterDate: "Taariikhda",
+    applyFilters: "Dabaq Kala-soocyada",
+    tableWoreda: "Degmada",
+    tableRisk: "Khatarta",
+    tableLevel: "Heerka",
+    tableWindow: "Muddada",
+    tableStatus: "Xaaladda",
+    tableAge: "Da'da",
+    empty: "Wax digniin ah lama helin.",
+    viewDetail: "Faahfaahin",
+    ageJustNow: "Hadda",
+    ageHoursTemplate: "{hours} saac ka hor",
+    ageDaysTemplate: "{days} maalmood ka hor",
+    statusCreated: "La abuuray",
+    statusSent: "La diray",
+    statusReceived: "La helay",
+    statusAcknowledged: "La aqoonsaday",
+    statusActionTaken: "Tallaabo la qaaday",
+    statusOutcomeRecorded: "Natiijada la diiwaangeliyay",
+    createAlertAction: "Abuur Digniin",
+    creatingAlert: "Waa la abuurayaa...",
+    createAlertSuccess: "Digniinta si guul leh ayaa loo abuuray.",
+    detailTitle: "Faahfaahinta Digniinta",
+    detailBackToList: "Ku noqo Liiska",
+    detailNoChannelNotice:
+      "Digniintan wali lama dirin qaab kasta (SMS, iimayl, WhatsApp) — waxay ku jirtaa bogga maamulka oo keliya ilaa mid la diro ama qof si gacan ah u diiwaangeliyo.",
+    detailTimelineTitle: "Taariikhda Dhacdooyinka",
+    detailLinkedRiskTitle: "Khatarta Caafimaadka ee ku Xiran",
+    detailRecommendedActionsTitle: "Tallaabooyinka La Talinayo",
+    detailAcknowledgeAction: "Aqoonso",
+    detailAcknowledging: "Waa la aqoonsanayaa...",
+    detailAcknowledged: "Waa la aqoonsaday.",
+    detailRecordActionTaken: "Diiwaangeli Tallaabada la Qaaday",
+    detailRecordingActionTaken: "Waa la diiwaangelinayaa...",
+    detailActionTakenRecorded: "Tallaabada waa la diiwaangeliyay.",
+    detailCommentLabel: "Faallo",
+    detailCommentPlaceholder: "Sharraxaad ku saabsan tallaabada la qaaday...",
+    detailLinkRecommendedActionLabel: "Ku xiraan tallaabo la talinayay (ikhtiyaari)",
+    detailLinkRecommendedActionNone: "Lama xirin tallaabo gaar ah",
+    detailRecordOutcome: "Diiwaangeli Natiijada",
+    detailRecordingOutcome: "Waa la diiwaangelinayaa...",
+    detailOutcomeRecorded: "Natiijada waa la diiwaangeliyay.",
+    detailOutcomePlaceholder: "Waxa dhacay...",
+    detailEventActorTemplate: "{role}",
+  },
   advisor: {
     title: "La-taliyaha AI",
     disclaimer:
@@ -469,6 +579,7 @@ const so: Dictionary = {
     reviewQueue: "Safka Baaritaanka",
     aiLogs: "Diiwaanka AI",
     actions: "Tallaabooyinka",
+    alerts: "Digniinaha",
   },
   accessDenied: {
     title: "Ma lihid Ogolaansho",
@@ -631,6 +742,60 @@ const en: Dictionary = {
     adminSaving: "Saving...",
     adminSaved: "Saved.",
   },
+  alerts: {
+    title: "Alerts",
+    subtitle: "Notification events created from confirmed risks, with a tracked lifecycle",
+    filterStatus: "Status",
+    filterAllStatuses: "All Statuses",
+    filterLevel: "Level",
+    filterAllLevels: "All Levels",
+    filterWoreda: "Woreda",
+    filterAllWoredas: "All Woredas",
+    filterDate: "Date",
+    applyFilters: "Apply Filters",
+    tableWoreda: "Woreda",
+    tableRisk: "Risk",
+    tableLevel: "Level",
+    tableWindow: "Window",
+    tableStatus: "Status",
+    tableAge: "Age",
+    empty: "No alerts found.",
+    viewDetail: "View",
+    ageJustNow: "Just now",
+    ageHoursTemplate: "{hours}h ago",
+    ageDaysTemplate: "{days}d ago",
+    statusCreated: "Created",
+    statusSent: "Sent",
+    statusReceived: "Received",
+    statusAcknowledged: "Acknowledged",
+    statusActionTaken: "Action Taken",
+    statusOutcomeRecorded: "Outcome Recorded",
+    createAlertAction: "Create Alert",
+    creatingAlert: "Creating...",
+    createAlertSuccess: "Alert created successfully.",
+    detailTitle: "Alert Detail",
+    detailBackToList: "Back to List",
+    detailNoChannelNotice:
+      "This alert has not been sent through any channel yet (SMS, email, WhatsApp) — it is only visible here on the dashboard until it's dispatched or someone manually records that it was.",
+    detailTimelineTitle: "Event Timeline",
+    detailLinkedRiskTitle: "Linked Health Risk",
+    detailRecommendedActionsTitle: "Recommended Actions",
+    detailAcknowledgeAction: "Acknowledge",
+    detailAcknowledging: "Acknowledging...",
+    detailAcknowledged: "Acknowledged.",
+    detailRecordActionTaken: "Record Action Taken",
+    detailRecordingActionTaken: "Recording...",
+    detailActionTakenRecorded: "Action recorded.",
+    detailCommentLabel: "Comment",
+    detailCommentPlaceholder: "Describe the action taken...",
+    detailLinkRecommendedActionLabel: "Link to a recommended action (optional)",
+    detailLinkRecommendedActionNone: "No specific action",
+    detailRecordOutcome: "Record Outcome",
+    detailRecordingOutcome: "Recording...",
+    detailOutcomeRecorded: "Outcome recorded.",
+    detailOutcomePlaceholder: "What happened...",
+    detailEventActorTemplate: "{role}",
+  },
   advisor: {
     title: "AI Advisor",
     disclaimer:
@@ -711,6 +876,7 @@ const en: Dictionary = {
     reviewQueue: "Review Queue",
     aiLogs: "AI Logs",
     actions: "Actions",
+    alerts: "Alerts",
   },
   accessDenied: {
     title: "Access Denied",

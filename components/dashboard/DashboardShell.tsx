@@ -77,6 +77,14 @@ function DashboardHeader({
         )}
         {hasRole(user, ["admin", "health_officer"]) && (
           <Link
+            href="/alerts"
+            className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.alerts}
+          </Link>
+        )}
+        {hasRole(user, ["admin", "health_officer"]) && (
+          <Link
             href="/admin/hazards"
             className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -148,7 +156,7 @@ export function DashboardShell({
           <Legend />
         </div>
       </div>
-      <RegionPanel region={selectedRegion} onClose={() => setSelectedRegion(null)} />
+      <RegionPanel region={selectedRegion} onClose={() => setSelectedRegion(null)} user={user} />
     </LanguageProvider>
   );
 }

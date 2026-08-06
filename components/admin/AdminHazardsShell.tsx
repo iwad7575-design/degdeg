@@ -214,6 +214,12 @@ function AdminContent({
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.admin.title}</h1>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/alerts"
+            className="rounded-md px-2 py-1 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.alerts}
+          </Link>
           {user.role === "admin" && (
             <Link
               href="/admin/review-queue"
