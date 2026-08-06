@@ -11,6 +11,7 @@ import { interpretHazard } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
+import { computeHazardNeedsReview } from "@/lib/hazard-levels";
 
 export const maxDuration = 300;
 
@@ -69,7 +70,7 @@ async function processHazardAssessment(
   validFrom: Date,
   validTo: Date,
 ): Promise<HazardOutcome> {
-  const needsReview = assessment.confidence === "low" || assessment.level === "emergency";
+  const needsReview = computeHazardNeedsReview(assessment.level, assessment.confidence);
 
   const { data: hazardState, error: hazardError } = await supabase
     .from("hazard_states")

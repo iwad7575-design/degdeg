@@ -73,3 +73,71 @@ export async function createManualHazardState(
 
   return { status: "success", message: "Hazard state recorded." };
 }
+
+export type ReviewDecision = "confirmed" | "rejected";
+export type ReviewHazardStatesResult = { status: "success" } | { status: "error"; message: string };
+
+/**
+ * P0-1: the confirm/reject action rule 3 was missing. Session-scoped client
+ * — hazard_states_health_officer_review / hazard_states_admin_write (and the
+ * health_risks equivalents) are what actually enforce that only admin/
+ * health_officer can call this; a viewer/drm calling it gets a clean
+ * RLS-violation error back.
+ *
+ * Cascades the same decision to health_risks derived from these hazard
+ * rows, with one asymmetry: confirming a hazard does NOT force-clear an
+ * emergency-level health risk's own needs_review — that extra caution was
+ * deliberately independent of the parent hazard's flag (set at insert time
+ * whenever risk_level = 'emergency', regardless of the hazard's own
+ * confidence), so it still needs its own explicit review. Rejecting has no
+ * such carve-out: if the underlying hazard assessment is wrong, nothing
+ * derived from it should publish, emergency-level or not.
+ */
+export async function reviewHazardStates(
+  ids: string[],
+  decision: ReviewDecision,
+): Promise<ReviewHazardStatesResult> {
+  if (ids.length === 0) {
+    return { status: "error", message: "No rows selected." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { status: "error", message: "Not signed in." };
+  }
+
+  const decisionFields = {
+    needs_review: decision === "rejected",
+    review_decision: decision,
+    confirmed_by: user.id,
+    confirmed_at: new Date().toISOString(),
+  };
+
+  const { error: hazardError } = await supabase
+    .from("hazard_states")
+    .update(decisionFields)
+    .in("id", ids);
+  if (hazardError) {
+    return { status: "error", message: hazardError.message };
+  }
+
+  let cascadeQuery = supabase
+    .from("health_risks")
+    .update(decisionFields)
+    .in("derived_from_hazard_id", ids);
+  if (decision === "confirmed") {
+    cascadeQuery = cascadeQuery.neq("risk_level", "emergency");
+  }
+  const { error: cascadeError } = await cascadeQuery;
+  if (cascadeError) {
+    return { status: "error", message: cascadeError.message };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/admin/hazards");
+
+  return { status: "success" };
+}

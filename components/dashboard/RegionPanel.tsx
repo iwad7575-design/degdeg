@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BrainCircuit } from "lucide-react";
+import { BrainCircuit, CircleAlert } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { classifyOutcome } from "@/lib/ai/validators";
@@ -202,20 +202,36 @@ export function RegionPanel({
                 <Skeleton className="h-6 w-24" />
               </div>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {HAZARD_TYPES.map((hazardType) => {
                   const state = hazardStates.find((h) => h.hazard === hazardType);
                   const level = state?.level ?? "none";
                   const Icon = LEVEL_ICONS[level];
+                  const isLowConfidence = state?.confidence === "low";
+                  const qualifier =
+                    hazardType === "flood"
+                      ? t.panel.floodLimitedDataQualifier
+                      : t.panel.lowConfidenceQualifier;
                   return (
-                    <Badge
-                      key={hazardType}
-                      variant="secondary"
-                      className={`gap-1 py-1 ${LEVEL_BADGE_CLASSES[level]}`}
-                    >
-                      <Icon className="h-3 w-3 shrink-0" aria-hidden />
-                      {t.hazard[hazardType]}: {t.level[level]}
-                    </Badge>
+                    <div key={hazardType} className="flex items-center gap-1.5">
+                      <Badge variant="secondary" className={`gap-1 py-1 ${LEVEL_BADGE_CLASSES[level]}`}>
+                        <Icon className="h-3 w-3 shrink-0" aria-hidden />
+                        {t.hazard[hazardType]}: {t.level[level]}
+                      </Badge>
+                      {/* Honest disclosure, not hidden: a low-confidence
+                          assessment still shows its real level, with a
+                          visible qualifier explaining why confidence is
+                          low -- distinct from "none" (never assessed). */}
+                      {isLowConfidence && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"
+                          title={qualifier}
+                        >
+                          <CircleAlert className="h-3 w-3 shrink-0" aria-hidden />
+                          {qualifier}
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
               </div>

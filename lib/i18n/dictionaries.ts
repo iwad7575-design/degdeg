@@ -36,6 +36,8 @@ export type Dictionary = {
     close: string;
     confidence: string;
     aiReasoningLabel: string;
+    floodLimitedDataQualifier: string;
+    lowConfidenceQualifier: string;
   };
   admin: {
     title: string;
@@ -57,6 +59,41 @@ export type Dictionary = {
     tableSource: string;
     tableValidFrom: string;
     tableNeedsReview: string;
+    tableDecision: string;
+    decisionConfirmed: string;
+    decisionRejected: string;
+    needsReviewTitle: string;
+    needsReviewEmpty: string;
+    confirmSelected: string;
+    confirmAction: string;
+    confirming: string;
+    rejectAction: string;
+    rejecting: string;
+    selectRow: string;
+    reviewConfirmedMessage: string;
+    reviewRejectedMessage: string;
+  };
+  reviewQueue: {
+    title: string;
+    subtitle: string;
+    filterStage: string;
+    filterAllStages: string;
+    filterDate: string;
+    tableStage: string;
+    tableRegion: string;
+    tableReason: string;
+    tableTimestamp: string;
+    tableStatus: string;
+    viewPayload: string;
+    hidePayload: string;
+    resolveAction: string;
+    dismissAction: string;
+    statusPending: string;
+    statusResolved: string;
+    statusDismissed: string;
+    empty: string;
+    resolvedMessage: string;
+    dismissedMessage: string;
   };
   advisor: {
     title: string;
@@ -125,6 +162,7 @@ export type Dictionary = {
     advisor: string;
     advisories: string;
     admin: string;
+    reviewQueue: string;
   };
   accessDenied: {
     title: string;
@@ -166,6 +204,8 @@ const so: Dictionary = {
     close: "Xir",
     confidence: "Kalsoonida AI",
     aiReasoningLabel: "Sababta AI",
+    floodLimitedDataQualifier: "Xog xaddidan — waxay ku salaysan tahay roobka maxalliga ah oo keliya",
+    lowConfidenceQualifier: "Kalsooni hooseysa — xog xaddidan",
   },
   admin: {
     title: "Maamulka Khatarta",
@@ -187,6 +227,41 @@ const so: Dictionary = {
     tableSource: "Isha",
     tableValidFrom: "Laga Bilaabo",
     tableNeedsReview: "Baaritaan u baahan",
+    tableDecision: "Go'aanka",
+    decisionConfirmed: "La xaqiijiyay",
+    decisionRejected: "La diiday",
+    needsReviewTitle: "Baaritaan u Baahan",
+    needsReviewEmpty: "Wax safar u baahan lama hayo.",
+    confirmSelected: "Xaqiiji Kuwa la Doortay",
+    confirmAction: "Xaqiiji",
+    confirming: "Waa la xaqiijinayaa...",
+    rejectAction: "Diid",
+    rejecting: "Waa la diidayaa...",
+    selectRow: "Dooro safka",
+    reviewConfirmedMessage: "Waa la xaqiijiyay oo hadda waa la daabici karaa.",
+    reviewRejectedMessage: "Waa la diiday — wali si gaar ah loo ilaaliyay dadweynaha.",
+  },
+  reviewQueue: {
+    title: "Safka Baaritaanka",
+    subtitle: "Natiijooyinka AI ee ku guuldareystay xaqiijinta qaab-dhismeedka ama xeerarka",
+    filterStage: "Marxaladda",
+    filterAllStages: "Dhammaan Marxaladaha",
+    filterDate: "Taariikhda",
+    tableStage: "Marxaladda",
+    tableRegion: "Degmada",
+    tableReason: "Sababta",
+    tableTimestamp: "Waqtiga",
+    tableStatus: "Xaaladda",
+    viewPayload: "Muuji Xogta Ceyriinka",
+    hidePayload: "Qari Xogta Ceyriinka",
+    resolveAction: "Xaliyay",
+    dismissAction: "Diiwaan gali oo Xaayi",
+    statusPending: "Sugaya",
+    statusResolved: "La xaliyay",
+    statusDismissed: "La xaayay",
+    empty: "Safka baaritaanku waa faaruq — wax lama gudbin.",
+    resolvedMessage: "Waa la calaamadeeyay in la xaliyay.",
+    dismissedMessage: "Waa la xaayay.",
   },
   advisor: {
     title: "La-taliyaha AI",
@@ -265,6 +340,7 @@ const so: Dictionary = {
     advisor: "La-taliyaha",
     advisories: "Ogeysiisyada",
     admin: "Maamulka",
+    reviewQueue: "Safka Baaritaanka",
   },
   accessDenied: {
     title: "Ma lihid Ogolaansho",
@@ -306,6 +382,8 @@ const en: Dictionary = {
     close: "Close",
     confidence: "AI confidence",
     aiReasoningLabel: "AI reasoning",
+    floodLimitedDataQualifier: "Limited data — based on local rainfall only",
+    lowConfidenceQualifier: "Low confidence — limited data",
   },
   admin: {
     title: "Hazard Admin",
@@ -327,6 +405,41 @@ const en: Dictionary = {
     tableSource: "Source",
     tableValidFrom: "Valid from",
     tableNeedsReview: "Needs review",
+    tableDecision: "Decision",
+    decisionConfirmed: "Confirmed",
+    decisionRejected: "Rejected",
+    needsReviewTitle: "Needs Review",
+    needsReviewEmpty: "Nothing pending review.",
+    confirmSelected: "Confirm Selected",
+    confirmAction: "Confirm",
+    confirming: "Confirming...",
+    rejectAction: "Reject",
+    rejecting: "Rejecting...",
+    selectRow: "Select row",
+    reviewConfirmedMessage: "Confirmed — now published.",
+    reviewRejectedMessage: "Rejected — stays hidden from the public dashboard.",
+  },
+  reviewQueue: {
+    title: "Review Queue",
+    subtitle: "AI outputs that failed schema or grounding validation",
+    filterStage: "Stage",
+    filterAllStages: "All Stages",
+    filterDate: "Date",
+    tableStage: "Stage",
+    tableRegion: "Woreda",
+    tableReason: "Reason",
+    tableTimestamp: "Timestamp",
+    tableStatus: "Status",
+    viewPayload: "View raw payload",
+    hidePayload: "Hide raw payload",
+    resolveAction: "Resolve",
+    dismissAction: "Dismiss",
+    statusPending: "Pending",
+    statusResolved: "Resolved",
+    statusDismissed: "Dismissed",
+    empty: "The review queue is empty — nothing has been escalated.",
+    resolvedMessage: "Marked as resolved.",
+    dismissedMessage: "Dismissed.",
   },
   advisor: {
     title: "AI Advisor",
@@ -405,6 +518,7 @@ const en: Dictionary = {
     advisor: "Advisor",
     advisories: "Advisories",
     admin: "Admin",
+    reviewQueue: "Review Queue",
   },
   accessDenied: {
     title: "Access Denied",

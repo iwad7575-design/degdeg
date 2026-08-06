@@ -1,25 +1,189 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
-import { LEVEL_BADGE_CLASSES, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
+import {
+  LEVEL_BADGE_CLASSES,
+  LEVEL_ICONS,
+  type HazardLevel,
+  type HazardType,
+} from "@/lib/hazard-levels";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { HazardForm } from "./HazardForm";
+import { reviewHazardStates, type ReviewDecision } from "@/app/admin/hazards/actions";
 import type { CurrentUser } from "@/lib/auth/types";
 
 type Woreda = { id: string; name_so: string; name_en: string };
 
 type HazardStateRow = {
+  id: string;
   region_id: string;
   hazard: HazardType;
   level: HazardLevel;
+  confidence: "low" | "medium" | "high" | null;
+  reasoning: string | null;
   source: string;
   valid_from: string;
   needs_review: boolean;
+  review_decision: "confirmed" | "rejected" | null;
 };
+
+/**
+ * P0-1: the admin panel could list needs_review rows but had no way to act
+ * on one. Pending = needs_review AND never decided; a rejected row keeps
+ * needs_review = true (stays hidden) but is no longer "pending" -- it's a
+ * decision, not a gap.
+ */
+function NeedsReviewSection({
+  rows,
+  woredaById,
+}: {
+  rows: HazardStateRow[];
+  woredaById: Map<string, Woreda>;
+}) {
+  const { lang, t } = useLanguage();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+
+  async function handleDecision(ids: string[], decision: ReviewDecision) {
+    setPendingIds((prev) => new Set([...prev, ...ids]));
+    setMessage(null);
+
+    const result = await reviewHazardStates(ids, decision);
+
+    setPendingIds((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => next.delete(id));
+      return next;
+    });
+
+    if (result.status === "error") {
+      setMessage({ kind: "error", text: result.message });
+      return;
+    }
+
+    setSelected((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => next.delete(id));
+      return next;
+    });
+    setMessage({
+      kind: "success",
+      text: decision === "confirmed" ? t.admin.reviewConfirmedMessage : t.admin.reviewRejectedMessage,
+    });
+  }
+
+  if (rows.length === 0) {
+    return (
+      <section>
+        <h2 className="mb-2 text-sm font-medium text-muted-foreground">{t.admin.needsReviewTitle}</h2>
+        <p className="text-sm text-muted-foreground">{t.admin.needsReviewEmpty}</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-medium text-muted-foreground">
+          {t.admin.needsReviewTitle} ({rows.length})
+        </h2>
+        {selected.size > 0 && (
+          <Button
+            size="sm"
+            className="h-9"
+            disabled={pendingIds.size > 0}
+            onClick={() => handleDecision([...selected], "confirmed")}
+          >
+            {t.admin.confirmSelected} ({selected.size})
+          </Button>
+        )}
+      </div>
+
+      {message && (
+        <p
+          className={`text-sm ${message.kind === "error" ? "text-destructive" : "text-success"}`}
+          role={message.kind === "error" ? "alert" : "status"}
+        >
+          {message.text}
+        </p>
+      )}
+
+      <div className="flex flex-col gap-2">
+        {rows.map((row) => {
+          const woreda = woredaById.get(row.region_id);
+          const Icon = LEVEL_ICONS[row.level];
+          const isRowPending = pendingIds.has(row.id);
+          return (
+            <Card key={row.id} className="gap-2 py-3 shadow-sm">
+              <CardContent className="flex flex-col gap-2 px-3">
+                <div className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(row.id)}
+                    onChange={(e) => {
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        if (e.target.checked) next.add(row.id);
+                        else next.delete(row.id);
+                        return next;
+                      });
+                    }}
+                    aria-label={t.admin.selectRow}
+                    className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                  />
+                  <div className="flex flex-1 flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-foreground">
+                      {woreda ? (lang === "so" ? woreda.name_so : woreda.name_en) : row.region_id}
+                    </span>
+                    <Badge variant="secondary" className={`gap-1 py-1 ${LEVEL_BADGE_CLASSES[row.level]}`}>
+                      <Icon className="h-3 w-3 shrink-0" aria-hidden />
+                      {t.hazard[row.hazard]}: {t.level[row.level]}
+                    </Badge>
+                    {row.confidence && (
+                      <span className="text-xs text-muted-foreground">
+                        {t.panel.confidence}: {row.confidence}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {row.reasoning && (
+                  <p className="pl-6 text-xs leading-relaxed text-muted-foreground">{row.reasoning}</p>
+                )}
+                <div className="flex gap-2 pl-6">
+                  <Button
+                    size="sm"
+                    className="h-9"
+                    disabled={isRowPending}
+                    onClick={() => handleDecision([row.id], "confirmed")}
+                  >
+                    {isRowPending ? t.admin.confirming : t.admin.confirmAction}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9"
+                    disabled={isRowPending}
+                    onClick={() => handleDecision([row.id], "rejected")}
+                  >
+                    {isRowPending ? t.admin.rejecting : t.admin.rejectAction}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function AdminContent({
   woredas,
@@ -32,6 +196,7 @@ function AdminContent({
 }) {
   const { lang, t } = useLanguage();
   const woredaById = new Map(woredas.map((w) => [w.id, w]));
+  const needsReviewRows = hazardStates.filter((r) => r.needs_review && !r.review_decision);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
@@ -47,12 +212,22 @@ function AdminContent({
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.admin.title}</h1>
         </div>
         <div className="flex items-center gap-2">
+          {user.role === "admin" && (
+            <Link
+              href="/admin/review-queue"
+              className="rounded-md px-2 py-1 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t.nav.reviewQueue}
+            </Link>
+          )}
           <LanguageToggle />
           <UserMenu user={user} />
         </div>
       </header>
 
-      <HazardForm woredas={woredas} />
+      {user.role === "admin" && <HazardForm woredas={woredas} />}
+
+      <NeedsReviewSection rows={needsReviewRows} woredaById={woredaById} />
 
       <section>
         <h2 className="mb-2 text-sm font-medium text-muted-foreground">
@@ -67,14 +242,14 @@ function AdminContent({
                 <th className="px-3 py-2 font-medium">{t.admin.tableLevel}</th>
                 <th className="px-3 py-2 font-medium">{t.admin.tableSource}</th>
                 <th className="px-3 py-2 font-medium">{t.admin.tableValidFrom}</th>
-                <th className="px-3 py-2 font-medium">{t.admin.tableNeedsReview}</th>
+                <th className="px-3 py-2 font-medium">{t.admin.tableDecision}</th>
               </tr>
             </thead>
             <tbody>
               {hazardStates.map((row) => {
                 const woreda = woredaById.get(row.region_id);
                 return (
-                  <tr key={`${row.region_id}-${row.hazard}`} className="border-t border-border">
+                  <tr key={row.id} className="border-t border-border">
                     <td className="px-3 py-2 text-foreground">
                       {woreda ? (lang === "so" ? woreda.name_so : woreda.name_en) : row.region_id}
                     </td>
@@ -87,12 +262,16 @@ function AdminContent({
                     <td className="px-3 py-2 text-muted-foreground">{row.source}</td>
                     <td className="px-3 py-2 text-muted-foreground">{row.valid_from.slice(0, 10)}</td>
                     <td className="px-3 py-2">
-                      {row.needs_review && (
+                      {row.review_decision === "confirmed" ? (
+                        <span className="text-xs text-success">{t.admin.decisionConfirmed}</span>
+                      ) : row.review_decision === "rejected" ? (
+                        <span className="text-xs text-destructive">{t.admin.decisionRejected}</span>
+                      ) : row.needs_review ? (
                         <TriangleAlert
                           className="h-4 w-4 text-destructive"
                           aria-label={t.admin.tableNeedsReview}
                         />
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 );

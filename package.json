@@ -11,7 +11,8 @@
     "seed:regions": "tsx --env-file=.env.local scripts/seed-regions.ts",
     "ingest:docs": "tsx --conditions=react-server --env-file=.env.local scripts/ingest-docs.ts",
     "seed:demo": "tsx --conditions=react-server --env-file=.env.local scripts/seed-demo.ts",
-    "reanticipate:sample": "tsx --conditions=react-server --env-file=.env.local scripts/reanticipate-sample.ts"
+    "reanticipate:sample": "tsx --conditions=react-server --env-file=.env.local scripts/reanticipate-sample.ts",
+    "backfill:needs-review": "tsx --env-file=.env.local scripts/backfill-needs-review.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

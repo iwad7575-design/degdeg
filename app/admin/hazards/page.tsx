@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth/session";
+import { hasRole } from "@/lib/auth/types";
 import { AdminHazardsShell } from "@/components/admin/AdminHazardsShell";
 import { AccessDenied } from "@/components/AccessDenied";
 import { NotConfigured } from "@/components/NotConfigured";
@@ -14,7 +15,11 @@ export default async function AdminHazardsPage() {
 
   const user = await getCurrentUser();
   if (!user) redirect("/login?redirect=/admin/hazards");
-  if (user.role !== "admin") return <AccessDenied />;
+  // P0-1: health_officer can now review/confirm hazard rows too (previously
+  // admin-only) -- the manual-entry form below stays admin-only in the UI,
+  // matching hazard_states_admin_write, which is still the only INSERT
+  // policy for this table.
+  if (!hasRole(user, ["admin", "health_officer"])) return <AccessDenied />;
 
   // Session-scoped client: any authenticated user already reads all
   // hazard_states rows (including needs_review) per the MS2 policy, so this
@@ -26,7 +31,9 @@ export default async function AdminHazardsPage() {
     supabase.from("regions").select("id, name_so, name_en").eq("level", "woreda"),
     supabase
       .from("latest_hazard_states")
-      .select("region_id, hazard, level, source, valid_from, needs_review")
+      .select(
+        "id, region_id, hazard, level, confidence, reasoning, source, valid_from, needs_review, review_decision",
+      )
       .order("valid_from", { ascending: false }),
   ]);
 
