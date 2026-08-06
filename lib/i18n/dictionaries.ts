@@ -8,6 +8,7 @@ export type Dictionary = {
   languageToggle: { so: string; en: string };
   map: {
     legendTitle: string;
+    legendWhoLink: string;
     loading: string;
     noData: string;
     /** "{time}" is replaced with a formatted relative/absolute timestamp. */
@@ -97,6 +98,41 @@ export type Dictionary = {
     resolvedMessage: string;
     dismissedMessage: string;
   };
+  aiLogs: {
+    title: string;
+    subtitle: string;
+    filterStage: string;
+    filterAllStages: string;
+    filterRegion: string;
+    filterAllRegions: string;
+    filterResult: string;
+    filterAllResults: string;
+    filterDate: string;
+    applyFilters: string;
+    tableStage: string;
+    tableRegion: string;
+    tableModel: string;
+    tableTimestamp: string;
+    tableResult: string;
+    viewDetail: string;
+    empty: string;
+    resultValid: string;
+    resultInvalid: string;
+    resultRetryValid: string;
+    resultRetryInvalid: string;
+    resultEscalated: string;
+    detailTitle: string;
+    detailPrompt: string;
+    detailRawResponse: string;
+    detailError: string;
+    detailNoRawResponse: string;
+    detailNoError: string;
+    backToList: string;
+    pagePrev: string;
+    pageNext: string;
+    /** "{page}" and "{total}" are replaced with numbers. */
+    pageInfoTemplate: string;
+  };
   advisor: {
     title: string;
     disclaimer: string;
@@ -165,6 +201,7 @@ export type Dictionary = {
     advisories: string;
     admin: string;
     reviewQueue: string;
+    aiLogs: string;
   };
   accessDenied: {
     title: string;
@@ -179,6 +216,7 @@ const so: Dictionary = {
   languageToggle: { so: "Soomaali", en: "Ingiriisi" },
   map: {
     legendTitle: "Heerka Khatarta",
+    legendWhoLink: "Xiriirka heerarka WHO",
     loading: "Khariidadda ayaa soo shubanaysa...",
     noData: "Xog lama helin",
     dataAsOfTemplate: "Xogta waa ilaa {time}",
@@ -267,6 +305,40 @@ const so: Dictionary = {
     resolvedMessage: "Waa la calaamadeeyay in la xaliyay.",
     dismissedMessage: "Waa la xaayay.",
   },
+  aiLogs: {
+    title: "Diiwaanka Wicitaannada AI",
+    subtitle: "Diiwaan aan la beddeli karin oo wicitaan kasta oo AI ah — talada, jawaabta, iyo xaqiijinta",
+    filterStage: "Marxaladda",
+    filterAllStages: "Dhammaan Marxaladaha",
+    filterRegion: "Degmada",
+    filterAllRegions: "Dhammaan Degmooyinka",
+    filterResult: "Natiijada Xaqiijinta",
+    filterAllResults: "Dhammaan Natiijooyinka",
+    filterDate: "Taariikhda",
+    applyFilters: "Dabaq Kala-soocyada",
+    tableStage: "Marxaladda",
+    tableRegion: "Degmada",
+    tableModel: "Qaabka AI",
+    tableTimestamp: "Waqtiga",
+    tableResult: "Natiijada",
+    viewDetail: "Faahfaahin",
+    empty: "Wax diiwaan ah lama helin.",
+    resultValid: "Sax",
+    resultInvalid: "Khalad",
+    resultRetryValid: "Isku day 2aad — Sax",
+    resultRetryInvalid: "Isku day 2aad — Khalad",
+    resultEscalated: "Loo gudbiyay Baaritaan",
+    detailTitle: "Faahfaahinta Wicitaanka AI",
+    detailPrompt: "Talada la siiyay AI-ga",
+    detailRawResponse: "Jawaabta Ceyriinka ah",
+    detailError: "Khaladka",
+    detailNoRawResponse: "Jawaab ceyriin ah lama duubin.",
+    detailNoError: "Khalad lama diiwaangelin.",
+    backToList: "Ku noqo Liiska",
+    pagePrev: "Ka Hor",
+    pageNext: "Xiga",
+    pageInfoTemplate: "Bogga {page} ee {total}",
+  },
   advisor: {
     title: "La-taliyaha AI",
     disclaimer:
@@ -345,6 +417,7 @@ const so: Dictionary = {
     advisories: "Ogeysiisyada",
     admin: "Maamulka",
     reviewQueue: "Safka Baaritaanka",
+    aiLogs: "Diiwaanka AI",
   },
   accessDenied: {
     title: "Ma lihid Ogolaansho",
@@ -359,6 +432,7 @@ const en: Dictionary = {
   languageToggle: { so: "Somali", en: "English" },
   map: {
     legendTitle: "Hazard Level",
+    legendWhoLink: "WHO alignment",
     loading: "Loading map...",
     noData: "No data",
     dataAsOfTemplate: "Data as of {time}",
@@ -447,6 +521,40 @@ const en: Dictionary = {
     resolvedMessage: "Marked as resolved.",
     dismissedMessage: "Dismissed.",
   },
+  aiLogs: {
+    title: "AI Call Log",
+    subtitle: "Immutable record of every AI call — the prompt, the response, and the validation outcome",
+    filterStage: "Stage",
+    filterAllStages: "All Stages",
+    filterRegion: "Woreda",
+    filterAllRegions: "All Woredas",
+    filterResult: "Validation Result",
+    filterAllResults: "All Results",
+    filterDate: "Date",
+    applyFilters: "Apply Filters",
+    tableStage: "Stage",
+    tableRegion: "Woreda",
+    tableModel: "Model",
+    tableTimestamp: "Timestamp",
+    tableResult: "Result",
+    viewDetail: "View",
+    empty: "No log entries found.",
+    resultValid: "Valid",
+    resultInvalid: "Invalid",
+    resultRetryValid: "Retry — Valid",
+    resultRetryInvalid: "Retry — Invalid",
+    resultEscalated: "Escalated to Review",
+    detailTitle: "AI Call Detail",
+    detailPrompt: "Prompt given to the AI",
+    detailRawResponse: "Raw Response",
+    detailError: "Error",
+    detailNoRawResponse: "No raw response recorded.",
+    detailNoError: "No error recorded.",
+    backToList: "Back to List",
+    pagePrev: "Previous",
+    pageNext: "Next",
+    pageInfoTemplate: "Page {page} of {total}",
+  },
   advisor: {
     title: "AI Advisor",
     disclaimer:
@@ -525,6 +633,7 @@ const en: Dictionary = {
     advisories: "Advisories",
     admin: "Admin",
     reviewQueue: "Review Queue",
+    aiLogs: "AI Logs",
   },
   accessDenied: {
     title: "Access Denied",

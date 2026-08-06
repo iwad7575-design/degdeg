@@ -3,7 +3,7 @@ import type { Language } from "./dictionaries";
 export type MethodologyContent = {
   title: string;
   intro: string[];
-  sections: { heading: string; body: string[] }[];
+  sections: { id?: string; heading: string; body: string[] }[];
 };
 
 const so: MethodologyContent = {
@@ -23,12 +23,21 @@ const so: MethodologyContent = {
       ],
     },
     {
+      id: "levels",
+      heading: "Heerarka Khatarta iyo Qaacidada Digniinta ee WHO",
+      body: [
+        "Degdeg wuxuu isticmaalaa afar heer khatar — hooseysa, digniin, digniin sare, xaalad degdeg ah — halka hagaha shaqada ee WHO caadi ahaan uu khatarta ku qeexo saddex heer: cagaar, jaale, guduud. Tani ma aha in laga leexdo hab-dhaqanka WHO — waa mid la jaanqaadi kara WHO, oo leh hal kala-sooc dheeraad ah oo ku jira heerka guduudka.",
+        "Cagaar wuxuu la mid yahay heerka hooseysa (kormeer caadi ah — wax kama beddelmayo hab-dhaqanka caadiga ah). Jaale wuxuu la mid yahay digniinta (kormeer iyo diyaargarow la kordhiyay: hubi heerka alaabta gargaarka, u sharax shaqaalaha goobta, la soco isbeddellada si dhow — iyadoon weli la bilaabin talaabo falcelin ah). Guduud wuxuu la mid yahay digniin sare iyo xaalad degdeg ah labadaba (bilaabidda talaabooyinka falcelinta ee horay loo qorsheeyay).",
+        "Gudaha guduudka, waxaan sii wadnaa inaan kala saarno digniin sare iyo xaalad degdeg ah, sababtoo ah falcelinta hordhaca ah waxay ku xiran tahay muddada hore ee la haysto, mana aha kaliya heerka halista. Qiimeyn heerka digniin sare waxay siisaa mas'uuliyiinta muddo ay ku diyaariyaan alaabta iyo shaqaalaha ka hor inta aan dillaacu ama yaraanta alaabtu dhicin; qiimeyn heerka xaalad degdeg ah macnaheedu waa in saameyntu dhow tahay ama horay u socoto, waxayna u baahan tahay iskaashi la kordhiyay oo heer EOC ah (Xarunta Maareynta Xaaladaha Degdegga ah), halkii ay ka ahaan lahayd la-socod caadi ah. Haddii labadaas heer lagu daro heer guduud oo kaliya, waxaa lumi lahaa kala-sooca saxda ah ee suurtogal ka dhiga talaabada hore.",
+      ],
+    },
+    {
       heading: "Sida aan u Xisaabtamayno AI-ga",
       body: [
         "Salaysnaan, ma aha isha been abuurka: Marxalada 2aad iyo 4aad midna kuma qori karaan tixraac aan la baari karin. Wixii aan ku salaysnayn xeerarka la baaray ama xogta la xaqiijiyay ayaa si toos ah loo diidaa.",
         "Xaqiijin qaab go'an: Jawaab kasta oo AI-gu soo saaro waxaa lagu hubiyaa qaab go'an oo tiknoolajiyad ah (isticmaalka 'zod schema'). Kuwa aan sax ahayn hal jeer ayaa dib loo isku dayaa; haddii ay wali khaldan yihiin, waxaa loo gudbiyaa 'Safka Baaritaanka' — oo maamulayaashu ku arki karaan boggga maamulka — halkii la iska indho-tiri lahaa ama si toos ah loo aqbali lahaa.",
         "Kalsooni iyo Kormeer Bini'aadam: Qiimeyn caadi ah (heerka hooseysa ama digniin) si toos ah ayaa loo daabacaa, kalsoonideedu ha ahaato waxay ahaato ha ahaatee — kalsoonidu waxay sharxaysaa intee in le'eg ayuu AI-gu ku hubaa, mana sharxayso intee in le'eg ay degdeg tahay, xogtuna si daacad ah kalsooni-hooseysa ah oo caadi ah uma baahna kormeer bini'aadam. Waxa kaliya ee la sugo waa qiimeyn sarreysa (heerka digniin sare ama xaalad degdeg ah) oo la socota kalsooni hooseysa — taasoo ah isku-darka kaliya ee khaladku, xagga kastaba, wax dhab ah saameeya. Maamule ama Sarkaal Caafimaad ayaa markaas si cad u xaqiijiya (oo daabaca) ama u diida (oo sii xannibaya) qiimeyntaas boggga maamulka — labada go'aanba, iyo qofka go'aamiyay, si joogto ah ayaa loo diiwaangeliyaa. Ogeysiisyada oo dhammina waa qabyo ilaa la ansixiyo.",
-        "Diiwaangelin Buuxda: Wicitaan kasta oo AI ah — talada la siiyay, jawaabta cad, iyo natiijada xaqiijinta — waxaa lagu kaydiyaa diiwaan aan la beddeli karin. Diiwaankani waa raad-raaca hubinta ee deeqda maalgelinta, mana aha wax lagu daray dabadeed.",
+        "Diiwaangelin Buuxda: Wicitaan kasta oo AI ah — talada la siiyay, jawaabta cad, iyo natiijada xaqiijinta — waxaa lagu kaydiyaa diiwaan aan la beddeli karin. Diiwaankani waa raad-raaca hubinta ee deeqda maalgelinta, mana aha wax lagu daray dabadeed. Tani ma aha kaliya mabda' naqshadeed — diiwaanka lafteeda waxaa lagu arki karaa bogga maamulka (kaliya doorka Maamule, sababtoo ah talooyinku waxay yeelan karaan faahfaahin gudaha ah), oo lagu kala-saari karo marxalad, degmo, iyo natiijada xaqiijinta.",
       ],
     },
     {
@@ -74,12 +83,21 @@ const en: MethodologyContent = {
       ],
     },
     {
+      id: "levels",
+      heading: "Hazard Levels & the WHO Alert Framework",
+      body: [
+        "Degdeg uses four hazard levels — low, watch, warning, emergency — where WHO's operational alerting guidance typically frames risk in three tiers: green, yellow, red. This isn't a departure from WHO practice; it's WHO-compatible, with one additional operational distinction folded into the red tier.",
+        "Green maps to low (routine surveillance — no change to standard practice). Yellow maps to watch (enhanced monitoring and preparedness: check supply levels, brief field staff, track trends closely — without yet triggering a response). Red maps to warning and emergency together (initiate predefined response actions).",
+        "Inside red, we keep warning and emergency distinct because anticipatory action depends on lead time as much as severity. A warning-level assessment gives responders a window to pre-position supplies and staff before an outbreak or shortage materializes; an emergency-level assessment means impact is imminent or already underway, and needs escalated, EOC-level (Emergency Operations Center) coordination rather than routine follow-up. Collapsing the two into a single red tier would erase exactly the distinction that makes early action possible.",
+      ],
+    },
+    {
       heading: "How We Keep the AI Accountable",
       body: [
         "Grounding, not freestyling: Stages 2 and 4 cannot output an unsupported claim. Anything not traceable to a vetted rule or confirmed data is rejected automatically, before a human ever sees it.",
         "Structured validation: Every AI response is checked against a strict technical schema. Malformed or non-compliant output is retried once; if it still fails, it's routed to a review queue that admins can browse in the admin panel, rather than silently discarded or force-accepted.",
         "Confidence + human-in-the-loop: A routine assessment (low or watch severity) publishes automatically, regardless of confidence — confidence describes how sure the AI is, not how urgent the finding is, and an honestly-low-confidence routine reading doesn't need a human gatekeeper. Only an elevated assessment (warning or emergency severity) paired with low confidence is held back from public display, because that's the one combination where a wrong call in either direction — a false alarm or a missed warning — actually matters. An administrator or health officer then explicitly confirms (publishes it) or rejects (keeps it hidden) the assessment in the admin panel; either decision, and who made it, is permanently recorded. Every advisory, regardless of confidence, stays a draft until a human approves it.",
-        "Full audit logging: Every AI call — the prompt it was given, the exact response, and the validation outcome — is written to an immutable log. That log is, in effect, the methodology annex: it's how a reviewer can verify the claims on this page against what the system actually did.",
+        "Full audit logging: Every AI call — the prompt it was given, the exact response, and the validation outcome — is written to an immutable log. That log is, in effect, the methodology annex: it's how a reviewer can verify the claims on this page against what the system actually did. This isn't just a design principle — the log itself is browsable in the admin panel (Admin role only, since prompts can contain internal detail), filterable by stage, woreda, and validation outcome.",
       ],
     },
     {

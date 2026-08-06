@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronUp, Info } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { HAZARD_LEVELS, LEVEL_COLORS, LEVEL_ICONS } from "@/lib/hazard-levels";
 
@@ -67,6 +68,13 @@ export function Legend() {
               <span className="text-foreground">{t.level.none}</span>
             </li>
           </ul>
+          <Link
+            href="/about/methodology#levels"
+            className="mt-2 flex items-center gap-1 border-t border-border pt-2 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Info className="h-3 w-3 shrink-0" aria-hidden />
+            {t.map.legendWhoLink}
+          </Link>
         </div>
       )}
     </div>

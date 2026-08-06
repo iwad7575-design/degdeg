@@ -38,7 +38,7 @@ function MethodologyContentView() {
 
         <div className="mt-10 flex flex-col gap-8">
           {c.sections.map((section) => (
-            <section key={section.heading}>
+            <section key={section.heading} id={section.id} className="scroll-mt-6">
               <h2 className="font-heading text-lg font-semibold text-foreground">{section.heading}</h2>
               <div className="mt-2 flex flex-col gap-3">
                 {section.body.map((paragraph, i) => (
