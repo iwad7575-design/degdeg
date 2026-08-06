@@ -104,6 +104,14 @@ function DashboardHeader({
             {t.nav.aiLogs}
           </Link>
         )}
+        {hasRole(user, ["admin"]) && (
+          <Link
+            href="/admin/actions"
+            className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.actions}
+          </Link>
+        )}
       </nav>
 
       <div className="hidden items-center gap-2 sm:flex">

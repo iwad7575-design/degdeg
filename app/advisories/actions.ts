@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { AI_MODEL } from "@/lib/ai/client";
+import { isActionApplicableAtLevel } from "@/lib/hazard-levels";
 import {
   generateAdvisory,
+  type AdvisoryActionFact,
   type AdvisoryFormat,
   type AdvisoryHazardFact,
   type AdvisoryHealthRiskFact,
@@ -58,7 +60,7 @@ export async function generateAdvisoryForRegion(
       .eq("needs_review", false),
     supabase
       .from("latest_health_risks")
-      .select("disease, risk_level, window_start, window_end, rationale")
+      .select("disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
       .eq("region_id", regionId)
       .eq("needs_review", false),
   ]);
@@ -66,11 +68,53 @@ export async function generateAdvisoryForRegion(
   if (hazardRes.error) return { status: "error", message: hazardRes.error.message };
   if (riskRes.error) return { status: "error", message: riskRes.error.message };
 
+  const risksWithCodes = (riskRes.data ?? []) as (AdvisoryHealthRiskFact & {
+    cited_rule_codes: string[];
+  })[];
+
   const hazardFacts = (hazardRes.data ?? []) as AdvisoryHazardFact[];
-  const healthRiskFacts = (riskRes.data ?? []) as AdvisoryHealthRiskFact[];
+  const healthRiskFacts: AdvisoryHealthRiskFact[] = risksWithCodes.map(
+    ({ cited_rule_codes: _cited_rule_codes, ...fact }) => fact,
+  );
 
   if (hazardFacts.length === 0 && healthRiskFacts.length === 0) {
     return { status: "no_data" };
+  }
+
+  // Section C: only the actions actually applicable to THIS woreda's
+  // current risks -- level-gated per risk (a rule cited by both a "watch"
+  // and a "warning" risk fact could unlock different action subsets) and
+  // deduped, since the same action can be unlocked by more than one risk.
+  const allCitedCodes = Array.from(new Set(risksWithCodes.flatMap((r) => r.cited_rule_codes)));
+  let actionFacts: AdvisoryActionFact[] = [];
+  if (allCitedCodes.length > 0) {
+    const { data: candidateActions, error: actionsError } = await supabase
+      .from("recommended_actions")
+      .select("id, rule_code, action_text, responsible_actor, timeframe, min_level")
+      .in("rule_code", allCitedCodes);
+
+    if (actionsError) return { status: "error", message: actionsError.message };
+
+    const applicableActionIds = new Set<string>();
+    for (const risk of risksWithCodes) {
+      for (const action of candidateActions ?? []) {
+        if (
+          risk.cited_rule_codes.includes(action.rule_code) &&
+          isActionApplicableAtLevel(action.min_level, risk.risk_level)
+        ) {
+          applicableActionIds.add(action.id);
+        }
+      }
+    }
+
+    actionFacts = (candidateActions ?? [])
+      .filter((action) => applicableActionIds.has(action.id))
+      .map(({ rule_code, action_text, responsible_actor, timeframe }) => ({
+        rule_code,
+        action_text,
+        responsible_actor,
+        timeframe,
+      }));
   }
 
   const result = await generateAdvisory({
@@ -78,6 +122,7 @@ export async function generateAdvisoryForRegion(
     regionName: regionNameEn,
     hazardFacts,
     healthRiskFacts,
+    actionFacts,
   });
 
   if (result.status === "escalated") {

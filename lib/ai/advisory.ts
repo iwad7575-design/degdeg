@@ -44,11 +44,22 @@ export type AdvisoryHealthRiskFact = {
   rationale: string;
 };
 
+/** Section C: the actions actually applicable to the current facts, already
+ * level-gated by the caller (app/advisories/actions.ts) -- the model is
+ * given this as a closed list to draw from, not asked to invent next steps. */
+export type AdvisoryActionFact = {
+  rule_code: string;
+  action_text: string;
+  responsible_actor: string | null;
+  timeframe: string | null;
+};
+
 export type GenerateAdvisoryInput = {
   regionId: string;
   regionName: string;
   hazardFacts: AdvisoryHazardFact[];
   healthRiskFacts: AdvisoryHealthRiskFact[];
+  actionFacts: AdvisoryActionFact[];
 };
 
 export type GenerateAdvisoryResult =
@@ -63,10 +74,11 @@ function buildPrompt(input: GenerateAdvisoryInput): { system: string; user: stri
     "Hard rules:",
     "- Treat every hazard/level/risk_level value given to you as fixed fact. Do not invent, change, upgrade, downgrade, or reinterpret any level — you are not assessing risk, only communicating it.",
     "- Do not mention any hazard, disease, or level that isn't in the facts below.",
+    "- Recommended actions are given to you as a fixed, closed list below. Use ONLY those actions as concrete next steps -- do not invent, add, or elaborate on clinical or logistical actions beyond what's listed. If an action's responsible actor or timeframe is missing, phrase it generically (e.g. 'coordinate water quality surveillance') rather than inventing who or when. If the list is empty, write general situational awareness only, with no invented action items.",
     "- Write all three formats, each in both Somali and English:",
     "  - whatsapp: short, forwardable plain-text message (under ~120 words), safe to paste directly into WhatsApp.",
     "  - radio: a spoken-word script with brief intro/outro framing, short sentences meant to be read aloud.",
-    "  - memo: a formal official memo with a heading, a date placeholder, and clear action items for health/DRM staff.",
+    "  - memo: a formal official memo with a heading, a date placeholder, and clear, concrete action items for health/DRM staff drawn from the recommended actions list below.",
     "- Write natural Somali, not a literal word-for-word translation of the English version.",
     "- If there is nothing to report (no facts below), say so plainly rather than fabricating a hazard.",
   ].join("\n");
@@ -75,6 +87,7 @@ function buildPrompt(input: GenerateAdvisoryInput): { system: string; user: stri
     `Woreda: ${input.regionName} (region_id ${input.regionId})`,
     `Current hazard states (facts — do not alter): ${JSON.stringify(input.hazardFacts)}`,
     `Current anticipated health risks (facts — do not alter): ${JSON.stringify(input.healthRiskFacts)}`,
+    `Recommended actions (closed list — use only these, do not invent additional ones): ${JSON.stringify(input.actionFacts)}`,
   ].join("\n");
 
   return { system, user };

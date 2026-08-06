@@ -76,6 +76,23 @@ export function computeHazardNeedsReview(
   return (level === "warning" || level === "emergency") && confidence === "low";
 }
 
+/**
+ * Section C (Recommended Actions layer): an action with min_level = null is
+ * shown at every level (the fail-open default for migrated rules-table
+ * actions, which never carried a tier). Otherwise it's shown once the
+ * current level is at least as severe as min_level -- the "low = routine,
+ * watch = enhanced monitoring, warning/emergency = full set" ladder from
+ * Section B, implemented as a per-action threshold an admin sets in
+ * /admin/actions rather than a hardcoded rule in any component.
+ */
+export function isActionApplicableAtLevel(
+  minLevel: HazardLevel | null,
+  currentLevel: HazardLevel,
+): boolean {
+  if (minLevel === null) return true;
+  return LEVEL_SEVERITY[currentLevel] >= LEVEL_SEVERITY[minLevel];
+}
+
 export function maxLevel(levels: (HazardLevel | null | undefined)[]): HazardLevel | "none" {
   let max: HazardLevel | "none" = "none";
   for (const level of levels) {

@@ -302,6 +302,7 @@ async function seedSampleAdvisory(supabase: AdminClient, woreda: WoredaRow) {
     regionName: woreda.name_en,
     hazardFacts: hazardRes.data as never,
     healthRiskFacts: riskRes.data as never,
+    actionFacts: [],
   });
 
   if (result.status === "escalated") {

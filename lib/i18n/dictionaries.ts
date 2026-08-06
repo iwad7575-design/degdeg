@@ -137,6 +137,26 @@ export type Dictionary = {
     /** "{page}" and "{total}" are replaced with numbers. */
     pageInfoTemplate: string;
   };
+  recommendedActions: {
+    title: string;
+    empty: string;
+    responsibleActorLabel: string;
+    timeframeLabel: string;
+    unspecified: string;
+    ruleLabel: string;
+    adminTitle: string;
+    adminSubtitle: string;
+    adminResponsibleActorPlaceholder: string;
+    adminTimeframePlaceholder: string;
+    adminMinLevelLabel: string;
+    adminMinLevelAny: string;
+    adminSourceLabel: string;
+    adminProvenanceRulesTable: string;
+    adminProvenanceSop: string;
+    adminSave: string;
+    adminSaving: string;
+    adminSaved: string;
+  };
   advisor: {
     title: string;
     disclaimer: string;
@@ -206,6 +226,7 @@ export type Dictionary = {
     admin: string;
     reviewQueue: string;
     aiLogs: string;
+    actions: string;
   };
   accessDenied: {
     title: string;
@@ -347,6 +368,27 @@ const so: Dictionary = {
     pageNext: "Xiga",
     pageInfoTemplate: "Bogga {page} ee {total}",
   },
+  recommendedActions: {
+    title: "Tallaabooyinka La Talinayo",
+    empty: "Weli tallaabooyin lama qeexin khatarkan.",
+    responsibleActorLabel: "Mas'uulka",
+    timeframeLabel: "Muddada",
+    unspecified: "Lama qeexin",
+    ruleLabel: "Xeerka",
+    adminTitle: "Tallaabooyinka La Talinayo (Maamul)",
+    adminSubtitle:
+      "Tafatir mas'uulka, muddada, iyo heerka ugu yar ee tallaabo kasta oo laga soo qaatay jadwalka xeerarka",
+    adminResponsibleActorPlaceholder: "Tusaale: Xafiiska Caafimaadka Degmada",
+    adminTimeframePlaceholder: "Tusaale: 7 maalmood gudahood",
+    adminMinLevelLabel: "Heerka ugu yar",
+    adminMinLevelAny: "Heer kasta",
+    adminSourceLabel: "Ilaha",
+    adminProvenanceRulesTable: "Jadwalka Xeerarka",
+    adminProvenanceSop: "SOP",
+    adminSave: "Kaydi",
+    adminSaving: "Waa la kaydinayaa...",
+    adminSaved: "Waa la kaydiyay.",
+  },
   advisor: {
     title: "La-taliyaha AI",
     disclaimer:
@@ -426,6 +468,7 @@ const so: Dictionary = {
     admin: "Maamulka",
     reviewQueue: "Safka Baaritaanka",
     aiLogs: "Diiwaanka AI",
+    actions: "Tallaabooyinka",
   },
   accessDenied: {
     title: "Ma lihid Ogolaansho",
@@ -567,6 +610,27 @@ const en: Dictionary = {
     pageNext: "Next",
     pageInfoTemplate: "Page {page} of {total}",
   },
+  recommendedActions: {
+    title: "Recommended Actions",
+    empty: "No recommended actions defined for this risk yet.",
+    responsibleActorLabel: "Responsible",
+    timeframeLabel: "Timeframe",
+    unspecified: "Not specified",
+    ruleLabel: "Rule",
+    adminTitle: "Recommended Actions (Admin)",
+    adminSubtitle:
+      "Edit the responsible actor, timeframe, and minimum level for each action migrated from the rules table",
+    adminResponsibleActorPlaceholder: "e.g. Woreda health office",
+    adminTimeframePlaceholder: "e.g. within 7 days",
+    adminMinLevelLabel: "Minimum level",
+    adminMinLevelAny: "Any level",
+    adminSourceLabel: "Source",
+    adminProvenanceRulesTable: "Rules Table",
+    adminProvenanceSop: "SOP",
+    adminSave: "Save",
+    adminSaving: "Saving...",
+    adminSaved: "Saved.",
+  },
   advisor: {
     title: "AI Advisor",
     disclaimer:
@@ -646,6 +710,7 @@ const en: Dictionary = {
     admin: "Admin",
     reviewQueue: "Review Queue",
     aiLogs: "AI Logs",
+    actions: "Actions",
   },
   accessDenied: {
     title: "Access Denied",

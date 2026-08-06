@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BrainCircuit, CircleAlert } from "lucide-react";
+import { BrainCircuit, CircleAlert, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { classifyOutcome } from "@/lib/ai/validators";
 import {
   HAZARD_TYPES,
+  isActionApplicableAtLevel,
   LEVEL_BADGE_CLASSES,
   LEVEL_COLORS,
   LEVEL_ICONS,
@@ -75,6 +76,15 @@ type HealthRiskRow = {
   cited_rule_codes: string[];
 };
 
+type RecommendedActionRow = {
+  id: string;
+  rule_code: string;
+  action_text: string;
+  responsible_actor: string | null;
+  timeframe: string | null;
+  min_level: HazardLevel | null;
+};
+
 function windowsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
   return aStart <= bEnd && bStart <= aEnd;
 }
@@ -130,6 +140,7 @@ export function RegionPanel({
   const [loading, setLoading] = useState(false);
   const [hazardStates, setHazardStates] = useState<HazardStateRow[]>([]);
   const [healthRisks, setHealthRisks] = useState<HealthRiskRow[]>([]);
+  const [recommendedActions, setRecommendedActions] = useState<RecommendedActionRow[]>([]);
 
   useEffect(() => {
     if (!region) return;
@@ -139,6 +150,11 @@ export function RegionPanel({
 
     const supabase = createClient();
 
+    // recommended_actions has no region_id (it's rule-level, not
+    // region-specific) and the whole table is tiny (~15 rules x a handful
+    // of actions each) -- fetched unconditionally rather than deriving the
+    // rule_code filter from healthRisks first, which would force a second
+    // sequential round-trip.
     Promise.all([
       supabase
         .from("latest_hazard_states")
@@ -148,7 +164,10 @@ export function RegionPanel({
         .from("latest_health_risks")
         .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
         .eq("region_id", region.id),
-    ]).then(([hazardRes, riskRes]) => {
+      supabase
+        .from("recommended_actions")
+        .select("id, rule_code, action_text, responsible_actor, timeframe, min_level"),
+    ]).then(([hazardRes, riskRes, actionsRes]) => {
       if (cancelled) return;
       setHazardStates((hazardRes.data as HazardStateRow[] | null) ?? []);
       setHealthRisks(
@@ -156,6 +175,7 @@ export function RegionPanel({
           (a, b) => LEVEL_SEVERITY[b.risk_level] - LEVEL_SEVERITY[a.risk_level],
         ),
       );
+      setRecommendedActions((actionsRes.data as RecommendedActionRow[] | null) ?? []);
       setLoading(false);
     });
 
@@ -295,6 +315,11 @@ export function RegionPanel({
               <div className="flex flex-col gap-2">
                 {healthRisks.map((risk) => {
                   const Icon = LEVEL_ICONS[risk.risk_level];
+                  const applicableActions = recommendedActions.filter(
+                    (action) =>
+                      risk.cited_rule_codes.includes(action.rule_code) &&
+                      isActionApplicableAtLevel(action.min_level, risk.risk_level),
+                  );
                   return (
                     <Card
                       key={risk.id}
@@ -330,6 +355,47 @@ export function RegionPanel({
                             ))}
                           </div>
                         )}
+
+                        {/* action_text/responsible_actor/timeframe are
+                            authored in English in the rules table
+                            (docs/impact-rules-v1.md Part C) -- shown as-is
+                            regardless of language toggle, same convention as
+                            disease/rationale above. Only the chrome (labels)
+                            is bilingual. */}
+                        <div className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2">
+                          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                            {t.recommendedActions.title}
+                          </p>
+                          {applicableActions.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">{t.recommendedActions.empty}</p>
+                          ) : (
+                            <ul className="flex flex-col gap-1.5">
+                              {applicableActions.map((action) => (
+                                <li key={action.id} className="flex items-start gap-1.5">
+                                  <Square className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="text-xs leading-snug text-foreground">
+                                      {action.action_text}
+                                    </span>
+                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+                                      <span>
+                                        {t.recommendedActions.responsibleActorLabel}:{" "}
+                                        {action.responsible_actor ?? t.recommendedActions.unspecified}
+                                      </span>
+                                      <span>
+                                        {t.recommendedActions.timeframeLabel}:{" "}
+                                        {action.timeframe ?? t.recommendedActions.unspecified}
+                                      </span>
+                                      <span className="rounded border border-border bg-muted px-1 py-0.5 font-mono">
+                                        {action.rule_code}
+                                      </span>
+                                    </span>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       </CardContent>
                     </Card>
                   );
