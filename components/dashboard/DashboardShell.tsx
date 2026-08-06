@@ -7,6 +7,7 @@ import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { hasRole, type CurrentUser } from "@/lib/auth/types";
 import { LanguageToggle } from "./LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
+import { Badge } from "@/components/ui/badge";
 import { Legend } from "./Legend";
 import { RegionPanel, type SelectedRegion } from "./RegionPanel";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,9 +37,11 @@ function formatDataAsOf(iso: string | null, lang: string, template: string): str
 function DashboardHeader({
   user,
   lastUpdated,
+  reviewQueuePendingCount,
 }: {
   user: CurrentUser | null;
   lastUpdated: string | null;
+  reviewQueuePendingCount: number;
 }) {
   const { lang, t } = useLanguage();
   const dataAsOf = formatDataAsOf(lastUpdated, lang, t.map.dataAsOfTemplate);
@@ -72,12 +75,25 @@ function DashboardHeader({
             {t.nav.advisories}
           </Link>
         )}
-        {hasRole(user, ["admin"]) && (
+        {hasRole(user, ["admin", "health_officer"]) && (
           <Link
             href="/admin/hazards"
             className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.nav.admin}
+          </Link>
+        )}
+        {hasRole(user, ["admin"]) && (
+          <Link
+            href="/admin/review-queue"
+            className="flex items-center gap-1.5 rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.reviewQueue}
+            {reviewQueuePendingCount > 0 && (
+              <Badge variant="destructive" className="h-5 min-w-5 justify-center px-1">
+                {reviewQueuePendingCount}
+              </Badge>
+            )}
           </Link>
         )}
       </nav>
@@ -94,17 +110,23 @@ export function DashboardShell({
   data,
   user,
   lastUpdated,
+  reviewQueuePendingCount,
 }: {
   data: WoredaFeatureCollection;
   user: CurrentUser | null;
   lastUpdated: string | null;
+  reviewQueuePendingCount: number;
 }) {
   const [selectedRegion, setSelectedRegion] = useState<SelectedRegion | null>(null);
 
   return (
     <LanguageProvider>
       <div className="flex h-dvh flex-col">
-        <DashboardHeader user={user} lastUpdated={lastUpdated} />
+        <DashboardHeader
+          user={user}
+          lastUpdated={lastUpdated}
+          reviewQueuePendingCount={reviewQueuePendingCount}
+        />
         <div className="relative flex-1">
           <HazardMap data={data} onSelectRegion={setSelectedRegion} />
           <Legend />

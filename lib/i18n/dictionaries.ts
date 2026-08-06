@@ -79,6 +79,8 @@ export type Dictionary = {
     filterStage: string;
     filterAllStages: string;
     filterDate: string;
+    interpret: string;
+    anticipate: string;
     tableStage: string;
     tableRegion: string;
     tableReason: string;
@@ -247,6 +249,8 @@ const so: Dictionary = {
     filterStage: "Marxaladda",
     filterAllStages: "Dhammaan Marxaladaha",
     filterDate: "Taariikhda",
+    interpret: "Fasiraadda (Stage 1)",
+    anticipate: "Saadaasha (Stage 2)",
     tableStage: "Marxaladda",
     tableRegion: "Degmada",
     tableReason: "Sababta",
@@ -425,6 +429,8 @@ const en: Dictionary = {
     filterStage: "Stage",
     filterAllStages: "All Stages",
     filterDate: "Date",
+    interpret: "Interpret (Stage 1)",
+    anticipate: "Anticipate (Stage 2)",
     tableStage: "Stage",
     tableRegion: "Woreda",
     tableReason: "Reason",

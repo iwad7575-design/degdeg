@@ -189,10 +189,12 @@ function AdminContent({
   woredas,
   hazardStates,
   user,
+  reviewQueuePendingCount,
 }: {
   woredas: Woreda[];
   hazardStates: HazardStateRow[];
   user: CurrentUser;
+  reviewQueuePendingCount: number;
 }) {
   const { lang, t } = useLanguage();
   const woredaById = new Map(woredas.map((w) => [w.id, w]));
@@ -215,9 +217,14 @@ function AdminContent({
           {user.role === "admin" && (
             <Link
               href="/admin/review-queue"
-              className="rounded-md px-2 py-1 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t.nav.reviewQueue}
+              {reviewQueuePendingCount > 0 && (
+                <Badge variant="destructive" className="h-5 min-w-5 justify-center px-1">
+                  {reviewQueuePendingCount}
+                </Badge>
+              )}
             </Link>
           )}
           <LanguageToggle />
@@ -288,6 +295,7 @@ export function AdminHazardsShell(props: {
   woredas: Woreda[];
   hazardStates: HazardStateRow[];
   user: CurrentUser;
+  reviewQueuePendingCount: number;
 }) {
   return (
     <LanguageProvider>

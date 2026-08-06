@@ -32,20 +32,28 @@ export default async function DashboardPage() {
 
   const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
-  const [{ data: regions }, { data: zones }, { data: hazardStates }, { data: latest }] =
-    await Promise.all([
-      supabase
-        .from("regions_geojson")
-        .select("id, name_so, name_en, parent_id, geom")
-        .eq("level", "woreda"),
-      supabase.from("regions").select("id, name_so, name_en").eq("level", "zone"),
-      supabase.from("latest_hazard_states").select("region_id, hazard, level"),
-      supabase
-        .from("latest_hazard_states")
-        .select("created_at")
-        .order("created_at", { ascending: false })
-        .limit(1),
-    ]);
+  const [
+    { data: regions },
+    { data: zones },
+    { data: hazardStates },
+    { data: latest },
+    { count: reviewQueuePendingCount },
+  ] = await Promise.all([
+    supabase
+      .from("regions_geojson")
+      .select("id, name_so, name_en, parent_id, geom")
+      .eq("level", "woreda"),
+    supabase.from("regions").select("id, name_so, name_en").eq("level", "zone"),
+    supabase.from("latest_hazard_states").select("region_id, hazard, level"),
+    supabase
+      .from("latest_hazard_states")
+      .select("created_at")
+      .order("created_at", { ascending: false })
+      .limit(1),
+    // review_queue_admin_only means non-admins (including anonymous) get 0
+    // here via RLS, not an error -- the nav badge is admin-only anyway.
+    supabase.from("review_queue").select("id", { count: "exact", head: true }).eq("status", "pending"),
+  ]);
 
   const zoneById = new Map(((zones ?? []) as ZoneRow[]).map((z) => [z.id, z]));
   const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at ?? null;
@@ -106,5 +114,12 @@ export default async function DashboardPage() {
     WoredaProperties
   > = { type: "FeatureCollection", features };
 
-  return <DashboardShell data={data} user={user} lastUpdated={latestCreatedAt} />;
+  return (
+    <DashboardShell
+      data={data}
+      user={user}
+      lastUpdated={latestCreatedAt}
+      reviewQueuePendingCount={reviewQueuePendingCount ?? 0}
+    />
+  );
 }
