@@ -108,6 +108,12 @@ function AiLogsContent({
           >
             {t.nav.alerts}
           </Link>
+          <Link
+            href="/admin/outcomes"
+            className="rounded-md px-2 py-1 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.outcomes}
+          </Link>
           <LanguageToggle />
           <UserMenu user={user} />
         </div>

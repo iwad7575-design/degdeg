@@ -91,6 +91,14 @@ function DashboardHeader({
             {t.nav.admin}
           </Link>
         )}
+        {hasRole(user, ["admin", "health_officer"]) && (
+          <Link
+            href="/admin/outcomes"
+            className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.outcomes}
+          </Link>
+        )}
         {hasRole(user, ["admin"]) && (
           <Link
             href="/admin/review-queue"

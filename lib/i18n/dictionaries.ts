@@ -212,6 +212,60 @@ export type Dictionary = {
     detailOutcomePlaceholder: string;
     detailEventActorTemplate: string;
   };
+  outcomes: {
+    title: string;
+    subtitle: string;
+    formTitle: string;
+    formRegion: string;
+    formDisease: string;
+    formDiseasePlaceholder: string;
+    formPeriodStart: string;
+    formPeriodEnd: string;
+    formCaseCount: string;
+    formAdmissionCount: string;
+    formDeathCount: string;
+    formConfirmed: string;
+    formConfirmedUnspecified: string;
+    formConfirmedYes: string;
+    formConfirmedNo: string;
+    formConfirmationBasis: string;
+    formConfirmationBasisPlaceholder: string;
+    formDataSource: string;
+    formDataSourcePlaceholder: string;
+    formSourceReference: string;
+    formReportedAt: string;
+    formNotes: string;
+    submit: string;
+    submitting: string;
+    success: string;
+    csvImportTitle: string;
+    csvImportHint: string;
+    csvImportPlaceholder: string;
+    csvImportSubmit: string;
+    csvImportSubmitting: string;
+    /** "{count}" replaced with a number. */
+    csvImportSuccessTemplate: string;
+    /** "{count}" replaced with a number. */
+    csvImportSkippedTemplate: string;
+    tableTitle: string;
+    filterRegion: string;
+    filterAllRegions: string;
+    filterDisease: string;
+    filterDiseasePlaceholder: string;
+    filterDate: string;
+    applyFilters: string;
+    tableWoreda: string;
+    tableDisease: string;
+    tablePeriod: string;
+    tableCases: string;
+    tableAdmissions: string;
+    tableDeaths: string;
+    tableConfirmed: string;
+    tableSource: string;
+    tableEnteredAt: string;
+    empty: string;
+    unspecified: string;
+  };
   advisor: {
     title: string;
     disclaimer: string;
@@ -283,6 +337,7 @@ export type Dictionary = {
     aiLogs: string;
     actions: string;
     alerts: string;
+    outcomes: string;
   };
   accessDenied: {
     title: string;
@@ -499,6 +554,59 @@ const so: Dictionary = {
     detailOutcomePlaceholder: "Waxa dhacay...",
     detailEventActorTemplate: "{role}",
   },
+  outcomes: {
+    title: "Natiijooyinka Caafimaadka",
+    subtitle: "Xogta dhabta ah ee la soo xareeyay — kaydka xaqiijinta saadaasha (Qaybta E)",
+    formTitle: "Geli Natiijo Cusub",
+    formRegion: "Degmada",
+    formDisease: "Cudurka / Xaaladda",
+    formDiseasePlaceholder: "Tusaale: Kolera, Nafiisnimo Daran (SAM)",
+    formPeriodStart: "Muddada — Laga Bilaabo",
+    formPeriodEnd: "Muddada — Ilaa",
+    formCaseCount: "Tirada Kiisaska",
+    formAdmissionCount: "Tirada la Seexiyay",
+    formDeathCount: "Tirada Dhimashada",
+    formConfirmed: "Xaqiijin Heerka Halista",
+    formConfirmedUnspecified: "Lama qeexin",
+    formConfirmedYes: "Waa la xaqiijiyay",
+    formConfirmedNo: "Lama xaqiijin",
+    formConfirmationBasis: "Sababta Xaqiijinta",
+    formConfirmationBasisPlaceholder: "Tusaale: IPC Heerka 4, Qaraxa kolerada oo uu shaaciyay Xafiiska Caafimaadka Gobolka",
+    formDataSource: "Isha Xogta",
+    formDataSourcePlaceholder: "Tusaale: Warbixinta Toddobaadlaha ee PHEM",
+    formSourceReference: "Tixraaca Ilaha (ikhtiyaari)",
+    formReportedAt: "Taariikhda Warbixinta (ikhtiyaari)",
+    formNotes: "Faallooyin (ikhtiyaari)",
+    submit: "Diiwaangeli Natiijada",
+    submitting: "Diiwaangelinaya...",
+    success: "Natiijada si guul leh ayaa loo diiwaangeliyay.",
+    csvImportTitle: "Soo Dejinta CSV (Dhowr Saf oo Mar Keliya)",
+    csvImportHint:
+      "Ku dheji qoraal CSV ah oo leh saf-cinwaan: region,disease,period_start,period_end,case_count,admission_count,death_count,confirmed,confirmation_basis,data_source,source_reference,reported_at,notes",
+    csvImportPlaceholder: "region,disease,period_start,period_end,data_source\nKebri Beyah,Kolera,2026-07-01,2026-07-07,Warbixinta PHEM",
+    csvImportSubmit: "Soo Dejii CSV-ga",
+    csvImportSubmitting: "Waa la soo dejinayaa...",
+    csvImportSuccessTemplate: "{count} saf ayaa la diiwaangeliyay.",
+    csvImportSkippedTemplate: "{count} saf ayaa la booday:",
+    tableTitle: "Natiijooyinka la Diiwaangeliyay",
+    filterRegion: "Degmada",
+    filterAllRegions: "Dhammaan Degmooyinka",
+    filterDisease: "Cudurka",
+    filterDiseasePlaceholder: "Raadi cudur...",
+    filterDate: "Taariikhda (gudaha muddada)",
+    applyFilters: "Dabaq Kala-soocyada",
+    tableWoreda: "Degmada",
+    tableDisease: "Cudurka",
+    tablePeriod: "Muddada",
+    tableCases: "Kiisas",
+    tableAdmissions: "La Seexiyay",
+    tableDeaths: "Dhimasho",
+    tableConfirmed: "Xaqiijin",
+    tableSource: "Isha",
+    tableEnteredAt: "Waqtiga la Geliyay",
+    empty: "Wax natiijo ah lama diiwaangelin weli. Waa caadi in boggani faaruq yahay ilaa xog dhab ah la helo.",
+    unspecified: "Lama qeexin",
+  },
   advisor: {
     title: "La-taliyaha AI",
     disclaimer:
@@ -580,6 +688,7 @@ const so: Dictionary = {
     aiLogs: "Diiwaanka AI",
     actions: "Tallaabooyinka",
     alerts: "Digniinaha",
+    outcomes: "Natiijooyinka",
   },
   accessDenied: {
     title: "Ma lihid Ogolaansho",
@@ -796,6 +905,59 @@ const en: Dictionary = {
     detailOutcomePlaceholder: "What happened...",
     detailEventActorTemplate: "{role}",
   },
+  outcomes: {
+    title: "Health Outcomes",
+    subtitle: "Real-world data as it's reported — the forecast-verification store (Section E)",
+    formTitle: "Enter a New Outcome",
+    formRegion: "Woreda",
+    formDisease: "Disease / Condition",
+    formDiseasePlaceholder: "e.g. Cholera, Severe Acute Malnutrition (SAM)",
+    formPeriodStart: "Period Start",
+    formPeriodEnd: "Period End",
+    formCaseCount: "Case Count",
+    formAdmissionCount: "Admission Count",
+    formDeathCount: "Death Count",
+    formConfirmed: "Threshold Confirmed",
+    formConfirmedUnspecified: "Unspecified",
+    formConfirmedYes: "Confirmed",
+    formConfirmedNo: "Not confirmed",
+    formConfirmationBasis: "Confirmation Basis",
+    formConfirmationBasisPlaceholder: "e.g. IPC Phase 4, Cholera outbreak declared by Zonal Health Office",
+    formDataSource: "Data Source",
+    formDataSourcePlaceholder: "e.g. PHEM weekly report",
+    formSourceReference: "Source Reference (optional)",
+    formReportedAt: "Report Date (optional)",
+    formNotes: "Notes (optional)",
+    submit: "Record Outcome",
+    submitting: "Recording...",
+    success: "Outcome recorded successfully.",
+    csvImportTitle: "CSV Import (Multiple Rows at Once)",
+    csvImportHint:
+      "Paste CSV text with a header row: region,disease,period_start,period_end,case_count,admission_count,death_count,confirmed,confirmation_basis,data_source,source_reference,reported_at,notes",
+    csvImportPlaceholder: "region,disease,period_start,period_end,data_source\nKebri Beyah,Cholera,2026-07-01,2026-07-07,PHEM weekly report",
+    csvImportSubmit: "Import CSV",
+    csvImportSubmitting: "Importing...",
+    csvImportSuccessTemplate: "{count} row(s) imported.",
+    csvImportSkippedTemplate: "{count} row(s) skipped:",
+    tableTitle: "Recorded Outcomes",
+    filterRegion: "Woreda",
+    filterAllRegions: "All Woredas",
+    filterDisease: "Disease",
+    filterDiseasePlaceholder: "Search disease...",
+    filterDate: "Date (within period)",
+    applyFilters: "Apply Filters",
+    tableWoreda: "Woreda",
+    tableDisease: "Disease",
+    tablePeriod: "Period",
+    tableCases: "Cases",
+    tableAdmissions: "Admissions",
+    tableDeaths: "Deaths",
+    tableConfirmed: "Confirmed",
+    tableSource: "Source",
+    tableEnteredAt: "Entered",
+    empty: "No outcomes recorded yet. It's normal for this table to stay empty until real surveillance data is available.",
+    unspecified: "Unspecified",
+  },
   advisor: {
     title: "AI Advisor",
     disclaimer:
@@ -877,6 +1039,7 @@ const en: Dictionary = {
     aiLogs: "AI Logs",
     actions: "Actions",
     alerts: "Alerts",
+    outcomes: "Outcomes",
   },
   accessDenied: {
     title: "Access Denied",
