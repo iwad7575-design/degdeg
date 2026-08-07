@@ -42,7 +42,7 @@ const so: FrameworksContent = {
       summary:
         "Dadaal Qaramada Midoobay oo balaadhan si qof kasta oo dhulka ku nool uu u helo nidaam ogeysiis hore oo badbaadin nafta ah dhammaadka 2027 — hadda, ku dhawaad 40% oo Afrika ah ayaa leh daboolkaas.",
       alignment: [
-        "Waxaan isticmaalnaa natiijooyinka Pillar 2 (xogta saadaasha ee furan, sida Open-Meteo) halkii aan samayn lahayn saadaashayaga cimilada gaarka ah — Degdeg wuxuu ku yaal hoosta ogaanshaha iyo saadaynta, mana ku jiro gudaha.",
+        "Waxaan isticmaalnaa natiijooyinka Pillar 2 (xogta saadaasha ee furan) halkii aan samayn lahayn saadaashayaga cimilada gaarka ah — Degdeg wuxuu ku yaal hoosta ogaanshaha iyo saadaynta, mana ku jiro gudaha. Tan waxaa ka mid ah Open-Meteo (saadaasha roobka) iyo Tilmaanta Abaarta ee Isku-darka ah ee ICPAC — Xarunta Saadaasha iyo Adeegyada Cimilada ee IGAD, oo ah xarun gobol oo ay si rasmi ah u aqoonsan tahay WMO.",
       "Waxaan gacan ka geystaa Pillar 1 (aqoonta khatarta) annagoo saadaasha ceyriin ah u rogayna qiimeyn khatar caafimaad oo degmo kasta gaar u ah, oo ku salaysan jadwal xeerar la tixraacayo.",
         "Waxaan gacan ka geystaa Pillar 3 (faafinta iyo isgaarsiinta digniinta) ogeysiisyo lagu qoray Af-Soomaali iyo Ingiriisi, oo qaab WhatsApp, raadiye, iyo warqad rasmi ah leh.",
         "Waxaan gacan ka geystaa Pillar 4 (diyaargarowga iyo falcelinta) iyadoo la adeegsanayo lakabka Tallaabooyinka La Talinayo iyo taariikhda nolosha digniinta (laga bilaabo abuurista ilaa aqoonsiga, tallaabada la qaaday, iyo natiijada).",
@@ -160,7 +160,7 @@ const en: FrameworksContent = {
       summary:
         "A UN-wide push for every person on Earth to be covered by a life-saving early warning system by the end of 2027 — today, only around 40% of Africa has that coverage.",
       alignment: [
-        "We consume Pillar 2 outputs (open forecast data, via Open-Meteo) rather than producing our own weather forecasts — Degdeg sits downstream of detection and forecasting, not inside it.",
+        "We consume Pillar 2 outputs (open forecast data) rather than producing our own weather forecasts — Degdeg sits downstream of detection and forecasting, not inside it. This includes Open-Meteo (rainfall forecasts) and ICPAC's Combined Drought Indicator — ICPAC (the IGAD Climate Prediction and Applications Centre) is a WMO-accredited regional climate centre.",
         "We contribute to Pillar 1 (risk knowledge) by translating a raw forecast into woreda-level anticipated health risk, grounded in a cited rules table.",
         "We contribute to Pillar 3 (warning dissemination and communication) with advisories drafted in Somali and English across WhatsApp, radio, and formal-memo formats.",
         "We contribute to Pillar 4 (preparedness and response) through the Recommended Actions layer and the alert lifecycle (created, acknowledged, action taken, outcome recorded).",

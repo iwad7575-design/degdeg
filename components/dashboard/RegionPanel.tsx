@@ -67,7 +67,10 @@ type HazardStateRow = {
   reasoning: string | null;
   source: string;
   valid_from: string;
-  raw_data: { daily?: { time?: string[]; precipitation_sum?: number[] } } | null;
+  raw_data: {
+    daily?: { time?: string[]; precipitation_sum?: number[] };
+    sources?: { sourceId: string; attribution: string }[];
+  } | null;
 };
 
 type HealthRiskRow = {
@@ -321,15 +324,28 @@ export function RegionPanel({
                 <BrainCircuit className="h-3.5 w-3.5" aria-hidden />
                 {t.panel.aiReasoningLabel}
               </p>
-              {hazardStates.map((h) =>
-                h.confidence || h.reasoning ? (
-                  <p key={h.id} className="text-xs leading-relaxed text-muted-foreground">
-                    <span className="font-medium text-foreground/80">{t.hazard[h.hazard]}</span>
-                    {h.confidence ? ` · ${t.panel.confidence}: ${h.confidence}` : ""}
-                    {h.reasoning ? ` — ${h.reasoning}` : ""}
-                  </p>
-                ) : null,
-              )}
+              {hazardStates.map((h) => {
+                // Attribution shown per licence terms (CC BY 4.0) wherever
+                // a non-open-meteo source actually informed this specific
+                // assessment -- open-meteo itself isn't called out here
+                // since it carries no per-display attribution requirement.
+                const extraSources = h.raw_data?.sources?.filter((s) => s.sourceId !== "open-meteo") ?? [];
+                if (!h.confidence && !h.reasoning) return null;
+                return (
+                  <div key={h.id} className="flex flex-col gap-0.5">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      <span className="font-medium text-foreground/80">{t.hazard[h.hazard]}</span>
+                      {h.confidence ? ` · ${t.panel.confidence}: ${h.confidence}` : ""}
+                      {h.reasoning ? ` — ${h.reasoning}` : ""}
+                    </p>
+                    {extraSources.map((s) => (
+                      <p key={s.sourceId} className="text-[10px] text-muted-foreground/70 italic">
+                        {s.attribution}
+                      </p>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           )}
 
