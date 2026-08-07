@@ -13,6 +13,7 @@ import {
   Clock,
   Database,
   FileCheck2,
+  Landmark,
   Link2,
   Map as MapIcon,
   MessageSquareText,
@@ -119,6 +120,13 @@ function LandingContent({
               <p className="max-w-xl text-pretty text-sm text-muted-foreground/90">
                 {c.scopeLine}
               </p>
+              <Link
+                href="/frameworks"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-brand-accent/50 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <Landmark className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {c.frameworkKicker}
+              </Link>
               <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <Button size="lg" className="h-11" render={<Link href="/dashboard" />}>
                   {c.ctaDemo}
@@ -222,8 +230,14 @@ function LandingContent({
                         </div>
                         <CardTitle className="text-base">{step.title}</CardTitle>
                       </CardHeader>
-                      <CardContent className="text-sm leading-relaxed text-muted-foreground">
+                      <CardContent className="flex flex-col gap-2 text-sm leading-relaxed text-muted-foreground">
                         {step.body}
+                        <Link
+                          href="/frameworks#ew4all"
+                          className="inline-flex w-fit items-center rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {step.pillar}
+                        </Link>
                       </CardContent>
                     </Card>
                     {i < c.howItWorksSteps.length - 1 && (
@@ -375,6 +389,12 @@ function LandingContent({
               </span>
               <span className="text-xs text-muted-foreground">{c.footer.scipTagline}</span>
             </a>
+            <Link
+              href="/frameworks"
+              className="w-fit rounded-sm text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {c.footer.frameworkStatement}
+            </Link>
           </div>
 
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">

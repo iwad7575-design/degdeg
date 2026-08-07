@@ -5,6 +5,8 @@ export type LandingContent = {
   eyebrow: string;
   heroHeadline: string;
   heroSubline: string;
+  /** Small kicker under the hero, linking to /frameworks -- "designed in alignment with", never "endorsed by". */
+  frameworkKicker: string;
   /** "First deployed across 100 woredas..." -- the pilot-to-national framing line, shown between the subline and the CTAs. */
   scopeLine: string;
   ctaDemo: string;
@@ -29,7 +31,8 @@ export type LandingContent = {
   problemGaps: { title: string; body: string }[];
   howItWorksTitle: string;
   howItWorksIntro: string;
-  howItWorksSteps: { title: string; body: string }[];
+  /** pillar: which EW4All pillar this stage serves -- shown as a small tag, e.g. "EW4All Pillar 2 — Forecast Data". */
+  howItWorksSteps: { title: string; body: string; pillar: string }[];
   credibilityTitle: string;
   credibilityIntro: string;
   credibilityPoints: { title: string; body: string }[];
@@ -45,6 +48,8 @@ export type LandingContent = {
     /** SHIFA/SCIP are literal brand names, rendered as-is by the component -- these are the short descriptors next to each. */
     shifaTagline: string;
     scipTagline: string;
+    /** One-line framework statement shown alongside the SHIFA/SCIP attribution, linking to /frameworks. */
+    frameworkStatement: string;
     methodology: string;
     frameworks: string;
     contact: string;
@@ -58,6 +63,7 @@ const so: LandingContent = {
     "Saadaasha cimilada ee furan waxay u rogtaa saameyn caafimaad oo la filayo — ka hor inta masiibadu noqonayo xaalad degdeg ah.",
   heroSubline:
     "Talooyin Af-Soomaali ah oo loogu talagalay shaqaalaha caafimaadka degmada — talo kastaa waxay tixraacdaa xeer protocol ah oo la xaqiijiyay, waxaana ansixiya qof ka hor inta la daabicin.",
+  frameworkKicker: "Waxaa loo naqshadeeyay iyadoo la jaanqaadi karo hindisaha Qaramada Midoobay ee Early Warnings for All",
   scopeLine:
     "Waxaa markii ugu horreysay lagu hirgeliyay 100 degmo (woreda) oo ku yaal Gobolka Soomaalida — waxaana loo dhisay in lagu balaariyo Itoobiya oo dhan.",
   ctaDemo: "Daawo Muuqaalka Toos ah",
@@ -97,18 +103,22 @@ const so: LandingContent = {
     {
       title: "1. Fasirid",
       body: "AI-gu wuxuu akhriyaa xogta saadaasha iyo warbixinnada, kadibna wuxuu soo saaraa qiimeyn khatar oo qeexan: heerka, kalsoonida, iyo sababta.",
+      pillar: "EW4All Qaybta 2 — Xogta Saadaasha",
     },
     {
       title: "2. Filasho",
       body: "Qiimeynta waxaa lagu hubiyaa 15 xeer oo caafimaad-cimilo ah oo la baaray. Khatar kasta oo la filayo waa in ay tixraacdaa xeer ku habboon — soo saaris aan xeer lagu tilmaamin lama daabici doono.",
+      pillar: "EW4All Qaybta 1 — Aqoonta Khatarta",
     },
     {
       title: "3. La-tali",
       body: "AI-gu wuxuu qoraa qoraalka ogeysiiska — fariin WhatsApp, qoraal raadiye, iyo warqad rasmi ah — isagoo ku salaysan oo keliya khatarrada kor lagu tixraacay, Af-Soomaali iyo Ingiriisi labadaba.",
+      pillar: "EW4All Qaybta 3 — Faafinta Digniinta",
     },
     {
       title: "4. Ansixi",
       body: "Waxba si toos ah looma daabicin. Sarkaal caafimaad ama maamule ayaa dib u eega oo ansixiya ogeysiis kasta ka hor inta uu gaadhayo degmada.",
+      pillar: "EW4All Qaybta 4 — Diyaargarow & Falcelin",
     },
   ],
   credibilityTitle: "Sababta aan ku kalsoonaan karno",
@@ -143,6 +153,8 @@ const so: LandingContent = {
   footer: {
     shifaTagline: "Hay'adda hooseeya",
     scipTagline: "La-jaanqaadka — taageero go'aan caafimaad ee shakhsi ahaaneed",
+    frameworkStatement:
+      "Waxaa loo naqshadeeyay iyadoo la jaanqaadi karo Early Warnings for All, WHO, iyo WMO →",
     methodology: "Habraaca Farsamada",
     frameworks: "Qaab-dhismeedyada & Heerarka",
     contact: "La xiriir",
@@ -156,6 +168,7 @@ const en: LandingContent = {
     "Turning open climate forecasts into anticipated health impacts — before disaster becomes an emergency.",
   heroSubline:
     "Plain-Somali advisories for woreda health workers — every recommendation cites a protocol rule and is approved by a person before it publishes.",
+  frameworkKicker: "Designed in alignment with the UN Early Warnings for All initiative",
   scopeLine:
     "First deployed across 100 woredas in the Somali Region — built to scale across Ethiopia.",
   ctaDemo: "View Live Demo",
@@ -195,18 +208,22 @@ const en: LandingContent = {
     {
       title: "1. Interpret",
       body: "The AI reads raw forecast and bulletin data and produces a graded hazard assessment: level, confidence, and its stated reasoning.",
+      pillar: "EW4All Pillar 2 — Forecast Data",
     },
     {
       title: "2. Anticipate",
       body: "The assessment is checked against 15 vetted climate → health impact rules. Every anticipated risk must cite a matching rule — uncited output is rejected, not published.",
+      pillar: "EW4All Pillar 1 — Risk Knowledge",
     },
     {
       title: "3. Advise",
       body: "The AI drafts advisory text — a WhatsApp message, radio script, and official memo — grounded only in the cited risks above, in Somali and English.",
+      pillar: "EW4All Pillar 3 — Warning Dissemination",
     },
     {
       title: "4. Approve",
       body: "Nothing publishes automatically. A health officer or admin reviews and approves every advisory before it reaches a woreda.",
+      pillar: "EW4All Pillar 4 — Preparedness & Response",
     },
   ],
   credibilityTitle: "Why You Can Trust It",
@@ -241,6 +258,7 @@ const en: LandingContent = {
   footer: {
     shifaTagline: "Parent organization",
     scipTagline: "Sibling product — individual clinical decision support",
+    frameworkStatement: "Designed in alignment with Early Warnings for All, WHO, and WMO →",
     methodology: "Methodology",
     frameworks: "Frameworks & Standards",
     contact: "Contact",
