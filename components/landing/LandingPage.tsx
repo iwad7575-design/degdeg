@@ -88,16 +88,21 @@ function LandingContent({
       <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
         <div className="min-w-0">
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.appName}</h1>
-          <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+          <a
+            href="https://ai.ahri.gov.et/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-fit items-center gap-1.5 truncate rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             <Image
-              src="/logos/icon-512.png"
-              alt=""
-              width={14}
-              height={14}
-              className="shrink-0 rounded-full"
+              src="/logos/ahri-logo.jpg"
+              alt="AHRI AI Innovation Lab"
+              width={16}
+              height={16}
+              className="shrink-0 rounded-sm border border-border"
             />
-            {c.badge}
-          </p>
+            <span className="truncate">{c.badge}</span>
+          </a>
         </div>
         <div className="flex items-center gap-2">
           <LanguageToggle />
@@ -289,40 +294,34 @@ function LandingContent({
           </div>
         </section>
 
-        {/* Backed by / recognition -- understated on purpose, placed after
-            the main value-prop arc rather than competing with it. */}
+        {/* Developed by -- understated on purpose, placed after the main
+            value-prop arc rather than competing with it. The AHRI logo's
+            source file has a solid white background baked in, so a white
+            card behind it avoids a mismatch halo against the page's
+            teal-tinted secondary background. */}
         <section className="border-t border-border bg-secondary/40 px-4 py-10">
           <div className="mx-auto flex max-w-4xl flex-col items-center gap-4 text-center">
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               {c.backedByLabel}
             </p>
+            <a
+              href="https://ai.ahri.gov.et/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-20 w-20 items-center justify-center rounded-lg border border-border bg-card p-2 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <div className="relative h-full w-full">
+                <Image
+                  src="/logos/ahri-logo.jpg"
+                  alt="Armauer Hansen Research Institute (AHRI)"
+                  fill
+                  className="object-contain"
+                />
+              </div>
+            </a>
             <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
               {c.backedByText}
             </p>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-4">
-              {/* Uniform white card behind every logo, not just UNDP's: none
-                  of the three source files are actually transparent --
-                  UNDP has a solid blue square baked in, AAU and EAII have
-                  off-white/white baked in that's subtly different from the
-                  page's teal-tinted background. A matching card behind all
-                  three avoids both the blue-square clash and a faint
-                  background-mismatch halo on the other two, and keeps them
-                  reading as one consistent row. */}
-              {[
-                { src: "/logos/partners/undp.png", alt: "UNDP Ethiopia" },
-                { src: "/logos/partners/eaii.png", alt: "Ethiopian Artificial Intelligence Institute" },
-                { src: "/logos/partners/aau.png", alt: "Addis Ababa University" },
-              ].map((logo) => (
-                <div
-                  key={logo.src}
-                  className="flex h-16 w-32 items-center justify-center rounded-lg border border-border bg-card p-2.5 shadow-sm"
-                >
-                  <div className="relative h-full w-full">
-                    <Image src={logo.src} alt={logo.alt} fill className="object-contain" />
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -360,34 +359,22 @@ function LandingContent({
         <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-2">
             <a
-              href="https://shifa-et.org/"
+              href="https://ai.ahri.gov.et/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex w-fit items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Image
-                src="/logos/icon-512.png"
-                alt=""
+                src="/logos/ahri-logo.jpg"
+                alt="AHRI AI Innovation Lab"
                 width={20}
                 height={20}
-                className="shrink-0 rounded-full"
+                className="shrink-0 rounded-sm border border-border"
               />
               <span className="font-heading text-sm font-semibold text-foreground underline underline-offset-2">
-                SHIFA
+                AHRI AI Innovation Lab
               </span>
-              <span className="text-xs text-muted-foreground">{c.footer.shifaTagline}</span>
-            </a>
-            <a
-              href="https://scip-et.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-fit items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <span className="h-5 w-5 shrink-0" aria-hidden />
-              <span className="font-heading text-sm font-semibold text-foreground underline underline-offset-2">
-                SCIP
-              </span>
-              <span className="text-xs text-muted-foreground">{c.footer.scipTagline}</span>
+              <span className="text-xs text-muted-foreground">{c.footer.ahriTagline}</span>
             </a>
             <Link
               href="/frameworks"
@@ -411,10 +398,12 @@ function LandingContent({
               {c.footer.frameworks}
             </Link>
             <a
-              href="mailto:info@shifa-et.org"
+              href="https://ai.ahri.gov.et/"
+              target="_blank"
+              rel="noopener noreferrer"
               className="rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {c.footer.contact}: info@shifa-et.org
+              {c.footer.contact}
             </a>
             <LanguageToggle />
           </nav>

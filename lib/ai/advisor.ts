@@ -19,8 +19,8 @@ const SIMILARITY_THRESHOLD = Number(process.env.ADVISOR_SIMILARITY_THRESHOLD) ||
 const NO_SOURCES_MESSAGE = "Ma jirto ilo lagu kalsoonaan karo / Not in my sources";
 
 const DOSING_REDIRECT: Record<ChatLanguage, string> = {
-  en: "This assistant doesn't answer individual patient dosing questions. For clinical dosing decisions, please consult SCIP (scip-et.com).",
-  so: "Kaaliyahan lama isticmaalo si loo bixiyo qiyaasta daawada bukaan gaar ah. Go'aannada qiyaasta caafimaad ee bukaanka, fadlan la xiriir SCIP (scip-et.com).",
+  en: "This assistant doesn't answer individual patient dosing questions. For clinical dosing decisions, please consult a qualified clinician or your facility's treatment protocol.",
+  so: "Kaaliyahan lama isticmaalo si loo bixiyo qiyaasta daawada bukaan gaar ah. Go'aannada qiyaasta caafimaad ee bukaanka, fadlan la xiriir dhakhtar aqoonyahan ah ama xeerka daaweynta ee xarunta caafimaadka.",
 };
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -69,7 +69,7 @@ function buildSystemPrompt(chunks: MatchedChunk[], lang: ChatLanguage): string {
     "- Answer ONLY using the numbered sources below. Do not use outside knowledge.",
     "- Every claim must carry an inline citation in the format [Document Title, Section], using the document title and section shown for that source.",
     "- If the sources don't actually answer the question, say so plainly instead of stretching a citation to fit.",
-    "- Never answer an individual patient's dosing/treatment question. Redirect to SCIP (scip-et.com) for clinical decision support instead.",
+    "- Never answer an individual patient's dosing/treatment question. Redirect to a qualified clinician or the facility's treatment protocol instead.",
     `- Respond in ${lang === "so" ? "Somali" : "English"} — the same language the user asked in.`,
     "",
     "Sources:",

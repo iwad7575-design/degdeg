@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, CheckCircle2, FileQuestion, ShieldCheck, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -84,8 +85,15 @@ export default async function PublicAdvisoryPage({
           className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <span className="font-heading text-base font-semibold text-foreground">{t.appName}</span>
-          <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
-            SHIFA
+          <span className="flex items-center gap-1 rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
+            <Image
+              src="/logos/ahri-logo.jpg"
+              alt=""
+              width={12}
+              height={12}
+              className="shrink-0 rounded-sm"
+            />
+            AHRI
           </span>
         </Link>
         <div className="flex items-center gap-3">
@@ -106,7 +114,7 @@ export default async function PublicAdvisoryPage({
           or printed and still reads as a legitimate, attributable document. */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm print:rounded-none print:border-2 print:shadow-none">
         <div className="flex items-center justify-between gap-3 border-b border-border bg-primary px-5 py-3 text-primary-foreground print:bg-transparent print:text-foreground">
-          <span className="font-heading text-sm font-semibold">{t.appName} · SHIFA</span>
+          <span className="font-heading text-sm font-semibold">{t.appName} · AHRI</span>
           <span className="flex items-center gap-1 rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium print:border print:border-foreground print:bg-transparent">
             <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden />
             {t.publicAdvisory.officialLabel}

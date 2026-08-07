@@ -3,7 +3,7 @@ import { join } from "path";
 import { ImageResponse } from "next/og";
 
 // Node runtime (not the default Edge) so fs.readFileSync can embed the
-// existing SHIFA/Degdeg mark from public/ into the generated image.
+// existing Degdeg mark from public/ into the generated image.
 export const runtime = "nodejs";
 
 export const alt = "Degdeg — AI Climate-Health Early Warning";
@@ -37,7 +37,7 @@ export default function OpengraphImage() {
           AI Climate-Health Early Warning
         </div>
         <div style={{ display: "flex", fontSize: 22, fontWeight: 400, color: "#9fb4c7" }}>
-          Somali Region, Ethiopia · A SHIFA product
+          Somali Region, Ethiopia · AHRI AI Innovation Lab
         </div>
       </div>
     ),

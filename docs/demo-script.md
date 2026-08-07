@@ -19,7 +19,7 @@ If the auto-detected woredas aren't the ones you want, re-run with `--flood="Nam
 ## Script (~3:00)
 
 **0:00 – 0:20 | Landing page (`/`)**
-> "Degdeg turns open climate forecasts into anticipated health impacts and plain-language advisories for the Somali Region — before an outbreak starts, not after. It's built on the SHIFA platform's grounding principle: every prediction here traces back to a cited source, never a black-box guess."
+> "Degdeg turns open climate forecasts into anticipated health impacts and plain-language advisories for the Somali Region — before an outbreak starts, not after. It's built on a grounding principle: every prediction here traces back to a cited source, never a black-box guess."
 
 Scroll past the hero once, point at the "for health officers / DRM / communities" framing.
 
@@ -38,7 +38,7 @@ Scroll past the hero once, point at the "for health officers / DRM / communities
 Optionally click "View public page" to show `/a/[id]` — the shareable link a health officer could actually forward.
 
 **2:30 – 3:00 | Close**
-> "Everything you just saw — every AI call, every validation pass or failure — is logged for audit. Low-confidence or emergency-level outputs are held back from the public view until a human confirms them. And if a health worker asks the chat advisor a dosing question instead, it refuses and redirects to SCIP rather than guessing. That's the whole thesis: AI does the pattern-matching at scale, humans stay the final gate before anything reaches the public or a health facility."
+> "Everything you just saw — every AI call, every validation pass or failure — is logged for audit. Low-confidence or emergency-level outputs are held back from the public view until a human confirms them. And if a health worker asks the chat advisor a dosing question instead, it refuses and redirects to a qualified clinician rather than guessing. That's the whole thesis: AI does the pattern-matching at scale, humans stay the final gate before anything reaches the public or a health facility."
 
 Point to `/about/methodology` if there's time/interest for a technical reviewer to dig in after the call.
 

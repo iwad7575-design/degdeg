@@ -38,17 +38,16 @@ export type LandingContent = {
   credibilityPoints: { title: string; body: string }[];
   audienceTitle: string;
   audienceBody: string;
-  /** Understated credibility band near the footer -- bootcamp/backing recognition. */
+  /** Institutional-backing band near the footer -- who develops Degdeg and why that's credible. */
   backedByLabel: string;
   backedByText: string;
   /** Compact strip placed near backedByLabel/backedByText -- framework names come from frameworksContent, this is just the label + link text. */
   guidedByLabel: string;
   guidedByCta: string;
   footer: {
-    /** SHIFA/SCIP are literal brand names, rendered as-is by the component -- these are the short descriptors next to each. */
-    shifaTagline: string;
-    scipTagline: string;
-    /** One-line framework statement shown alongside the SHIFA/SCIP attribution, linking to /frameworks. */
+    /** Short descriptor shown next to the AHRI AI Innovation Lab attribution link. */
+    ahriTagline: string;
+    /** One-line framework statement shown alongside the AHRI attribution, linking to /frameworks. */
     frameworkStatement: string;
     methodology: string;
     frameworks: string;
@@ -57,7 +56,7 @@ export type LandingContent = {
 };
 
 const so: LandingContent = {
-  badge: "Wax soo saar ka tirsan SHIFA",
+  badge: "Waxaa soo saaray AHRI AI Innovation Lab",
   eyebrow: "Ogeysiis Hore oo AI ku Salaysan",
   heroHeadline:
     "Saadaasha cimilada ee furan waxay u rogtaa saameyn caafimaad oo la filayo — ka hor inta masiibadu noqonayo xaalad degdeg ah.",
@@ -145,14 +144,13 @@ const so: LandingContent = {
   audienceTitle: "Loo dhisay Xisaabiyayaasha iyo Isbeddelka",
   audienceBody:
     "Degdeg waxaa loogu talagalay wadaxaajood la xisaabiyayaasha sida UNICEF, Wellcome, iyo saraakiisha Xafiiska Caafimaadka Gobolka — nidaam la xisaabtami karo, la baari karo, oo la hubin karo, ma aha bar-bar oo AI ah oo cusub.",
-  backedByLabel: "Taageerada iyo Aqoonsiga",
+  backedByLabel: "Waxaa Soo Saaray",
   backedByText:
-    "Degdeg waxaa dhisay SHIFA, kaas oo loo doortay AI UniPod Bootcamp — Kooxda Labaad ee hindisaha, oo ay awood siiso timbuktoo, iyagoo la kaashanaya UNDP Ethiopia, Ethiopian Artificial Intelligence Institute, iyo Addis Ababa University. Barnaamijka SCIP ee SHIFA — oo bixiya taageero go'aan caafimaad oo shakhsi ahaaneed — ayaa sidoo kale loo doortay African Impact Challenge 2026 Bootcamp.",
+    "Degdeg waxaa soo saaray AI Innovation Lab-ka ku hoos jira Machadka Cilmi-baarista Armauer Hansen (AHRI), oo ah machadka qaranka ee cilmi-baarista biomedical-ka ee Itoobiya. AHRI ayaa hogaaminaya CHOICE — Coalition for Health AI Innovation and Ethics, oo ah hindise ka socda Africa CDC — hoggaamiyeyaasha Machadku waxay xubin khibrad leh ka yihiin isbahaysigaas, waxayna sidoo kale xubin ka yihiin Kooxda Shaqada ee Farsamada ee Barnaamijyada AI ee Caafimaadka Qaranka ee Itoobiya. Degdeg wuxuu ku biirayaa hawlo hore u socda oo ay ka mid yihiin AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, iyo AI4GMP, iyo iskaashi caalami ah oo la leeyahay Makerere University AI Health Lab iyo MI4People.",
   guidedByLabel: "Waxaa Hagaya Qaab-dhismeedyada Caalamiga ah",
   guidedByCta: "Arag dhammaan qaab-dhismeedyada →",
   footer: {
-    shifaTagline: "Hay'adda hooseeya",
-    scipTagline: "La-jaanqaadka — taageero go'aan caafimaad ee shakhsi ahaaneed",
+    ahriTagline: "Machadka Cilmi-baarista Armauer Hansen",
     frameworkStatement:
       "Waxaa loo naqshadeeyay iyadoo la jaanqaadi karo Early Warnings for All, WHO, iyo WMO →",
     methodology: "Habraaca Farsamada",
@@ -162,7 +160,7 @@ const so: LandingContent = {
 };
 
 const en: LandingContent = {
-  badge: "A SHIFA product",
+  badge: "Developed by the AHRI AI Innovation Lab",
   eyebrow: "AI Climate-Health Early Warning",
   heroHeadline:
     "Turning open climate forecasts into anticipated health impacts — before disaster becomes an emergency.",
@@ -250,14 +248,13 @@ const en: LandingContent = {
   audienceTitle: "Built for Funders and Partners",
   audienceBody:
     "Degdeg is built for a conversation with funders like UNICEF, Wellcome, and Somali Region Health Bureau officials — a system that is accountable, auditable, and verifiable, not just another AI demo.",
-  backedByLabel: "Backing & Recognition",
+  backedByLabel: "Developed By",
   backedByText:
-    "Degdeg is built by SHIFA, selected for the AI UniPod Bootcamp — Second Cohort, an initiative powered by timbuktoo with UNDP Ethiopia, the Ethiopian Artificial Intelligence Institute, and Addis Ababa University. SHIFA's clinical decision-support platform, SCIP, was also selected for the African Impact Challenge 2026 Bootcamp.",
+    "Degdeg is developed by the AI Innovation Lab at the Armauer Hansen Research Institute (AHRI), Ethiopia's national biomedical research institute. AHRI leads CHOICE — the Coalition for Health AI Innovation and Ethics, an Africa CDC initiative — and Lab leadership serves as an expert member of that coalition and sits on Ethiopia's National AI in Healthcare Programs Technical Working Group. Degdeg joins an existing portfolio that includes AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, and AI4GMP, alongside international collaborations with the Makerere University AI Health Lab and MI4People.",
   guidedByLabel: "Guided by International Frameworks",
   guidedByCta: "See all frameworks →",
   footer: {
-    shifaTagline: "Parent organization",
-    scipTagline: "Sibling product — individual clinical decision support",
+    ahriTagline: "Armauer Hansen Research Institute",
     frameworkStatement: "Designed in alignment with Early Warnings for All, WHO, and WMO →",
     methodology: "Methodology",
     frameworks: "Frameworks & Standards",

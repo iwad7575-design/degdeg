@@ -15,6 +15,7 @@ const so: MethodologyContent = {
   title: "Habraaca Farsamada",
   intro: [
     "Boggan wuxuu si faahfaahsan u sharxayaa sida Degdeg u shaqeeyo — gaar ahaan, sida uu AI-ga muhiimka ah ugu jiro dhammaan marxaladaha, laakiin loo dhisay hab la xakameyn karo oo la baari karo. Waxaa loogu talagalay dib-u-eegis maalgelin, xisaabtan, iyo iskaashi.",
+    "Degdeg waxaa soo saaray AI Innovation Lab-ka ku hoos jira Machadka Cilmi-baarista Armauer Hansen (AHRI), oo ah machadka qaranka ee cilmi-baarista biomedical-ka ee Itoobiya — xeerarka xisaabtanka ee hoos ku xusan waxay khuseeyaan iyadoon loo eegin xiriirkaas, oo sheegasho kasta oo boggan ku qoran waa in ay ka adkaataa akhris shaki leh oo madax-bannaan.",
     "Falsafadda nidaamku waa mid fudud: AI wuu qori karaa qoraal, wuuna soo jeedin karaa qiimeyn — laakiin marnaba kaligiis ma go'aamiyo waxa la sheegayo bukaanka ama bulshada, iyadoon la xaqiijin ilo la baari karo iyo hordhac bini'aadam.",
   ],
   frameworkMapTitle: "Khariidada Qaab-dhismeedyada",
@@ -122,6 +123,7 @@ const en: MethodologyContent = {
   title: "Methodology",
   intro: [
     "This page explains, in plain language, how Degdeg works — specifically, how AI sits at the core of every stage while remaining auditable, verifiable, and grounded. It's written for funder due diligence, partner review, and anyone evaluating whether the platform's claims hold up.",
+    "Degdeg is developed by the AI Innovation Lab at the Armauer Hansen Research Institute (AHRI), Ethiopia's national biomedical research institute — the same accountability rules below apply regardless of that affiliation, and every claim on this page is meant to survive a skeptical read on its own.",
     "The design philosophy is simple: AI can write text and propose an assessment — but it never single-handedly decides what a patient or community is told, without being checked against a verifiable source and confirmed by a human.",
   ],
   frameworkMapTitle: "Framework Map",

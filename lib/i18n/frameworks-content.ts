@@ -129,6 +129,20 @@ const so: FrameworksContent = {
       sourceLabel: "undrr.org",
       sourceUrl: "https://www.undrr.org/publication/sendai-framework-disaster-risk-reduction-2015-2030",
     },
+    {
+      id: "national-ai-health-twg",
+      name: "Kooxda Shaqada ee Farsamada ee Barnaamijyada AI ee Caafimaadka Qaranka ee Itoobiya",
+      shortName: "TWG-ga AI-Caafimaadka Qaranka",
+      issuingBody: "Habka maamulka AI-ga caafimaadka ee qaranka Itoobiya",
+      summary:
+        "Kooxda shaqada ee farsamada ee qaranka ee isku-duwaysa barnaamijyada iyo siyaasadda AI-ga ee qaybta caafimaadka Itoobiya.",
+      alignment: [
+        "Hoggaamiyeyaasha AI Innovation Lab-ka AHRI waa xubno ka tirsan Kooxdan Shaqada ee Farsamada, waxayna sidoo kale yihiin xubno khibrad leh oo ka tirsan CHOICE (Coalition for Health AI Innovation and Ethics, oo ah hindise Africa CDC oo uu hogaamiyo AHRI) — arag toos ah oo ku saabsan maamulka AI-ga caafimaadka qaranka, ee aan ahayn kaliya la-jaanqaad qaab-dhismeed dibadeed ah.",
+        "Tani waa xaqiiqo ku saabsan cidda soo saarta Degdeg, ee aan ahayn sheegasho ah in Degdeg lafteedu ay dib u eegtay ama aqoonsatay Kooxda Shaqada ama CHOICE.",
+      ],
+      sourceLabel: "ai.ahri.gov.et",
+      sourceUrl: "https://ai.ahri.gov.et/",
+    },
   ],
   notClaimedTitle: "Waxaan Hadda Sheegan Karin",
   notClaimedIntro:
@@ -248,6 +262,20 @@ const en: FrameworksContent = {
       ],
       sourceLabel: "undrr.org",
       sourceUrl: "https://www.undrr.org/publication/sendai-framework-disaster-risk-reduction-2015-2030",
+    },
+    {
+      id: "national-ai-health-twg",
+      name: "Ethiopia's National Artificial Intelligence in Healthcare Programs Technical Working Group",
+      shortName: "National AI-Health TWG",
+      issuingBody: "Ethiopia's national AI-in-health governance process",
+      summary:
+        "A national technical working group coordinating artificial intelligence programs and policy for Ethiopia's health sector.",
+      alignment: [
+        "AHRI AI Innovation Lab leadership sits on this Technical Working Group, and is also an expert member of CHOICE (the Coalition for Health AI Innovation and Ethics, an Africa CDC initiative led by AHRI) — direct visibility into national AI-in-health governance, not just external framework alignment.",
+        "This is an institutional fact about who develops Degdeg, not a claim that Degdeg itself has been reviewed or endorsed by the Working Group or CHOICE.",
+      ],
+      sourceLabel: "ai.ahri.gov.et",
+      sourceUrl: "https://ai.ahri.gov.et/",
     },
   ],
   notClaimedTitle: "What We Don't Claim Yet",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
@@ -45,8 +46,15 @@ function LoginFormContent({ redirectTo }: { redirectTo: string }) {
 
       <div className="flex flex-col items-center gap-1">
         <span className="font-heading text-xl font-semibold text-foreground">{t.appName}</span>
-        <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
-          SHIFA
+        <span className="flex items-center gap-1 rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
+          <Image
+            src="/logos/ahri-logo.jpg"
+            alt=""
+            width={12}
+            height={12}
+            className="shrink-0 rounded-sm"
+          />
+          AHRI
         </span>
       </div>
 
