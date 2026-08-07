@@ -353,7 +353,7 @@ const so: Dictionary = {
   languageToggle: { so: "Soomaali", en: "Ingiriisi" },
   map: {
     legendTitle: "Heerka Khatarta",
-    legendWhoLink: "Xiriirka heerarka WHO",
+    legendWhoLink: "Heerar la jaanqaadi kara WHO",
     loading: "Khariidadda ayaa soo shubanaysa...",
     noData: "Xog lama helin",
     dataAsOfTemplate: "Xogta waa ilaa {time}",
@@ -705,7 +705,7 @@ const en: Dictionary = {
   languageToggle: { so: "Somali", en: "English" },
   map: {
     legendTitle: "Hazard Level",
-    legendWhoLink: "WHO alignment",
+    legendWhoLink: "WHO-compatible alert levels",
     loading: "Loading map...",
     noData: "No data",
     dataAsOfTemplate: "Data as of {time}",
