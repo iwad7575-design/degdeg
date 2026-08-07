@@ -8,6 +8,7 @@ describe("hazardAssessmentSchema", () => {
       level: "warning",
       confidence: "high",
       reasoning: "14-day total precipitation of 180mm exceeds the warning threshold.",
+      dataSources: ["open-meteo"],
     });
     expect(result.success).toBe(true);
   });
@@ -48,12 +49,14 @@ describe("dualHazardAssessmentSchema", () => {
     level: "watch",
     confidence: "medium",
     reasoning: "Total 14-day precipitation of 12mm is well below the seasonal average.",
+    dataSources: ["open-meteo"],
   };
   const flood = {
     level: "low",
     confidence: "low",
     reasoning:
       "Only local rainfall (Open-Meteo) is available -- no upstream discharge data for the Shabelle/Fafan basins, so this reflects local heavy-rain signal only, not confirmed riverine flood risk.",
+    dataSources: ["open-meteo"],
   };
 
   it("accepts a well-formed dual assessment", () => {

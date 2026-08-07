@@ -1,14 +1,16 @@
 import "server-only";
 import type { DataSource, NormalizedSignal, RegionInput } from "./types";
 import { openMeteoSource } from "./openMeteo";
+import { icpacSource } from "./icpac";
 
 /**
  * Every registered source, in fetch order. Individually enable/disable via
  * DISABLED_DATA_SOURCES (comma-separated source ids) rather than commenting
  * code out -- matches this app's existing env-var-driven config style (e.g.
- * AI_MODEL, ADVISOR_SIMILARITY_THRESHOLD).
+ * AI_MODEL, ADVISOR_SIMILARITY_THRESHOLD). icpac-cdi is a fast cache read
+ * (see icpac.ts) -- safe to call once per woreda alongside open-meteo.
  */
-const ALL_SOURCES: DataSource[] = [openMeteoSource];
+const ALL_SOURCES: DataSource[] = [openMeteoSource, icpacSource];
 
 function disabledSourceIds(): Set<string> {
   const raw = process.env.DISABLED_DATA_SOURCES ?? "";

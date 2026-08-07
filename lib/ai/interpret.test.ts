@@ -41,12 +41,14 @@ const validDualAssessment = {
     level: "watch",
     confidence: "medium",
     reasoning: "Total 14-day precipitation of 180mm is above the seasonal average, so no drought signal.",
+    dataSources: ["open-meteo"],
   },
   flood: {
     level: "warning",
     confidence: "low",
     reasoning:
       "Based on local rainfall forecast only: 180mm total, 3 days over the heavy-rain threshold, 4 consecutive wet days. Does not reflect upstream/riverine conditions on the Shabelle.",
+    dataSources: ["open-meteo"],
   },
 };
 
@@ -142,5 +144,66 @@ describe("interpretHazard", () => {
       expect(result.assessments.flood.confidence).toBe("low");
     }
     expect(parseMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a flood assessment that cites a data source other than open-meteo, retries, then escalates", async () => {
+    const floodCitedCdi = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, dataSources: ["open-meteo", "icpac-cdi"] },
+    };
+    parseMock.mockResolvedValue(chatCompletion(floodCitedCdi));
+
+    const result = await interpretHazard(baseInput);
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  const droughtIndicator = {
+    cdiValue: 5,
+    cdiClass: "warning",
+    dekadStart: "2026-07-21",
+    dekadEnd: "2026-07-31",
+    publishedAt: "2026-08-01T00:00:00.000Z",
+    daysSinceDekadStart: 10,
+    daysSincePublished: 6,
+  };
+
+  it("rejects a drought assessment that omits icpac-cdi when a CDI reading was provided, retries, then escalates", async () => {
+    parseMock.mockResolvedValue(chatCompletion(validDualAssessment)); // drought.dataSources is ["open-meteo"] only
+
+    const result = await interpretHazard({ ...baseInput, droughtIndicator });
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a drought assessment that correctly cites icpac-cdi when a CDI reading was provided", async () => {
+    const withCdiCitation = {
+      drought: { ...validDualAssessment.drought, dataSources: ["open-meteo", "icpac-cdi"] },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValueOnce(chatCompletion(withCdiCitation));
+
+    const result = await interpretHazard({ ...baseInput, droughtIndicator });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a drought assessment that hallucinates icpac-cdi when no CDI reading was provided, retries, then escalates", async () => {
+    const hallucinatedCitation = {
+      drought: { ...validDualAssessment.drought, dataSources: ["open-meteo", "icpac-cdi"] },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValue(chatCompletion(hallucinatedCitation));
+
+    const result = await interpretHazard(baseInput); // no droughtIndicator
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
   });
 });

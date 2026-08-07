@@ -3,12 +3,21 @@ import { z } from "zod";
 export const HAZARD_LEVELS = ["low", "watch", "warning", "emergency"] as const;
 export const CONFIDENCE_LEVELS = ["low", "medium", "high"] as const;
 
+/**
+ * Keep in sync with DataSourceId in lib/data-sources/types.ts -- duplicated
+ * here (rather than imported) so lib/ai/schemas.ts doesn't need to know
+ * about lib/data-sources/ as a layering concern; interpret.ts is the one
+ * place that actually cross-references both.
+ */
+export const DATA_SOURCE_IDS = ["open-meteo", "icpac-cdi"] as const;
+
 /** AI Stage 1 (interpret) output for a single hazard. */
 export const hazardAssessmentSchema = z.object({
   hazard: z.enum(["drought", "flood"]),
   level: z.enum(HAZARD_LEVELS),
   confidence: z.enum(CONFIDENCE_LEVELS),
   reasoning: z.string().min(1),
+  dataSources: z.array(z.enum(DATA_SOURCE_IDS)).min(1),
 });
 export type HazardAssessment = z.infer<typeof hazardAssessmentSchema>;
 
@@ -21,11 +30,18 @@ export type HazardAssessment = z.infer<typeof hazardAssessmentSchema>;
  * one it is; interpret.ts adds it back in when building the two
  * `HazardAssessment` objects the rest of the app (anticipate.ts,
  * hazard_states inserts) already knows how to handle unchanged.
+ *
+ * `dataSources` is rule 1 (grounding) applied to source citation, not just
+ * rule citation: the model must name every input that actually informed
+ * this assessment ("open-meteo" always; "icpac-cdi" only when a CDI reading
+ * was provided for drought). interpret.ts hard-checks this against what was
+ * actually in the prompt -- see floodDataSourcesHonest/droughtCdiCitationHonest.
  */
 const singleHazardAssessmentFields = z.object({
   level: z.enum(HAZARD_LEVELS),
   confidence: z.enum(CONFIDENCE_LEVELS),
   reasoning: z.string().min(1),
+  dataSources: z.array(z.enum(DATA_SOURCE_IDS)).min(1),
 });
 export const dualHazardAssessmentSchema = z.object({
   drought: singleHazardAssessmentFields,

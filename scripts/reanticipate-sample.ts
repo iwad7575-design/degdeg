@@ -55,6 +55,11 @@ async function main() {
       level: hazardState.level,
       confidence: hazardState.confidence,
       reasoning: hazardState.reasoning ?? "",
+      // dataSources isn't persisted on hazard_states (it's a live-response
+      // field, see interpret.ts) -- every row predating the ICPAC source
+      // was open-meteo-only, and anticipate.ts doesn't read this field
+      // anyway, so backfilling it here is safe.
+      dataSources: ["open-meteo"],
     };
 
     const relevantRules = (rules as ImpactRuleRow[]).filter(

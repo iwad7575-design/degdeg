@@ -2,11 +2,25 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWoredaCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
-import { interpretHazard } from "@/lib/ai/interpret";
+import type { NormalizedSignal } from "@/lib/data-sources/types";
+import { interpretHazard, type DroughtIndicatorInput } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
 import { computeHazardNeedsReview } from "@/lib/hazard-levels";
+
+/** The audit-relevant subset of a signal, embedded in hazard_states.raw_data.sources -- not the full raw payload (that's already the base of raw_data for open-meteo) or value (already reflected in the assessment itself). */
+function toProvenance(signal: NormalizedSignal) {
+  return {
+    sourceId: signal.sourceId,
+    attribution: signal.attribution,
+    variable: signal.variable,
+    periodStart: signal.periodStart,
+    periodEnd: signal.periodEnd,
+    publishedAt: signal.publishedAt ?? null,
+    fetchedAt: signal.fetchedAt,
+  };
+}
 
 export const maxDuration = 300;
 
@@ -62,11 +76,18 @@ async function processHazardAssessment(
   assessment: HazardAssessment,
   rules: ImpactRuleRow[],
   raw: OpenMeteoForecast,
+  signalsUsed: NormalizedSignal[],
   validFrom: Date,
   validTo: Date,
 ): Promise<HazardOutcome> {
   const needsReview = computeHazardNeedsReview(assessment.level, assessment.confidence);
 
+  // raw_data stays the OpenMeteoForecast shape RegionPanel.tsx already reads
+  // (raw_data.daily.*) -- `sources` is purely additive, since
+  // OpenMeteoForecast's index signature already permits extra keys. Lists
+  // every signal that actually informed THIS hazard's assessment (flood
+  // only ever gets open-meteo; drought gets icpac-cdi too when available)
+  // so the audit trail can say which source(s) a given assessment drew on.
   const { data: hazardState, error: hazardError } = await supabase
     .from("hazard_states")
     .insert({
@@ -78,7 +99,7 @@ async function processHazardAssessment(
       source: "ai",
       valid_from: validFrom.toISOString(),
       valid_to: validTo.toISOString(),
-      raw_data: raw,
+      raw_data: { ...raw, sources: signalsUsed.map(toProvenance) },
       needs_review: needsReview,
     })
     .select("id, valid_from")
@@ -154,25 +175,55 @@ async function processWoreda(
     const raw = openMeteoSignal.raw as OpenMeteoForecast;
     const summary = openMeteoSignal.value as ForecastSummary;
 
+    // icpac-cdi is optional -- absent whenever the daily ICPAC cron hasn't
+    // warmed this region's cache yet (see lib/data-sources/icpac.ts). A
+    // missing reading here degrades to Open-Meteo-only drought assessment,
+    // never a hard failure.
+    const icpacOutcome = sourceOutcomes.find((o) => o.sourceId === "icpac-cdi");
+    const icpacSignal = icpacOutcome?.status === "ok" ? icpacOutcome.signals[0] : undefined;
+
+    let droughtIndicator: DroughtIndicatorInput | undefined;
+    if (icpacSignal) {
+      const icpacRaw = icpacSignal.raw as { cdi_value: number };
+      const now = Date.now();
+      const dekadStartMs = new Date(icpacSignal.periodStart).getTime();
+      const publishedMs = icpacSignal.publishedAt ? new Date(icpacSignal.publishedAt).getTime() : null;
+      droughtIndicator = {
+        cdiValue: icpacRaw.cdi_value,
+        cdiClass: icpacSignal.value as string,
+        dekadStart: icpacSignal.periodStart,
+        dekadEnd: icpacSignal.periodEnd,
+        publishedAt: icpacSignal.publishedAt ?? null,
+        daysSinceDekadStart: Math.round((now - dekadStartMs) / (24 * 60 * 60 * 1000)),
+        daysSincePublished: publishedMs !== null ? Math.round((now - publishedMs) / (24 * 60 * 60 * 1000)) : null,
+      };
+    }
+
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,
       regionName: woreda.name_en,
       forecastSummary: summary,
+      droughtIndicator,
     });
 
     if (interpretation.status === "escalated") {
       return { region_id: woreda.region_id, status: "escalated_interpret" };
     }
 
+    // Drought and flood are two independent hazard_states rows now (the
+    // fix for the bug where only one hazard was ever assessed/written per
+    // woreda) -- each runs the identical insert/anticipate path. Only
+    // drought's raw_data.sources includes the icpac-cdi signal (when
+    // present) -- flood never receives or cites it (see interpret.ts).
     const validFrom = new Date();
     const validTo = new Date(validFrom.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-    // Drought and flood are two independent hazard_states rows now (the
-    // fix for the bug where only one hazard was ever assessed/written per
-    // woreda) -- each runs the identical insert/anticipate path.
     const outcomes = await Promise.all(
-      [interpretation.assessments.drought, interpretation.assessments.flood].map((assessment) =>
-        processHazardAssessment(supabase, woreda, assessment, rules, raw, validFrom, validTo),
+      [
+        { assessment: interpretation.assessments.drought, signalsUsed: icpacSignal ? [openMeteoSignal, icpacSignal] : [openMeteoSignal] },
+        { assessment: interpretation.assessments.flood, signalsUsed: [openMeteoSignal] },
+      ].map(({ assessment, signalsUsed }) =>
+        processHazardAssessment(supabase, woreda, assessment, rules, raw, signalsUsed, validFrom, validTo),
       ),
     );
 

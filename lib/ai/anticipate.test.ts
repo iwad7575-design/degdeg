@@ -37,6 +37,7 @@ const baseInput = {
     level: "warning" as const,
     confidence: "high" as const,
     reasoning: "180mm of rain over 14 days.",
+    dataSources: ["open-meteo" as const],
   },
   rules: [FL01],
 };

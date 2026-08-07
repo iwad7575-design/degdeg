@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/ingest/icpac", "schedule": "0 2 * * *" },
     { "path": "/api/ingest/forecast?zone=Afder", "schedule": "0 3 * * *" },
     { "path": "/api/ingest/forecast?zone=Daawa", "schedule": "4 3 * * *" },
     { "path": "/api/ingest/forecast?zone=Doolo", "schedule": "8 3 * * *" },
