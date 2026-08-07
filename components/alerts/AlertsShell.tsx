@@ -94,6 +94,13 @@ function AlertsContent({
         </div>
       </header>
 
+      <Link
+        href="/frameworks"
+        className="w-fit text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {t.alerts.frameworkFraming}
+      </Link>
+
       <form method="get" className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">
           {t.alerts.filterStatus}

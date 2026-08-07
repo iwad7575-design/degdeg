@@ -160,6 +160,8 @@ export type Dictionary = {
   alerts: {
     title: string;
     subtitle: string;
+    /** One-line EW4All Pillar 4 / WHO Module 5 framing, shown under the subtitle. Links to /frameworks. */
+    frameworkFraming: string;
     filterStatus: string;
     filterAllStatuses: string;
     filterLevel: string;
@@ -280,6 +282,8 @@ export type Dictionary = {
   advisories: {
     title: string;
     subtitle: string;
+    /** One-line EW4All Pillar 3 framing, shown under the subtitle. Links to /frameworks. */
+    frameworkFraming: string;
     selectRegion: string;
     selectRegionPlaceholder: string;
     generate: string;
@@ -504,6 +508,8 @@ const so: Dictionary = {
   alerts: {
     title: "Digniinaha",
     subtitle: "Dhacdooyinka ogeysiiska ee la abuuray, oo leh taariikh nolosha oo la raad-raaco",
+    frameworkFraming:
+      "Lakabka diyaargarowga & falcelinta — EW4All Qaybta 4, oo la jaanqaadi karo Module-ka Tababarka WHO.",
     filterStatus: "Xaaladda",
     filterAllStatuses: "Dhammaan Xaaladaha",
     filterLevel: "Heerka",
@@ -627,6 +633,7 @@ const so: Dictionary = {
   advisories: {
     title: "Abuurista Ogeysiisyada",
     subtitle: "Dooro degmo si aad uga soo saarto ogeysiis ku salaysan xaaladda hadda jirta",
+    frameworkFraming: "Lakabka faafinta digniinta — EW4All Qaybta 3.",
     selectRegion: "Degmada",
     selectRegionPlaceholder: "Dooro degmo...",
     generate: "Samee Ogeysiis",
@@ -856,6 +863,8 @@ const en: Dictionary = {
   alerts: {
     title: "Alerts",
     subtitle: "Notification events created from confirmed risks, with a tracked lifecycle",
+    frameworkFraming:
+      "The preparedness-and-response layer — EW4All Pillar 4, in the spirit of the WHO Training Module's guidance on linking forecasts to response actions.",
     filterStatus: "Status",
     filterAllStatuses: "All Statuses",
     filterLevel: "Level",
@@ -979,6 +988,7 @@ const en: Dictionary = {
   advisories: {
     title: "Advisory Generator",
     subtitle: "Select a woreda to generate an advisory from its current confirmed situation",
+    frameworkFraming: "The warning-dissemination layer — EW4All Pillar 3.",
     selectRegion: "Woreda",
     selectRegionPlaceholder: "Select a woreda...",
     generate: "Generate Advisory",
