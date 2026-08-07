@@ -134,6 +134,13 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
         </div>
       </header>
 
+      <Link
+        href="/frameworks"
+        className="w-fit text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {t.advisories.frameworkFraming}
+      </Link>
+
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex flex-1 flex-col gap-1.5">
           <label htmlFor="region" className="text-sm font-medium text-foreground">
