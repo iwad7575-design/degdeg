@@ -3,6 +3,10 @@ import type { Language } from "./dictionaries";
 export type MethodologyContent = {
   title: string;
   intro: string[];
+  frameworkMapTitle: string;
+  frameworkMapIntro: string;
+  /** href may be a same-page anchor ("#levels") or a /frameworks#<id> deep link -- whichever is where the fuller detail actually lives. */
+  frameworkMapRows: { capability: string; frameworkElement: string; href: string }[];
   sections: { id?: string; heading: string; body: string[] }[];
   frameworksCtaLabel: string;
 };
@@ -12,6 +16,41 @@ const so: MethodologyContent = {
   intro: [
     "Boggan wuxuu si faahfaahsan u sharxayaa sida Degdeg u shaqeeyo — gaar ahaan, sida uu AI-ga muhiimka ah ugu jiro dhammaan marxaladaha, laakiin loo dhisay hab la xakameyn karo oo la baari karo. Waxaa loogu talagalay dib-u-eegis maalgelin, xisaabtan, iyo iskaashi.",
     "Falsafadda nidaamku waa mid fudud: AI wuu qori karaa qoraal, wuuna soo jeedin karaa qiimeyn — laakiin marnaba kaligiis ma go'aamiyo waxa la sheegayo bukaanka ama bulshada, iyadoon la xaqiijin ilo la baari karo iyo hordhac bini'aadam.",
+  ],
+  frameworkMapTitle: "Khariidada Qaab-dhismeedyada",
+  frameworkMapIntro:
+    "Dulmar degdeg ah oo ku xiraya awoodaha ugu waaweyn ee Degdeg qaybta qaab-dhismeedka caalamiga ah ee ay ka soo jeedaan — eeg Qaab-dhismeedyada & Heerarka si aad u hesho faahfaahin dheeraad ah.",
+  frameworkMapRows: [
+    {
+      capability: "Heerarka khatarta/caafimaadka (hooseysa/digniin/digniin sare/xaalad degdeg ah)",
+      frameworkElement: "Kala-soocidda cagaar/jaale/guduud ee la jaanqaadi karo WHO",
+      href: "#levels",
+    },
+    {
+      capability: "Lakabka Tallaabooyinka La Talinayo",
+      frameworkElement: "Module-ka Tababarka WHO 5 — isku-xirka saadaasha iyo tallaabooyinka falcelinta",
+      href: "/frameworks#who-training-module-5",
+    },
+    {
+      capability: "Taariikhda Nolosha Digniinta (la abuuray → la aqoonsaday → tallaabo la qaaday → natiijo)",
+      frameworkElement: "EW4All Qaybta 4 — diyaargarow & falcelin",
+      href: "/frameworks#ew4all",
+    },
+    {
+      capability: "Ogeysiisyada (WhatsApp/raadiye/warqad, Af-Soomaali + Ingiriisi)",
+      frameworkElement: "EW4All Qaybta 3 — faafinta digniinta",
+      href: "/frameworks#ew4all",
+    },
+    {
+      capability: "Marxaladda 2aad (Filasho) — u-rogitaanka khatarta una saameynta caafimaad",
+      frameworkElement: "Saadaynta WMO ee ku salaysan saameynta (impact-based)",
+      href: "/frameworks#wmo-impact-based",
+    },
+    {
+      capability: "Kaydka Natiijooyinka (health_outcomes, xaqiijinta saadaasha)",
+      frameworkElement: "Module-ka Tababarka WHO 5 — xaqiijinta hore-loo-arko (prospective validation)",
+      href: "/frameworks#who-training-module-5",
+    },
   ],
   sections: [
     {
@@ -83,6 +122,41 @@ const en: MethodologyContent = {
   intro: [
     "This page explains, in plain language, how Degdeg works — specifically, how AI sits at the core of every stage while remaining auditable, verifiable, and grounded. It's written for funder due diligence, partner review, and anyone evaluating whether the platform's claims hold up.",
     "The design philosophy is simple: AI can write text and propose an assessment — but it never single-handedly decides what a patient or community is told, without being checked against a verifiable source and confirmed by a human.",
+  ],
+  frameworkMapTitle: "Framework Map",
+  frameworkMapIntro:
+    "A quick map linking Degdeg's main capabilities to the framework element each one serves — see Frameworks & Standards for the fuller detail.",
+  frameworkMapRows: [
+    {
+      capability: "Hazard/risk levels (low/watch/warning/emergency)",
+      frameworkElement: "WHO-compatible green/yellow/red tiering",
+      href: "#levels",
+    },
+    {
+      capability: "Recommended Actions layer",
+      frameworkElement: "WHO Training Module 5 — linking forecasts to response actions",
+      href: "/frameworks#who-training-module-5",
+    },
+    {
+      capability: "Alert lifecycle (created → acknowledged → action taken → outcome)",
+      frameworkElement: "EW4All Pillar 4 — preparedness & response",
+      href: "/frameworks#ew4all",
+    },
+    {
+      capability: "Advisories (WhatsApp/radio/memo, Somali + English)",
+      frameworkElement: "EW4All Pillar 3 — warning dissemination",
+      href: "/frameworks#ew4all",
+    },
+    {
+      capability: "Stage 2 (Anticipate) — hazard-to-health-impact translation",
+      frameworkElement: "WMO impact-based forecasting",
+      href: "/frameworks#wmo-impact-based",
+    },
+    {
+      capability: "Outcome storage (health_outcomes, forecast verification)",
+      frameworkElement: "WHO Training Module 5 — prospective validation",
+      href: "/frameworks#who-training-module-5",
+    },
   ],
   sections: [
     {

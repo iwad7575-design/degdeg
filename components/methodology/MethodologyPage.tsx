@@ -36,6 +36,32 @@ function MethodologyContentView() {
           ))}
         </div>
 
+        <section className="mt-6 flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4">
+          <div>
+            <h2 className="font-heading text-base font-semibold text-foreground">{c.frameworkMapTitle}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{c.frameworkMapIntro}</p>
+          </div>
+          <ul className="flex flex-col gap-2 border-t border-border pt-3">
+            {c.frameworkMapRows.map((row) => (
+              <li
+                key={row.capability}
+                className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-baseline sm:gap-2"
+              >
+                <span className="font-medium text-foreground">{row.capability}</span>
+                <span className="hidden text-muted-foreground sm:inline" aria-hidden>
+                  →
+                </span>
+                <Link
+                  href={row.href}
+                  className="w-fit text-muted-foreground underline-offset-2 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {row.frameworkElement}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <div className="mt-10 flex flex-col gap-8">
           {c.sections.map((section) => (
             <section key={section.heading} id={section.id} className="scroll-mt-6">
