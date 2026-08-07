@@ -4,6 +4,7 @@ export type MethodologyContent = {
   title: string;
   intro: string[];
   sections: { id?: string; heading: string; body: string[] }[];
+  frameworksCtaLabel: string;
 };
 
 const so: MethodologyContent = {
@@ -74,6 +75,7 @@ const so: MethodologyContent = {
       ],
     },
   ],
+  frameworksCtaLabel: "Arag qaab-dhismeedyada caalamiga ah ee hagaya Degdeg",
 };
 
 const en: MethodologyContent = {
@@ -144,6 +146,7 @@ const en: MethodologyContent = {
       ],
     },
   ],
+  frameworksCtaLabel: "See the international frameworks that guide Degdeg",
 };
 
 export const methodologyContent: Record<Language, MethodologyContent> = { so, en };

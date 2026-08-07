@@ -67,6 +67,12 @@ function DashboardHeader({
         >
           {t.nav.advisor}
         </Link>
+        <Link
+          href="/frameworks"
+          className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {t.nav.frameworks}
+        </Link>
         {hasRole(user, ["health_officer", "admin"]) && (
           <Link
             href="/advisories"

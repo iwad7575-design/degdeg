@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { methodologyContent } from "@/lib/i18n/methodology-content";
@@ -49,6 +49,16 @@ function MethodologyContentView() {
               </div>
             </section>
           ))}
+        </div>
+
+        <div className="mt-8 flex justify-center">
+          <Link
+            href="/frameworks"
+            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {c.frameworksCtaLabel}
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          </Link>
         </div>
       </main>
     </div>

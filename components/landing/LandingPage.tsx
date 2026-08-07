@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { landingContent } from "@/lib/i18n/landing-content";
+import { frameworksContent } from "@/lib/i18n/frameworks-content";
 import type { CurrentUser } from "@/lib/auth/types";
 import type { WoredaProperties } from "@/components/dashboard/HazardMap";
 
@@ -310,6 +311,35 @@ function LandingContent({
             </div>
           </div>
         </section>
+
+        {/* Guided-by strip: text chips, not framework logos -- we're not
+            endorsed by any of these bodies, so borrowing their visual
+            identity would misrepresent the relationship the copy is
+            careful to state honestly (aligned with, not partnered with). */}
+        <section className="border-t border-border bg-secondary/40 px-4 py-8">
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {c.guidedByLabel}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {frameworksContent[lang].frameworks.map((framework) => (
+                <Link
+                  key={framework.id}
+                  href={`/frameworks#${framework.id}`}
+                  className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-brand-accent/50 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {framework.shortName}
+                </Link>
+              ))}
+            </div>
+            <Link
+              href="/frameworks"
+              className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {c.guidedByCta}
+            </Link>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-border bg-card px-4 py-8">
@@ -353,6 +383,12 @@ function LandingContent({
               className="rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {c.footer.methodology}
+            </Link>
+            <Link
+              href="/frameworks"
+              className="rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {c.footer.frameworks}
             </Link>
             <a
               href="mailto:info@shifa-et.org"

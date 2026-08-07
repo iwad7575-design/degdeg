@@ -38,11 +38,15 @@ export type LandingContent = {
   /** Understated credibility band near the footer -- bootcamp/backing recognition. */
   backedByLabel: string;
   backedByText: string;
+  /** Compact strip placed near backedByLabel/backedByText -- framework names come from frameworksContent, this is just the label + link text. */
+  guidedByLabel: string;
+  guidedByCta: string;
   footer: {
     /** SHIFA/SCIP are literal brand names, rendered as-is by the component -- these are the short descriptors next to each. */
     shifaTagline: string;
     scipTagline: string;
     methodology: string;
+    frameworks: string;
     contact: string;
   };
 };
@@ -134,10 +138,13 @@ const so: LandingContent = {
   backedByLabel: "Taageerada iyo Aqoonsiga",
   backedByText:
     "Degdeg waxaa dhisay SHIFA, kaas oo loo doortay AI UniPod Bootcamp — Kooxda Labaad ee hindisaha, oo ay awood siiso timbuktoo, iyagoo la kaashanaya UNDP Ethiopia, Ethiopian Artificial Intelligence Institute, iyo Addis Ababa University. Barnaamijka SCIP ee SHIFA — oo bixiya taageero go'aan caafimaad oo shakhsi ahaaneed — ayaa sidoo kale loo doortay African Impact Challenge 2026 Bootcamp.",
+  guidedByLabel: "Waxaa Hagaya Qaab-dhismeedyada Caalamiga ah",
+  guidedByCta: "Arag dhammaan qaab-dhismeedyada →",
   footer: {
     shifaTagline: "Hay'adda hooseeya",
     scipTagline: "La-jaanqaadka — taageero go'aan caafimaad ee shakhsi ahaaneed",
     methodology: "Habraaca Farsamada",
+    frameworks: "Qaab-dhismeedyada & Heerarka",
     contact: "La xiriir",
   },
 };
@@ -229,10 +236,13 @@ const en: LandingContent = {
   backedByLabel: "Backing & Recognition",
   backedByText:
     "Degdeg is built by SHIFA, selected for the AI UniPod Bootcamp — Second Cohort, an initiative powered by timbuktoo with UNDP Ethiopia, the Ethiopian Artificial Intelligence Institute, and Addis Ababa University. SHIFA's clinical decision-support platform, SCIP, was also selected for the African Impact Challenge 2026 Bootcamp.",
+  guidedByLabel: "Guided by International Frameworks",
+  guidedByCta: "See all frameworks →",
   footer: {
     shifaTagline: "Parent organization",
     scipTagline: "Sibling product — individual clinical decision support",
     methodology: "Methodology",
+    frameworks: "Frameworks & Standards",
     contact: "Contact",
   },
 };

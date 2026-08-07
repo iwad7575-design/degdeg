@@ -338,6 +338,7 @@ export type Dictionary = {
     actions: string;
     alerts: string;
     outcomes: string;
+    frameworks: string;
   };
   accessDenied: {
     title: string;
@@ -689,6 +690,7 @@ const so: Dictionary = {
     actions: "Tallaabooyinka",
     alerts: "Digniinaha",
     outcomes: "Natiijooyinka",
+    frameworks: "Qaab-dhismeedyada",
   },
   accessDenied: {
     title: "Ma lihid Ogolaansho",
@@ -1040,6 +1042,7 @@ const en: Dictionary = {
     actions: "Actions",
     alerts: "Alerts",
     outcomes: "Outcomes",
+    frameworks: "Frameworks",
   },
   accessDenied: {
     title: "Access Denied",
