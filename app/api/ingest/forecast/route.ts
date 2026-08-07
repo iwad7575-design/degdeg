@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  getWoredaCentroids,
-  fetchForecast,
-  summarizeForecast,
-  type OpenMeteoForecast,
-  type WoredaCentroid,
-} from "@/lib/data-sources/openMeteo";
+import { getWoredaCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
+import { fetchAllSignals } from "@/lib/data-sources/registry";
 import { interpretHazard } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
@@ -139,8 +134,25 @@ async function processWoreda(
   rules: ImpactRuleRow[],
 ): Promise<IngestResult> {
   try {
-    const raw = await fetchForecast(woreda.lat, woreda.lon);
-    const summary = summarizeForecast(raw);
+    // Routed through the source registry (lib/data-sources/registry.ts)
+    // rather than calling openMeteo.ts directly -- see Section M / the
+    // DataSource abstraction. Only open-meteo is registered so far, so this
+    // fetches and throws identically to the old direct call: a source
+    // failure surfaces as a SourceFetchOutcome (status: "error") here,
+    // which gets re-thrown so the outer catch below handles it exactly as
+    // it always has (this woreda fails, its batch siblings don't).
+    const { outcomes: sourceOutcomes } = await fetchAllSignals([
+      { region_id: woreda.region_id, lat: woreda.lat, lon: woreda.lon },
+    ]);
+    const openMeteoOutcome = sourceOutcomes.find((o) => o.sourceId === "open-meteo");
+    if (!openMeteoOutcome || openMeteoOutcome.status === "error") {
+      throw new Error(
+        openMeteoOutcome?.status === "error" ? openMeteoOutcome.error : "open-meteo source not registered",
+      );
+    }
+    const openMeteoSignal = openMeteoOutcome.signals[0];
+    const raw = openMeteoSignal.raw as OpenMeteoForecast;
+    const summary = openMeteoSignal.value as ForecastSummary;
 
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,

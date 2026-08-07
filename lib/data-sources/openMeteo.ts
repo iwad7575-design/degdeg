@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSource, DataSourceFetchResult, NormalizedSignal, RegionInput } from "./types";
 
 export type WoredaCentroid = {
   region_id: string;
@@ -157,3 +158,42 @@ export function summarizeForecast(forecast: OpenMeteoForecast): ForecastSummary 
     avgMaxTempC,
   };
 }
+
+const OPEN_METEO_ATTRIBUTION = "Open-Meteo (open-access weather forecast API)";
+
+/**
+ * DataSource adapter over fetchForecast/summarizeForecast above -- purely
+ * additive, calls the exact same functions with the exact same arguments,
+ * so routing through this changes nothing about what gets fetched or how.
+ * Loops sequentially over `regions`; every current call site passes a
+ * single-element array (one woreda at a time, inside the existing
+ * per-woreda batch loop in app/api/ingest/forecast/route.ts), so this never
+ * changes Open-Meteo's request concurrency/timing either.
+ */
+export const openMeteoSource: DataSource = {
+  id: "open-meteo",
+  displayName: OPEN_METEO_ATTRIBUTION,
+  async fetchSignals(regions: RegionInput[]): Promise<DataSourceFetchResult> {
+    const fetchedAt = new Date();
+    const periodEnd = new Date(fetchedAt.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const signals: NormalizedSignal[] = [];
+
+    for (const region of regions) {
+      const raw = await fetchForecast(region.lat, region.lon);
+      const summary = summarizeForecast(raw);
+      signals.push({
+        sourceId: "open-meteo",
+        variable: "precipitation_forecast",
+        value: summary,
+        periodStart: fetchedAt.toISOString(),
+        periodEnd: periodEnd.toISOString(),
+        spatialRef: { regionId: region.region_id, lat: region.lat, lon: region.lon },
+        attribution: OPEN_METEO_ATTRIBUTION,
+        fetchedAt: fetchedAt.toISOString(),
+        raw,
+      });
+    }
+
+    return { signals };
+  },
+};
