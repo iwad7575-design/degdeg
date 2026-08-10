@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrainCircuit, CircleAlert, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import type { Language } from "@/lib/i18n/dictionaries";
 import { classifyOutcome } from "@/lib/ai/validators";
 import { hasRole, type CurrentUser } from "@/lib/auth/types";
 import { createAlertFromHealthRisk } from "@/app/alerts/actions";
@@ -69,7 +70,7 @@ type HazardStateRow = {
   valid_from: string;
   raw_data: {
     daily?: { time?: string[]; precipitation_sum?: number[] };
-    sources?: { sourceId: string; attribution: string }[];
+    sources?: { sourceId: string; attribution: string; periodStart?: string }[];
   } | null;
 };
 
@@ -94,6 +95,20 @@ type RecommendedActionRow = {
 
 function windowsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
   return aStart <= bEnd && bStart <= aEnd;
+}
+
+/**
+ * dekad_start is a plain `date` column ("YYYY-MM-DD", no time component) --
+ * formatted with timeZone: "UTC" so the displayed calendar date can't shift
+ * by a day depending on the viewer's local timezone offset.
+ */
+function formatDekadDate(isoDate: string, lang: Language): string {
+  return new Intl.DateTimeFormat(lang === "so" ? "so" : "en", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(isoDate));
 }
 
 /**
@@ -338,11 +353,23 @@ export function RegionPanel({
                       {h.confidence ? ` · ${t.panel.confidence}: ${h.confidence}` : ""}
                       {h.reasoning ? ` — ${h.reasoning}` : ""}
                     </p>
-                    {extraSources.map((s) => (
-                      <p key={s.sourceId} className="text-[10px] text-muted-foreground/70 italic">
-                        {s.attribution}
-                      </p>
-                    ))}
+                    {extraSources.map((s) => {
+                      // ICPAC's CDI is dekadal, not real-time -- surfacing
+                      // the actual dekad date (not just "ICPAC" attribution)
+                      // is what makes the ~10-week publish lag visible to a
+                      // reader instead of implied to be current-day, same
+                      // honesty discipline as the flood "limited data" badge.
+                      const dekadLabel =
+                        s.sourceId === "icpac-cdi" && s.periodStart
+                          ? t.panel.icpacDekadTemplate.replace("{date}", formatDekadDate(s.periodStart, lang))
+                          : null;
+                      return (
+                        <p key={s.sourceId} className="text-[10px] text-muted-foreground/70 italic">
+                          {s.attribution}
+                          {dekadLabel ? ` — ${dekadLabel}` : ""}
+                        </p>
+                      );
+                    })}
                   </div>
                 );
               })}

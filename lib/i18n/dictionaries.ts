@@ -39,6 +39,8 @@ export type Dictionary = {
     aiReasoningLabel: string;
     floodLimitedDataQualifier: string;
     lowConfidenceQualifier: string;
+    /** "{date}" is replaced with the formatted dekad start date (e.g. "1 June 2026") of the ICPAC CDI reading actually cited by this assessment. */
+    icpacDekadTemplate: string;
   };
   admin: {
     title: string;
@@ -387,6 +389,7 @@ const so: Dictionary = {
     aiReasoningLabel: "Sababta AI",
     floodLimitedDataQualifier: "Xog xaddidan — waxay ku salaysan tahay roobka maxalliga ah oo keliya",
     lowConfidenceQualifier: "Kalsooni hooseysa — xog xaddidan",
+    icpacDekadTemplate: "Tilmaanta abaarta: dekad {date}",
   },
   admin: {
     title: "Maamulka Khatarta",
@@ -742,6 +745,7 @@ const en: Dictionary = {
     aiReasoningLabel: "AI reasoning",
     floodLimitedDataQualifier: "Limited data — based on local rainfall only",
     lowConfidenceQualifier: "Low confidence — limited data",
+    icpacDekadTemplate: "Drought indicator: dekad {date}",
   },
   admin: {
     title: "Hazard Admin",

@@ -124,56 +124,127 @@ export type IcpacIngestResult =
   | { status: "ingested"; dekadStart: string; regionsUpdated: number }
   | { status: "no_data_available" };
 
+type IcpacIngestionRunLog = {
+  checked_at: string;
+  resource_filename: string | null;
+  dekad_start: string | null;
+  outcome: "ingested" | "skipped_unchanged" | "no_data_available" | "error";
+  regions_updated: number | null;
+  error: string | null;
+};
+
 /**
  * The daily cron's actual work (app/api/ingest/icpac/route.ts calls this).
  * Idempotent by dekad: if the latest available resource's dekad is already
  * cached for at least as many regions as requested, this is a no-op --
  * satisfies "don't re-ingest unchanged dekadal values as if they were new
  * daily observations" without needing to inspect file contents/hashes.
+ *
+ * Every invocation writes one icpac_ingestion_runs row regardless of
+ * outcome -- a no-op skip otherwise leaves zero trace in the DB, making it
+ * impossible to tell "checked today, still the same dekad" apart from "the
+ * cron hasn't run since the last real ingest" (see
+ * 20260810120000_icpac_ingestion_observability.sql).
  */
 export async function ingestIcpacCdi(regions: RegionInput[]): Promise<IcpacIngestResult> {
-  const resource = await findLatestResource();
-  if (!resource) {
-    return { status: "no_data_available" };
-  }
-
-  const dekad = parseDekadFromFilename(resource.name);
-  if (!dekad) {
-    throw new Error(`Could not parse dekad from ICPAC resource filename: ${resource.name}`);
-  }
-
   const supabase = createAdminClient();
+  const checkedAt = new Date().toISOString();
 
-  const { count } = await supabase
-    .from("icpac_cdi_readings")
-    .select("id", { count: "exact", head: true })
-    .eq("dekad_start", dekad.dekadStart);
-
-  if ((count ?? 0) >= regions.length) {
-    return { status: "skipped_unchanged", dekadStart: dekad.dekadStart };
+  async function logRun(log: Omit<IcpacIngestionRunLog, "checked_at">): Promise<void> {
+    await supabase.from("icpac_ingestion_runs").insert({ checked_at: checkedAt, ...log });
   }
 
-  const valuesByRegion = await sampleCdiForRegions(resource, regions);
-  if (valuesByRegion.size === 0) {
-    return { status: "no_data_available" };
+  // Tracked outside the try block so a failure partway through (e.g. the
+  // raster download or the upsert) can still log which resource/dekad it
+  // was attempting, instead of logging an error row with both null.
+  let resolvedResource: string | null = null;
+  let resolvedDekadStart: string | null = null;
+
+  try {
+    const resource = await findLatestResource();
+    if (!resource) {
+      await logRun({ resource_filename: null, dekad_start: null, outcome: "no_data_available", regions_updated: null, error: null });
+      return { status: "no_data_available" };
+    }
+
+    resolvedResource = resource.name;
+
+    const dekad = parseDekadFromFilename(resource.name);
+    if (!dekad) {
+      throw new Error(`Could not parse dekad from ICPAC resource filename: ${resource.name}`);
+    }
+    resolvedDekadStart = dekad.dekadStart;
+
+    const { count } = await supabase
+      .from("icpac_cdi_readings")
+      .select("id", { count: "exact", head: true })
+      .eq("dekad_start", dekad.dekadStart);
+
+    if ((count ?? 0) >= regions.length) {
+      // Still checked today -- bump last_checked_at on the existing cached
+      // rows so "we checked and nothing was new" stays distinguishable from
+      // "we never checked" (fetched_at is never touched by this no-op path).
+      await supabase
+        .from("icpac_cdi_readings")
+        .update({ last_checked_at: checkedAt })
+        .eq("dekad_start", dekad.dekadStart);
+      await logRun({
+        resource_filename: resource.name,
+        dekad_start: dekad.dekadStart,
+        outcome: "skipped_unchanged",
+        regions_updated: null,
+        error: null,
+      });
+      return { status: "skipped_unchanged", dekadStart: dekad.dekadStart };
+    }
+
+    const valuesByRegion = await sampleCdiForRegions(resource, regions);
+    if (valuesByRegion.size === 0) {
+      await logRun({
+        resource_filename: resource.name,
+        dekad_start: dekad.dekadStart,
+        outcome: "no_data_available",
+        regions_updated: null,
+        error: null,
+      });
+      return { status: "no_data_available" };
+    }
+
+    const rows = Array.from(valuesByRegion.entries()).map(([region_id, cdi_value]) => ({
+      region_id,
+      dekad_start: dekad.dekadStart,
+      dekad_end: dekad.dekadEnd,
+      cdi_value,
+      cdi_class: cdiValueToClass(cdi_value),
+      source_file: resource.name,
+      published_at: resource.last_modified,
+      last_checked_at: checkedAt,
+    }));
+
+    const { error } = await supabase.from("icpac_cdi_readings").upsert(rows, { onConflict: "region_id,dekad_start" });
+    if (error) {
+      throw new Error(`Failed to upsert icpac_cdi_readings: ${error.message}`);
+    }
+
+    await logRun({
+      resource_filename: resource.name,
+      dekad_start: dekad.dekadStart,
+      outcome: "ingested",
+      regions_updated: rows.length,
+      error: null,
+    });
+    return { status: "ingested", dekadStart: dekad.dekadStart, regionsUpdated: rows.length };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await logRun({
+      resource_filename: resolvedResource,
+      dekad_start: resolvedDekadStart,
+      outcome: "error",
+      regions_updated: null,
+      error: message,
+    });
+    throw err;
   }
-
-  const rows = Array.from(valuesByRegion.entries()).map(([region_id, cdi_value]) => ({
-    region_id,
-    dekad_start: dekad.dekadStart,
-    dekad_end: dekad.dekadEnd,
-    cdi_value,
-    cdi_class: cdiValueToClass(cdi_value),
-    source_file: resource.name,
-    published_at: resource.last_modified,
-  }));
-
-  const { error } = await supabase.from("icpac_cdi_readings").upsert(rows, { onConflict: "region_id,dekad_start" });
-  if (error) {
-    throw new Error(`Failed to upsert icpac_cdi_readings: ${error.message}`);
-  }
-
-  return { status: "ingested", dekadStart: dekad.dekadStart, regionsUpdated: rows.length };
 }
 
 const ICPAC_ATTRIBUTION =
