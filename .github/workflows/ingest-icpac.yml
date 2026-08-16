@@ -1,0 +1,33 @@
+name: Ingest ICPAC CDI
+
+# Daily, same idempotent-no-op justification as ingest-chirps.yml: ICPAC's
+# real publish lag is 3-13 weeks (see docs/data-sources.md), so most days
+# this is a fast no-op that only bumps last_checked_at. Retired from Vercel
+# (was /api/ingest/icpac, 0 2 * * * in vercel.json) in favor of this --
+# raster download + true polygon zonal statistics for ~100 woredas over an
+# ~82MB file doesn't belong on a 300s-capped Vercel function, and this is
+# the same off-Vercel pattern already established for CHIRPS.
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r scripts/gis/requirements.txt
+
+      - name: Run ICPAC CDI ingestion
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/gis/ingest_icpac.py

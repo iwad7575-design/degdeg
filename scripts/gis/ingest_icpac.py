@@ -1,0 +1,322 @@
+"""ICPAC Combined Drought Indicator (CDI) ingestion -- ported from the
+TypeScript centroid-sampling path (lib/data-sources/icpac.ts's now-removed
+ingestIcpacCdi/findLatestResource/sampleCdiForRegions) to this Python/GitHub
+Actions pipeline, following the exact pattern established by
+scripts/gis/ingest_chirps.py: true polygon zonal statistics instead of a
+single centroid-pixel sample, idempotent by period, logs every invocation to
+eo_ingestion_runs regardless of outcome.
+
+lib/data-sources/icpac.ts's `icpacSource` DataSource is UNCHANGED -- it only
+ever reads the icpac_cdi_readings cache this script writes; it never
+downloads or parses anything itself, exactly as before.
+
+Data source: ICPAC (IGAD Climate Prediction and Applications Centre), a
+WMO-accredited regional climate centre. No live API -- one GeoTIFF raster per
+dekad (10-day period), uploaded to a yearly HDX (Humanitarian Data Exchange)
+dataset page. See docs/data-sources.md for the full source writeup, including
+the real-world 3-13 week publish lag (unrelated to this migration -- that gap
+is about HDX's own publish timing, not about how Degdeg samples the raster
+once it exists).
+
+Nodata handling differs from ingest_chirps.py on purpose, not by oversight:
+the ICPAC raster DOES correctly encode its nodata value in GeoTIFF metadata
+(confirmed by direct inspection: src.nodata reads `nan`, matching the file's
+actual sentinel) -- unlike CHIRPS/CHPclim2, which needed a hardcoded
+CHIRPS_NODATA constant because their metadata was silently wrong. Trusting
+src.nodata here is deliberate and verified, not an inconsistency.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+
+import geopandas as gpd
+import requests
+from rasterstats import zonal_stats
+from supabase import Client, create_client
+
+HDX_DATASET_BASE = "https://data.humdata.org/api/3/action/package_show"
+CDI_DATASET_PREFIX = "igad-region-dekadal-combined-drought-indicator-cdi-"
+USER_AGENT = "Degdeg/1.0 (climate-health early warning; +https://www.degdegai.com)"
+SOURCE_ID = "icpac-cdi"
+
+CdiClass = str  # "none" | "watch" | "warning" | "alert" | "partial_recovery" | "full_recovery"
+
+
+def cdi_value_to_class(value: float) -> CdiClass:
+    """Port of icpac.ts's cdiValueToClass() -- EADW-CDI-Factsheet scheme.
+    Threshold comparisons work identically on a fractional zonal mean as on
+    a whole centroid sample, so this logic is unchanged from the TS version."""
+    if value <= 0:
+        return "none"
+    if value <= 3:
+        return "watch"
+    if value <= 6:
+        return "warning"
+    if value <= 10:
+        return "alert"
+    if value <= 12:
+        return "partial_recovery"
+    return "full_recovery"
+
+
+@dataclass
+class Dekad:
+    dekad_start: date
+    dekad_end: date
+
+
+def parse_dekad_from_filename(filename: str) -> Dekad | None:
+    """Port of icpac.ts's parseDekadFromFilename(). Each month has exactly 3
+    dekads: day 1-10, 11-20, and 21 to the last day of the month."""
+    import re
+
+    match = re.search(r"(\d{4})-(\d{2})-(\d{2})", filename)
+    if not match:
+        return None
+    year, month, day = (int(g) for g in match.groups())
+
+    import calendar
+
+    if day == 1:
+        end = date(year, month, 10)
+    elif day == 11:
+        end = date(year, month, 20)
+    else:
+        end = date(year, month, calendar.monthrange(year, month)[1])
+
+    return Dekad(dekad_start=date(year, month, day), dekad_end=end)
+
+
+def fetch_hdx_package(year: int) -> list[dict] | None:
+    resp = requests.get(
+        f"{HDX_DATASET_BASE}?id={CDI_DATASET_PREFIX}{year}",
+        headers={"User-Agent": USER_AGENT},
+        timeout=30,
+    )
+    if not resp.ok:
+        raise RuntimeError(f"HDX package_show failed ({resp.status_code}) for year {year}")
+    body = resp.json()
+    if not body.get("success") or not body.get("result"):
+        return None
+    return body["result"]["resources"]
+
+
+def find_latest_resource() -> dict | None:
+    """Checks this year's HDX dataset, falls back to last year's if empty --
+    same rationale as icpac.ts's original: early January can still need last
+    year's file until the new year's first resource is uploaded, given the
+    observed 3-13 week publish lag."""
+    now = datetime.now(timezone.utc)
+    candidates = fetch_hdx_package(now.year) or []
+    if not candidates:
+        candidates = fetch_hdx_package(now.year - 1) or []
+    if not candidates:
+        return None
+    candidates = sorted(candidates, key=lambda r: r["name"], reverse=True)
+    return candidates[0]
+
+
+def download_to_temp(url: str) -> str:
+    resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=300)
+    resp.raise_for_status()
+    fd, path = tempfile.mkstemp(suffix=".tif")
+    with os.fdopen(fd, "wb") as f:
+        f.write(resp.content)
+    return path
+
+
+def load_woreda_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
+    result = supabase.table("regions_geojson").select("id,name_en,geom").eq("level", "woreda").execute()
+    rows = [r for r in result.data if r.get("geom") is not None]
+    if not rows:
+        raise RuntimeError("No woreda polygons returned from regions_geojson -- refusing to proceed with zero regions")
+    features = [
+        {"type": "Feature", "geometry": r["geom"], "properties": {"id": r["id"], "name_en": r["name_en"]}}
+        for r in rows
+    ]
+    return gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
+
+
+def compute_zonal_means(gdf: gpd.GeoDataFrame, raster_path: str) -> dict[str, float]:
+    import rasterio
+
+    with rasterio.open(raster_path) as src:
+        nodata = src.nodata  # Confirmed correctly encoded (nan) by direct inspection -- trusted, not hardcoded.
+
+    stats = zonal_stats(
+        gdf.geometry,
+        raster_path,
+        stats=["mean"],
+        nodata=nodata,
+        geojson_out=False,
+        # Same defensive choice as ingest_chirps.py: some woredas are small
+        # relative to pixel size. ICPAC's 0.01deg (~1.1km) pixels make this
+        # far less likely to matter than CHIRPS's ~5.5km pixels, but applying
+        # it uniformly is simpler and safer than reasoning about which
+        # sources need it.
+        all_touched=True,
+    )
+
+    values: dict[str, float] = {}
+    for region_id, stat in zip(gdf["id"], stats):
+        mean = stat.get("mean")
+        if mean is not None:
+            values[region_id] = float(mean)
+    return values
+
+
+def log_run(
+    supabase: Client,
+    checked_at: str,
+    outcome: str,
+    resource_filename: str | None = None,
+    period_start: str | None = None,
+    regions_updated: int | None = None,
+    error: str | None = None,
+) -> None:
+    supabase.table("eo_ingestion_runs").insert(
+        {
+            "source_id": SOURCE_ID,
+            "checked_at": checked_at,
+            "resource_filename": resource_filename,
+            "period_start": period_start,
+            "outcome": outcome,
+            "regions_updated": regions_updated,
+            "error": error,
+        }
+    ).execute()
+
+
+def main() -> int:
+    dry_run = "--dry-run" in sys.argv
+
+    supabase_url = os.environ["SUPABASE_URL"]
+    supabase_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    supabase = create_client(supabase_url, supabase_key)
+
+    checked_at = datetime.now(timezone.utc).isoformat()
+    resolved_resource: str | None = None
+    resolved_period_start: str | None = None
+
+    try:
+        resource = find_latest_resource()
+        if resource is None:
+            print("No ICPAC CDI resource found.")
+            if not dry_run:
+                log_run(supabase, checked_at, outcome="no_data_available")
+            return 0
+
+        resolved_resource = resource["name"]
+        dekad = parse_dekad_from_filename(resource["name"])
+        if dekad is None:
+            raise RuntimeError(f"Could not parse dekad from ICPAC resource filename: {resource['name']}")
+        resolved_period_start = dekad.dekad_start.isoformat()
+
+        gdf = load_woreda_geodataframe(supabase)
+
+        if not dry_run:
+            existing = (
+                supabase.table("icpac_cdi_readings")
+                .select("id", count="exact")
+                .eq("dekad_start", dekad.dekad_start.isoformat())
+                .execute()
+            )
+            already_cached = existing.count or 0
+            if already_cached >= len(gdf):
+                supabase.table("icpac_cdi_readings").update({"last_checked_at": checked_at}).eq(
+                    "dekad_start", dekad.dekad_start.isoformat()
+                ).execute()
+                print(f"Dekad {resource['name']} already cached for {already_cached} regions -- skipping download.")
+                log_run(
+                    supabase,
+                    checked_at,
+                    outcome="skipped_unchanged",
+                    resource_filename=resolved_resource,
+                    period_start=resolved_period_start,
+                )
+                return 0
+
+        download_url = resource.get("download_url") or resource["url"]
+        print(f"Downloading {download_url} ...")
+        raster_path = download_to_temp(download_url)
+        try:
+            zonal_means = compute_zonal_means(gdf, raster_path)
+        finally:
+            os.remove(raster_path)
+
+        if not zonal_means:
+            if not dry_run:
+                log_run(
+                    supabase,
+                    checked_at,
+                    outcome="no_data_available",
+                    resource_filename=resolved_resource,
+                    period_start=resolved_period_start,
+                )
+            return 0
+
+        if dry_run:
+            # Print machine-readable output for the comparison script to
+            # consume -- never touches the DB.
+            import json
+
+            print(
+                json.dumps(
+                    {
+                        "dekad_start": dekad.dekad_start.isoformat(),
+                        "dekad_end": dekad.dekad_end.isoformat(),
+                        "source_file": resource["name"],
+                        "zonal_means": zonal_means,
+                    }
+                )
+            )
+            return 0
+
+        rows = [
+            {
+                "region_id": region_id,
+                "dekad_start": dekad.dekad_start.isoformat(),
+                "dekad_end": dekad.dekad_end.isoformat(),
+                "cdi_value": cdi_value,
+                "cdi_class": cdi_value_to_class(cdi_value),
+                "source_file": resource["name"],
+                "published_at": resource.get("last_modified"),
+                "last_checked_at": checked_at,
+            }
+            for region_id, cdi_value in zonal_means.items()
+        ]
+
+        supabase.table("icpac_cdi_readings").upsert(rows, on_conflict="region_id,dekad_start").execute()
+
+        print(f"Ingested {len(rows)} woreda readings for dekad {resource['name']}.")
+        log_run(
+            supabase,
+            checked_at,
+            outcome="ingested",
+            resource_filename=resolved_resource,
+            period_start=resolved_period_start,
+            regions_updated=len(rows),
+        )
+        return 0
+
+    except Exception as exc:  # noqa: BLE001 -- top-level job entrypoint, must always log before failing
+        print(f"ERROR: {exc}", file=sys.stderr)
+        if not dry_run:
+            log_run(
+                supabase,
+                checked_at,
+                outcome="error",
+                resource_filename=resolved_resource,
+                period_start=resolved_period_start,
+                error=str(exc),
+            )
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())
