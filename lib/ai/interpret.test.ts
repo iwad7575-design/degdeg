@@ -334,4 +334,33 @@ describe("interpretHazard", () => {
     expect(result.status).toBe("ok");
     expect(parseMock).toHaveBeenCalledTimes(1);
   });
+
+  // riverContext is static FLOOD context (HydroRIVERS), not a fetched
+  // per-run signal -- it must never be citable in dataSources, unlike the
+  // three drought-only additional inputs above. This guards against a
+  // future accidental change requiring a "hydrorivers" citation the schema
+  // doesn't even define.
+  it("accepts a riverine woreda's flood assessment with dataSources still exactly open-meteo", async () => {
+    parseMock.mockResolvedValueOnce(chatCompletion(validDualAssessment));
+
+    const result = await interpretHazard({
+      ...baseInput,
+      riverContext: { isRiverine: true, basin: "shabelle", maxStreamOrder: 6, maxDischargeCms: 84.8 },
+    });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a non-riverine woreda's flood assessment the same way", async () => {
+    parseMock.mockResolvedValueOnce(chatCompletion(validDualAssessment));
+
+    const result = await interpretHazard({
+      ...baseInput,
+      riverContext: { isRiverine: false, basin: null, maxStreamOrder: null, maxDischargeCms: null },
+    });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
 });

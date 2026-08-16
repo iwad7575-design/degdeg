@@ -2,12 +2,19 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DataSource, DataSourceFetchResult, NormalizedSignal, RegionInput } from "./types";
 
+export type RiverBasin = "shabelle" | "fafan" | "genale" | "other";
+
 export type WoredaCentroid = {
   region_id: string;
   name_en: string;
   name_so: string;
   lon: number;
   lat: number;
+  /** Static, one-time HydroRIVERS spatial join (scripts/gis/tag_riverine_woredas.py) -- see supabase/migrations/20260818090000_riverine_woredas.sql. Not a per-run signal. */
+  is_riverine: boolean | null;
+  river_basin: RiverBasin | null;
+  river_max_stream_order: number | null;
+  river_max_discharge_cms: number | null;
 };
 
 /**
@@ -15,7 +22,8 @@ export type WoredaCentroid = {
  * — see supabase/migrations/20260724090000_ai_pipeline.sql and the zone-
  * filter follow-up in 20260727140000_woreda_centroids_by_zone.sql). Pass
  * zoneName to scope to one zone's woredas (case-insensitive match against
- * the parent zone's name_en); omit it to get every woreda.
+ * the parent zone's name_en); omit it to get every woreda. Gained the
+ * riverine columns 2026-08-18 -- see WoredaCentroid.
  */
 export async function getWoredaCentroids(
   supabase: SupabaseClient,

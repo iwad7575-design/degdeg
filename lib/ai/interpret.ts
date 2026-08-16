@@ -4,7 +4,7 @@ import { createAIClient, AI_MODEL } from "./client";
 import { dualHazardAssessmentSchema, type DualHazardAssessment, type HazardAssessment } from "./schemas";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
-import type { ForecastSummary } from "../data-sources/openMeteo";
+import type { ForecastSummary, RiverBasin } from "../data-sources/openMeteo";
 
 const MAX_ATTEMPTS = 2;
 
@@ -70,6 +70,21 @@ export type NdviObservedInput = {
   status: "interim" | "revised";
 };
 
+/**
+ * Static, one-time HydroRIVERS spatial join (scripts/gis/tag_riverine_woredas.py,
+ * see supabase/migrations/20260818090000_riverine_woredas.sql) -- FLOOD
+ * context, never drought. Unlike the other additional inputs, this is not a
+ * per-run fetched signal (it doesn't change run to run), so it isn't part of
+ * the dataSources honesty-check machinery -- it's structural context about
+ * the woreda itself, the same category as its name or region_id.
+ */
+export type RiverContext = {
+  isRiverine: boolean;
+  basin: RiverBasin | null;
+  maxStreamOrder: number | null;
+  maxDischargeCms: number | null;
+};
+
 export type InterpretInput = {
   regionId: string;
   regionName: string;
@@ -79,6 +94,7 @@ export type InterpretInput = {
   droughtIndicator?: DroughtIndicatorInput;
   rainfallObserved?: RainfallObservedInput;
   ndviObserved?: NdviObservedInput;
+  riverContext?: RiverContext;
 };
 
 export type DualHazardResult = {
@@ -110,6 +126,32 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     "- flood level may still be low/watch/warning/emergency based on how strong the LOCAL rain signal is (intense local rain can cause flash flooding independent of river systems) — but confidence stays low regardless, since local rain alone cannot confirm actual flooding.",
     "- flood dataSources must be exactly [\"open-meteo\"] — the CDI is an agricultural drought indicator and is never relevant to flood.",
   ];
+
+  // River context is structural fact about the woreda (HydroRIVERS spatial
+  // join, see lib/data-sources/openMeteo.ts's WoredaCentroid), not a
+  // per-run signal -- always stated when available, never optional-if-used
+  // the way the drought-only additional inputs are, and never contributes
+  // to dataSources (nothing to cite per-run; see RiverContext's doc comment).
+  if (input.riverContext) {
+    const r = input.riverContext;
+    if (r.isRiverine) {
+      const basinName = r.basin && r.basin !== "other" ? r.basin.charAt(0).toUpperCase() + r.basin.slice(1) : null;
+      const basinText = basinName
+        ? `the ${basinName} river system`
+        : "a major river (specific name not confidently determined from available data)";
+      system.push(
+        "",
+        "FLOOD RIVER CONTEXT:",
+        `This woreda has ${basinText} running through it (HydroRIVERS Strahler stream order ${r.maxStreamOrder}, modeled long-term average discharge ~${r.maxDischargeCms?.toFixed(0)} m3/s). Riverine flooding here genuinely depends on upstream discharge conditions this system does not observe — your flood reasoning MUST say explicitly that this woreda sits on a major river and that upstream/riverine conditions are a real unobserved risk factor, not just repeat the generic local-rainfall-only caveat without naming the river.`,
+      );
+    } else {
+      system.push(
+        "",
+        "FLOOD RIVER CONTEXT:",
+        "This woreda has no major river network intersecting it (per HydroRIVERS). Flood risk here is realistically flash-flood-from-local-rainfall only — your flood reasoning should say so plainly, rather than gesturing at upstream or riverine conditions that don't meaningfully apply to this specific woreda.",
+      );
+    }
+  }
 
   if (input.droughtIndicator) {
     const d = input.droughtIndicator;
@@ -182,6 +224,9 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     input.ndviObserved && input.ndviObserved.pctOfMean !== null
       ? `FEWS NET NDVI vegetation condition: ${JSON.stringify(input.ndviObserved)}`
       : "No FEWS NET NDVI reading available.",
+    input.riverContext
+      ? `River context (HydroRIVERS, static): ${JSON.stringify(input.riverContext)}`
+      : "No river context available for this woreda.",
     input.manualBulletinText
       ? `Manual bulletin from admin panel: ${input.manualBulletinText}`
       : "No manual bulletin on file for this woreda.",

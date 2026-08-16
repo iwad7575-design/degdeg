@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWoredaCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
 import type { NormalizedSignal } from "@/lib/data-sources/types";
-import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput } from "@/lib/ai/interpret";
+import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput, type RiverContext } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
@@ -238,6 +238,20 @@ async function processWoreda(
       };
     }
 
+    // River context is static (HydroRIVERS spatial join, see
+    // lib/data-sources/openMeteo.ts's WoredaCentroid), not fetched per run --
+    // always present once tag_riverine_woredas.py has run, unlike the three
+    // optional signals above. FLOOD-only context, never drought.
+    const riverContext: RiverContext | undefined =
+      woreda.is_riverine !== null
+        ? {
+            isRiverine: woreda.is_riverine,
+            basin: woreda.river_basin,
+            maxStreamOrder: woreda.river_max_stream_order,
+            maxDischargeCms: woreda.river_max_discharge_cms,
+          }
+        : undefined;
+
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,
       regionName: woreda.name_en,
@@ -245,6 +259,7 @@ async function processWoreda(
       droughtIndicator,
       rainfallObserved,
       ndviObserved,
+      riverContext,
     });
 
     if (interpretation.status === "escalated") {
