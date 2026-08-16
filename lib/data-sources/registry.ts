@@ -3,17 +3,19 @@ import type { DataSource, NormalizedSignal, RegionInput } from "./types";
 import { openMeteoSource } from "./openMeteo";
 import { icpacSource } from "./icpac";
 import { chirpsObservedSource } from "./chirpsObserved";
+import { ndviObservedSource } from "./ndviObserved";
 
 /**
  * Every registered source, in fetch order. Individually enable/disable via
  * DISABLED_DATA_SOURCES (comma-separated source ids) rather than commenting
  * code out -- matches this app's existing env-var-driven config style (e.g.
- * AI_MODEL, ADVISOR_SIMILARITY_THRESHOLD). icpac-cdi and chirps-rainfall are
- * both fast cache reads (see icpac.ts / chirpsObserved.ts) -- safe to call
- * once per woreda alongside open-meteo; the actual raster/zonal-stats work
- * for both happens in separate, off-Vercel pipelines.
+ * AI_MODEL, ADVISOR_SIMILARITY_THRESHOLD). icpac-cdi, chirps-rainfall, and
+ * ndvi-eviirs are all fast cache reads (see icpac.ts / chirpsObserved.ts /
+ * ndviObserved.ts) -- safe to call once per woreda alongside open-meteo;
+ * the actual raster/zonal-stats work for all three happens in separate,
+ * off-Vercel pipelines.
  */
-const ALL_SOURCES: DataSource[] = [openMeteoSource, icpacSource, chirpsObservedSource];
+const ALL_SOURCES: DataSource[] = [openMeteoSource, icpacSource, chirpsObservedSource, ndviObservedSource];
 
 function disabledSourceIds(): Set<string> {
   const raw = process.env.DISABLED_DATA_SOURCES ?? "";

@@ -1,0 +1,34 @@
+name: Ingest NDVI (FEWS NET eVIIRS)
+
+# Dekadal, not daily -- deliberately, since the underlying data is dekadal
+# (unlike CHIRPS, which is pentadal and does run daily). scripts/gis/ingest_ndvi.py
+# re-checks the last 4 dekads on every run (not just the newest), comparing
+# each against its stored source_last_modified, so a run every ~10 days
+# still reliably catches eVIIRS's ~30-day revision window -- multiple
+# checks land inside it. Scheduled a couple of days after each dekad
+# boundary (1st/11th/21st) to land after eVIIRS's observed ~1-day interim
+# publish lag.
+on:
+  schedule:
+    - cron: "0 11 3,13,23 * *"
+  workflow_dispatch: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r scripts/gis/requirements.txt
+
+      - name: Run NDVI ingestion
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/gis/ingest_ndvi.py

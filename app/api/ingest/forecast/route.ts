@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWoredaCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
 import type { NormalizedSignal } from "@/lib/data-sources/types";
-import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput } from "@/lib/ai/interpret";
+import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
@@ -219,12 +219,32 @@ async function processWoreda(
       };
     }
 
+    // ndvi-eviirs is optional the same way -- absent whenever the dekadal
+    // GitHub Actions ingest hasn't warmed this region's cache yet, or
+    // FEWS NET hasn't published the current dekad yet (see
+    // scripts/gis/ingest_ndvi.py / lib/data-sources/ndviObserved.ts).
+    const ndviOutcome = sourceOutcomes.find((o) => o.sourceId === "ndvi-eviirs");
+    const ndviSignal = ndviOutcome?.status === "ok" ? ndviOutcome.signals[0] : undefined;
+
+    let ndviObserved: NdviObservedInput | undefined;
+    if (ndviSignal) {
+      const ndviValueRecord = ndviSignal.value as { pctOfMean?: number; ndviValue?: number; status: "interim" | "revised" };
+      ndviObserved = {
+        pctOfMean: ndviValueRecord.pctOfMean ?? null,
+        ndviValue: ndviValueRecord.ndviValue ?? null,
+        periodStart: ndviSignal.periodStart,
+        periodEnd: ndviSignal.periodEnd,
+        status: ndviValueRecord.status,
+      };
+    }
+
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,
       regionName: woreda.name_en,
       forecastSummary: summary,
       droughtIndicator,
       rainfallObserved,
+      ndviObserved,
     });
 
     if (interpretation.status === "escalated") {
@@ -234,13 +254,13 @@ async function processWoreda(
     // Drought and flood are two independent hazard_states rows now (the
     // fix for the bug where only one hazard was ever assessed/written per
     // woreda) -- each runs the identical insert/anticipate path. Only
-    // drought's raw_data.sources includes the icpac-cdi/chirps-rainfall
-    // signals (when present) -- flood never receives or cites either (see
-    // interpret.ts).
+    // drought's raw_data.sources includes the icpac-cdi/chirps-rainfall/
+    // ndvi-eviirs signals (when present) -- flood never receives or cites
+    // any of them (see interpret.ts).
     const validFrom = new Date();
     const validTo = new Date(validFrom.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-    const droughtSignalsUsed = [openMeteoSignal, icpacSignal, chirpsSignal].filter(
+    const droughtSignalsUsed = [openMeteoSignal, icpacSignal, chirpsSignal, ndviSignal].filter(
       (s): s is NormalizedSignal => s !== undefined,
     );
 

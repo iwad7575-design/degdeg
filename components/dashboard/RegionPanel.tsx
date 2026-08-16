@@ -75,7 +75,7 @@ type HazardStateRow = {
       attribution: string;
       periodStart?: string;
       periodEnd?: string;
-      value?: number | string | Record<string, number>;
+      value?: number | string | Record<string, number | string>;
     }[];
   } | null;
 };
@@ -395,11 +395,38 @@ export function RegionPanel({
                         chirpsLabel = mmText ? `${mmText} (${anomalyText}), ${periodText}` : null;
                       }
 
+                      // NDVI: pctOfMean (FEWS NET's own precomputed anomaly)
+                      // is the PRIMARY figure shown, matching what actually
+                      // drives interpret.ts's reasoning -- raw NDVI is a
+                      // secondary parenthetical, not the headline number.
+                      // The interim/revised tag surfaces this source's one
+                      // real departure from CHIRPS/ICPAC: a reading younger
+                      // than ~30 days may still change.
+                      let ndviLabel: string | null = null;
+                      let ndviStatusTag: string | null = null;
+                      if (s.sourceId === "ndvi-eviirs" && s.periodStart && s.periodEnd && typeof s.value === "object" && s.value) {
+                        const value = s.value as { pctOfMean?: number; ndviValue?: number; status?: "interim" | "revised" };
+                        if (value.pctOfMean !== undefined) {
+                          const pctText = t.panel.ndviObservedTemplate.replace("{pct}", value.pctOfMean.toFixed(0));
+                          const rawText =
+                            value.ndviValue !== undefined
+                              ? ` (${t.panel.ndviRawValueTemplate.replace("{value}", value.ndviValue.toFixed(2))})`
+                              : "";
+                          const periodText = t.panel.chirpsPeriodTemplate
+                            .replace("{start}", formatDekadDate(s.periodStart, lang))
+                            .replace("{end}", formatDekadDate(s.periodEnd, lang));
+                          ndviLabel = `${pctText}${rawText}, ${periodText}`;
+                          ndviStatusTag = value.status === "revised" ? t.panel.ndviRevisedTag : t.panel.ndviInterimTag;
+                        }
+                      }
+
                       return (
                         <p key={s.sourceId} className="text-[10px] text-muted-foreground/70 italic">
                           {s.attribution}
                           {dekadLabel ? ` — ${dekadLabel}` : ""}
                           {chirpsLabel ? ` — ${chirpsLabel}` : ""}
+                          {ndviLabel ? ` — ${ndviLabel}` : ""}
+                          {ndviStatusTag ? ` (${ndviStatusTag})` : ""}
                         </p>
                       );
                     })}

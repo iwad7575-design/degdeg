@@ -264,4 +264,74 @@ describe("interpretHazard", () => {
     expect(result.status).toBe("ok");
     expect(parseMock).toHaveBeenCalledTimes(1);
   });
+
+  const ndviObserved = {
+    pctOfMean: 87.9,
+    ndviValue: 0.23,
+    periodStart: "2026-08-01",
+    periodEnd: "2026-08-10",
+    status: "interim" as const,
+  };
+
+  it("rejects a drought assessment that omits ndvi-eviirs when a reading was provided, retries, then escalates", async () => {
+    parseMock.mockResolvedValue(chatCompletion(validDualAssessment)); // drought.dataSources is ["open-meteo"] only
+
+    const result = await interpretHazard({ ...baseInput, ndviObserved });
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a drought assessment that correctly cites ndvi-eviirs when a reading was provided", async () => {
+    const withNdviCitation = {
+      drought: { ...validDualAssessment.drought, dataSources: ["open-meteo", "ndvi-eviirs"] },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValueOnce(chatCompletion(withNdviCitation));
+
+    const result = await interpretHazard({ ...baseInput, ndviObserved });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a drought assessment that hallucinates ndvi-eviirs when no reading was provided, retries, then escalates", async () => {
+    const hallucinatedCitation = {
+      drought: { ...validDualAssessment.drought, dataSources: ["open-meteo", "ndvi-eviirs"] },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValue(chatCompletion(hallucinatedCitation));
+
+    const result = await interpretHazard(baseInput); // no ndviObserved
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not require ndvi-eviirs citation when pctOfMean is null (no valid pixel for this woreda)", async () => {
+    parseMock.mockResolvedValueOnce(chatCompletion(validDualAssessment)); // drought.dataSources is ["open-meteo"] only
+
+    const result = await interpretHazard({ ...baseInput, ndviObserved: { ...ndviObserved, pctOfMean: null } });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a drought assessment citing all three additional sources when all three readings were provided", async () => {
+    const withAllCitations = {
+      drought: {
+        ...validDualAssessment.drought,
+        dataSources: ["open-meteo", "icpac-cdi", "chirps-rainfall", "ndvi-eviirs"],
+      },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValueOnce(chatCompletion(withAllCitations));
+
+    const result = await interpretHazard({ ...baseInput, droughtIndicator, rainfallObserved, ndviObserved });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
 });

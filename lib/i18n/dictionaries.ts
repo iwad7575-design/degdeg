@@ -48,6 +48,14 @@ export type Dictionary = {
     /** "{pct}" is replaced with a signed percentage, e.g. "+18%" or "-28%". */
     chirpsAnomalyTemplate: string;
     chirpsAnomalyUnavailable: string;
+    /** "{pct}" is replaced with the NDVI percent-of-2012-2021-mean, e.g. "78". */
+    ndviObservedTemplate: string;
+    /** "{value}" is replaced with the raw NDVI value, e.g. "0.23". */
+    ndviRawValueTemplate: string;
+    /** Small status tag shown next to an NDVI reading published within the last ~30 days, before FEWS NET's revision pass has settled it. */
+    ndviInterimTag: string;
+    /** Small status tag shown once a later ingest run confirmed FEWS NET's revised value for this dekad. */
+    ndviRevisedTag: string;
   };
   admin: {
     title: string;
@@ -401,6 +409,10 @@ const so: Dictionary = {
     chirpsPeriodTemplate: "{start} ilaa {end}",
     chirpsAnomalyTemplate: "{pct} marka loo eego celceliska 1991–2020",
     chirpsAnomalyUnavailable: "celceliska wali lama xisaabin",
+    ndviObservedTemplate: "Dhirta: {pct}% celceliska",
+    ndviRawValueTemplate: "NDVI cad {value}",
+    ndviInterimTag: "ku meel gaar ah",
+    ndviRevisedTag: "la dib u eegay",
   },
   admin: {
     title: "Maamulka Khatarta",
@@ -761,6 +773,10 @@ const en: Dictionary = {
     chirpsPeriodTemplate: "{start} to {end}",
     chirpsAnomalyTemplate: "{pct} vs. the 1991–2020 normal",
     chirpsAnomalyUnavailable: "normal not yet computed",
+    ndviObservedTemplate: "Vegetation: {pct}% of normal",
+    ndviRawValueTemplate: "raw NDVI {value}",
+    ndviInterimTag: "provisional",
+    ndviRevisedTag: "revised",
   },
   admin: {
     title: "Hazard Admin",

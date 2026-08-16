@@ -47,6 +47,29 @@ export type RainfallObservedInput = {
   publishedAt: string | null;
 };
 
+/**
+ * A cached FEWS NET eVIIRS NDVI reading (true polygon zonal mean, see
+ * lib/data-sources/ndviObserved.ts / scripts/gis/ingest_ndvi.py) --
+ * observed vegetation condition, drought-only like the other two additional
+ * signals. Direct evidence for the rangeland/milk-deficit pathway (DR-04)
+ * and a corroborating (or contradicting) signal for DR-01's admissions
+ * pathway, distinct from rainfall: vegetation integrates weeks of prior
+ * moisture and grazing pressure, so it can diverge from what CHIRPS/CDI say
+ * about recent rainfall alone. `status` reflects that this specific source
+ * revises itself after publication (~1 day interim, ~30 days to settle) --
+ * carried through so the model (and the UI) can see whether a reading is
+ * still provisional.
+ */
+export type NdviObservedInput = {
+  /** FEWS NET's own precomputed percent-of-(2012-2021-mean) -- the primary signal, not derived by Degdeg. */
+  pctOfMean: number | null;
+  /** Decoded raw NDVI (-1 to 1 range), carried for context/audit -- pctOfMean drives the reasoning, not this. */
+  ndviValue: number | null;
+  periodStart: string;
+  periodEnd: string;
+  status: "interim" | "revised";
+};
+
 export type InterpretInput = {
   regionId: string;
   regionName: string;
@@ -55,6 +78,7 @@ export type InterpretInput = {
   manualBulletinText?: string;
   droughtIndicator?: DroughtIndicatorInput;
   rainfallObserved?: RainfallObservedInput;
+  ndviObserved?: NdviObservedInput;
 };
 
 export type DualHazardResult = {
@@ -77,7 +101,7 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     "- level (low/watch/warning/emergency) for EACH hazard must reflect the severity implied by the data, not a guess. 'low' is a valid, honest answer when the data doesn't support anything higher — it is not the same as skipping the hazard.",
     "- confidence must be 'low' whenever the forecast signal is weak, ambiguous, short-range only, or conflicts with the manual bulletin.",
     "- reasoning must cite the concrete numbers from the forecast summary you were given, separately for each hazard. Never invent figures.",
-    "- dataSources must list every input that actually informed that hazard's assessment: \"open-meteo\" always (both hazards get it), and \"icpac-cdi\"/\"chirps-rainfall\" ONLY for drought, and ONLY when that reading is provided below AND you actually used it. Never list a source you weren't given.",
+    "- dataSources must list every input that actually informed that hazard's assessment: \"open-meteo\" always (both hazards get it), and \"icpac-cdi\"/\"chirps-rainfall\"/\"ndvi-eviirs\" ONLY for drought, and ONLY when that reading is provided below AND you actually used it. Never list a source you weren't given.",
     "",
     "FLOOD-SPECIFIC CONSTRAINT — read carefully, this is a hard limit on what the flood assessment can honestly claim:",
     "This system has NO real flood-specific data source. You only have Open-Meteo local point rainfall (total precipitation, max daily precipitation, days over the heavy-rain threshold, and the longest run of consecutive wet days). You do NOT have upstream river discharge, catchment, or hydrological routing data — real riverine flooding on rivers such as the Shabelle or Fafan depends on upstream conditions this system cannot observe.",
@@ -126,6 +150,26 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     );
   }
 
+  const ndviPctOfMean = input.ndviObserved?.pctOfMean;
+  if (input.ndviObserved && ndviPctOfMean !== null && ndviPctOfMean !== undefined) {
+    const n = input.ndviObserved;
+    const revisionNote =
+      n.status === "interim"
+        ? " This reading is provisional (published ~1 day after the dekad ended) and may still be revised over the following weeks — treat it as a real but not fully finalized signal."
+        : " This reading has already been through FEWS NET's revision pass and is more settled than a same-week interim reading would be.";
+    system.push(
+      "",
+      "DROUGHT-SPECIFIC ADDITIONAL INPUT — FEWS NET eVIIRS vegetation condition (NDVI, observed, not forecast):",
+      `Vegetation over ${n.periodStart} to ${n.periodEnd} is at ${ndviPctOfMean.toFixed(0)}% of its 2012-2021 normal for this time of year${n.ndviValue !== null ? ` (raw NDVI ${n.ndviValue.toFixed(2)})` : ""}.${revisionNote}`,
+      "Vegetation condition integrates weeks of prior moisture and grazing pressure — it does NOT always move in lockstep with the most recent rainfall reading, and that is informative, not noise. If vegetation condition AGREES with what rainfall/CDI already indicate, say so and let it strengthen your confidence. If it DISAGREES (e.g. rainfall looks normal but vegetation is depressed, suggesting a longer dry spell than recent rain alone would show; or vegetation looks fine despite a recent rainfall deficit, suggesting stored soil moisture is still buffering conditions), you MUST address that discrepancy explicitly in your drought reasoning — explain which signal you weighted more heavily and why, rather than defaulting to whichever input you read first or silently dropping the disagreement. Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"ndvi-eviirs\".",
+    );
+  } else {
+    system.push(
+      "",
+      "No FEWS NET NDVI reading is available for this woreda right now — do not cite \"ndvi-eviirs\" in drought dataSources.",
+    );
+  }
+
   const user = [
     `Woreda: ${input.regionName} (region_id ${input.regionId})`,
     `14-day forecast summary: ${JSON.stringify(input.forecastSummary)}`,
@@ -135,6 +179,9 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     input.rainfallObserved
       ? `CHIRPS observed rainfall: ${JSON.stringify(input.rainfallObserved)}`
       : "No CHIRPS observed-rainfall reading available.",
+    input.ndviObserved && input.ndviObserved.pctOfMean !== null
+      ? `FEWS NET NDVI vegetation condition: ${JSON.stringify(input.ndviObserved)}`
+      : "No FEWS NET NDVI reading available.",
     input.manualBulletinText
       ? `Manual bulletin from admin panel: ${input.manualBulletinText}`
       : "No manual bulletin on file for this woreda.",
@@ -198,12 +245,19 @@ export async function interpretHazard(
       (input.rainfallObserved
         ? parsed.drought.dataSources.includes("chirps-rainfall")
         : !parsed.drought.dataSources.includes("chirps-rainfall"));
+    const ndviProvided = Boolean(input.ndviObserved && input.ndviObserved.pctOfMean !== null);
+    const droughtNdviCitationHonest =
+      parsed === null ||
+      (ndviProvided
+        ? parsed.drought.dataSources.includes("ndvi-eviirs")
+        : !parsed.drought.dataSources.includes("ndvi-eviirs"));
     const ok =
       parsed !== null &&
       floodConfidenceHonest &&
       floodDataSourcesHonest &&
       droughtCdiCitationHonest &&
-      droughtChirpsCitationHonest;
+      droughtChirpsCitationHonest &&
+      droughtNdviCitationHonest;
 
     await logAICall({
       stage: "interpret",
@@ -232,7 +286,9 @@ export async function interpretHazard(
           ? "flood cited a data source other than open-meteo"
           : !droughtCdiCitationHonest
             ? "drought dataSources didn't match whether a CDI reading was actually provided"
-            : "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided";
+            : !droughtChirpsCitationHonest
+              ? "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided"
+              : "drought dataSources didn't match whether an NDVI reading was actually provided";
     failedAttempts.push({ attempt, rawResponse, reason });
   }
 
