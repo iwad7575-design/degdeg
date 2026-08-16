@@ -1,0 +1,35 @@
+name: Ingest CHIRPS rainfall
+
+# Daily, not an exact-6-times-a-month pentad schedule: CHIRPS's real publish
+# timing has some day-to-day slop (observed: pentad ending Aug 10 published
+# Aug 12), and scripts/gis/ingest_chirps.py is idempotent -- a day with
+# nothing new published is a fast no-op ("skipped_unchanged") that only
+# bumps last_checked_at. Same justification already used for the ICPAC CDI
+# cron (app/api/ingest/icpac), which runs daily despite dekadal data for the
+# identical reason. Offset from icpac's 02:00 UTC and the forecast crons'
+# 03:00-03:40 UTC (see vercel.json) purely to spread load, not because of
+# any real dependency between them.
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r scripts/gis/requirements.txt
+
+      - name: Run CHIRPS ingestion
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/gis/ingest_chirps.py

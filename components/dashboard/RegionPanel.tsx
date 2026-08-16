@@ -70,7 +70,13 @@ type HazardStateRow = {
   valid_from: string;
   raw_data: {
     daily?: { time?: string[]; precipitation_sum?: number[] };
-    sources?: { sourceId: string; attribution: string; periodStart?: string }[];
+    sources?: {
+      sourceId: string;
+      attribution: string;
+      periodStart?: string;
+      periodEnd?: string;
+      value?: number | string | Record<string, number>;
+    }[];
   } | null;
 };
 
@@ -363,10 +369,37 @@ export function RegionPanel({
                         s.sourceId === "icpac-cdi" && s.periodStart
                           ? t.panel.icpacDekadTemplate.replace("{date}", formatDekadDate(s.periodStart, lang))
                           : null;
+
+                      // CHIRPS is an OBSERVATION (what actually fell), not a
+                      // forecast -- shown as an explicit number + period +
+                      // anomaly-vs-normal, not folded silently into the
+                      // reasoning prose, per the observed-vs-forecast
+                      // labeling discipline.
+                      let chirpsLabel: string | null = null;
+                      if (s.sourceId === "chirps-rainfall" && s.periodStart && s.periodEnd && typeof s.value === "object" && s.value) {
+                        const value = s.value as { rainfallMm?: number; rainfallAnomalyPct?: number };
+                        const mmText =
+                          value.rainfallMm !== undefined
+                            ? t.panel.chirpsObservedTemplate.replace("{mm}", value.rainfallMm.toFixed(1))
+                            : null;
+                        const periodText = t.panel.chirpsPeriodTemplate
+                          .replace("{start}", formatDekadDate(s.periodStart, lang))
+                          .replace("{end}", formatDekadDate(s.periodEnd, lang));
+                        const anomalyText =
+                          value.rainfallAnomalyPct !== undefined
+                            ? t.panel.chirpsAnomalyTemplate.replace(
+                                "{pct}",
+                                `${value.rainfallAnomalyPct >= 0 ? "+" : ""}${value.rainfallAnomalyPct.toFixed(0)}%`,
+                              )
+                            : t.panel.chirpsAnomalyUnavailable;
+                        chirpsLabel = mmText ? `${mmText} (${anomalyText}), ${periodText}` : null;
+                      }
+
                       return (
                         <p key={s.sourceId} className="text-[10px] text-muted-foreground/70 italic">
                           {s.attribution}
                           {dekadLabel ? ` — ${dekadLabel}` : ""}
+                          {chirpsLabel ? ` — ${chirpsLabel}` : ""}
                         </p>
                       );
                     })}

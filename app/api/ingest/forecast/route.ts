@@ -3,18 +3,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWoredaCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
 import type { NormalizedSignal } from "@/lib/data-sources/types";
-import { interpretHazard, type DroughtIndicatorInput } from "@/lib/ai/interpret";
+import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
 import { computeHazardNeedsReview } from "@/lib/hazard-levels";
 
-/** The audit-relevant subset of a signal, embedded in hazard_states.raw_data.sources -- not the full raw payload (that's already the base of raw_data for open-meteo) or value (already reflected in the assessment itself). */
+/** The audit-relevant subset of a signal, embedded in hazard_states.raw_data.sources -- not the full raw payload (that's already the base of raw_data for open-meteo). `value` IS included (unlike the rest of `raw`) since the woreda panel needs the actual reading -- e.g. CHIRPS rainfall_mm/anomaly -- not just the attribution text; the Phase 7 "observed vs. forecast" requirement is a real number with a source and date, not prose alone. */
 function toProvenance(signal: NormalizedSignal) {
   return {
     sourceId: signal.sourceId,
     attribution: signal.attribution,
     variable: signal.variable,
+    value: signal.value,
+    unit: signal.unit ?? null,
     periodStart: signal.periodStart,
     periodEnd: signal.periodEnd,
     publishedAt: signal.publishedAt ?? null,
@@ -199,11 +201,30 @@ async function processWoreda(
       };
     }
 
+    // chirps-rainfall is optional the same way -- absent whenever the daily
+    // GitHub Actions ingest hasn't warmed this region's cache yet (see
+    // scripts/gis/ingest_chirps.py / lib/data-sources/chirpsObserved.ts).
+    const chirpsOutcome = sourceOutcomes.find((o) => o.sourceId === "chirps-rainfall");
+    const chirpsSignal = chirpsOutcome?.status === "ok" ? chirpsOutcome.signals[0] : undefined;
+
+    let rainfallObserved: RainfallObservedInput | undefined;
+    if (chirpsSignal) {
+      const chirpsValue = chirpsSignal.value as { rainfallMm: number; rainfallAnomalyPct?: number };
+      rainfallObserved = {
+        rainfallMm: chirpsValue.rainfallMm,
+        rainfallAnomalyPct: chirpsValue.rainfallAnomalyPct ?? null,
+        periodStart: chirpsSignal.periodStart,
+        periodEnd: chirpsSignal.periodEnd,
+        publishedAt: chirpsSignal.publishedAt ?? null,
+      };
+    }
+
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,
       regionName: woreda.name_en,
       forecastSummary: summary,
       droughtIndicator,
+      rainfallObserved,
     });
 
     if (interpretation.status === "escalated") {
@@ -213,14 +234,19 @@ async function processWoreda(
     // Drought and flood are two independent hazard_states rows now (the
     // fix for the bug where only one hazard was ever assessed/written per
     // woreda) -- each runs the identical insert/anticipate path. Only
-    // drought's raw_data.sources includes the icpac-cdi signal (when
-    // present) -- flood never receives or cites it (see interpret.ts).
+    // drought's raw_data.sources includes the icpac-cdi/chirps-rainfall
+    // signals (when present) -- flood never receives or cites either (see
+    // interpret.ts).
     const validFrom = new Date();
     const validTo = new Date(validFrom.getTime() + 14 * 24 * 60 * 60 * 1000);
 
+    const droughtSignalsUsed = [openMeteoSignal, icpacSignal, chirpsSignal].filter(
+      (s): s is NormalizedSignal => s !== undefined,
+    );
+
     const outcomes = await Promise.all(
       [
-        { assessment: interpretation.assessments.drought, signalsUsed: icpacSignal ? [openMeteoSignal, icpacSignal] : [openMeteoSignal] },
+        { assessment: interpretation.assessments.drought, signalsUsed: droughtSignalsUsed },
         { assessment: interpretation.assessments.flood, signalsUsed: [openMeteoSignal] },
       ].map(({ assessment, signalsUsed }) =>
         processHazardAssessment(supabase, woreda, assessment, rules, raw, signalsUsed, validFrom, validTo),

@@ -1,7 +1,7 @@
 import "server-only";
 
 /** Stable identifiers for registered data sources -- extend when a new source is added. */
-export type DataSourceId = "open-meteo" | "icpac-cdi";
+export type DataSourceId = "open-meteo" | "icpac-cdi" | "chirps-rainfall";
 
 /**
  * A single normalized observation/forecast reading from one source, for one

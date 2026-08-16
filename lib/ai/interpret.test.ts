@@ -206,4 +206,62 @@ describe("interpretHazard", () => {
     expect(parseMock).toHaveBeenCalledTimes(2);
     expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
   });
+
+  const rainfallObserved = {
+    rainfallMm: 16.3,
+    rainfallAnomalyPct: -28.2,
+    periodStart: "2026-08-06",
+    periodEnd: "2026-08-10",
+    publishedAt: "2026-08-12T15:57:20.000Z",
+  };
+
+  it("rejects a drought assessment that omits chirps-rainfall when a reading was provided, retries, then escalates", async () => {
+    parseMock.mockResolvedValue(chatCompletion(validDualAssessment)); // drought.dataSources is ["open-meteo"] only
+
+    const result = await interpretHazard({ ...baseInput, rainfallObserved });
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a drought assessment that correctly cites chirps-rainfall when a reading was provided", async () => {
+    const withChirpsCitation = {
+      drought: { ...validDualAssessment.drought, dataSources: ["open-meteo", "chirps-rainfall"] },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValueOnce(chatCompletion(withChirpsCitation));
+
+    const result = await interpretHazard({ ...baseInput, rainfallObserved });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a drought assessment that hallucinates chirps-rainfall when no reading was provided, retries, then escalates", async () => {
+    const hallucinatedCitation = {
+      drought: { ...validDualAssessment.drought, dataSources: ["open-meteo", "chirps-rainfall"] },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValue(chatCompletion(hallucinatedCitation));
+
+    const result = await interpretHazard(baseInput); // no rainfallObserved
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a drought assessment citing both icpac-cdi and chirps-rainfall when both readings were provided", async () => {
+    const withBothCitations = {
+      drought: { ...validDualAssessment.drought, dataSources: ["open-meteo", "icpac-cdi", "chirps-rainfall"] },
+      flood: validDualAssessment.flood,
+    };
+    parseMock.mockResolvedValueOnce(chatCompletion(withBothCitations));
+
+    const result = await interpretHazard({ ...baseInput, droughtIndicator, rainfallObserved });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+  });
 });

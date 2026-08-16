@@ -41,6 +41,13 @@ export type Dictionary = {
     lowConfidenceQualifier: string;
     /** "{date}" is replaced with the formatted dekad start date (e.g. "1 June 2026") of the ICPAC CDI reading actually cited by this assessment. */
     icpacDekadTemplate: string;
+    /** "{mm}" is replaced with the observed rainfall in mm for the CHIRPS pentad actually cited by this assessment. */
+    chirpsObservedTemplate: string;
+    /** "{start}"/"{end}" are the formatted pentad start/end dates. */
+    chirpsPeriodTemplate: string;
+    /** "{pct}" is replaced with a signed percentage, e.g. "+18%" or "-28%". */
+    chirpsAnomalyTemplate: string;
+    chirpsAnomalyUnavailable: string;
   };
   admin: {
     title: string;
@@ -390,6 +397,10 @@ const so: Dictionary = {
     floodLimitedDataQualifier: "Xog xaddidan — waxay ku salaysan tahay roobka maxalliga ah oo keliya",
     lowConfidenceQualifier: "Kalsooni hooseysa — xog xaddidan",
     icpacDekadTemplate: "Tilmaanta abaarta: dekad {date}",
+    chirpsObservedTemplate: "Roob la arkay: {mm} mm",
+    chirpsPeriodTemplate: "{start} ilaa {end}",
+    chirpsAnomalyTemplate: "{pct} marka loo eego celceliska 1991–2020",
+    chirpsAnomalyUnavailable: "celceliska wali lama xisaabin",
   },
   admin: {
     title: "Maamulka Khatarta",
@@ -746,6 +757,10 @@ const en: Dictionary = {
     floodLimitedDataQualifier: "Limited data — based on local rainfall only",
     lowConfidenceQualifier: "Low confidence — limited data",
     icpacDekadTemplate: "Drought indicator: dekad {date}",
+    chirpsObservedTemplate: "Observed rainfall: {mm} mm",
+    chirpsPeriodTemplate: "{start} to {end}",
+    chirpsAnomalyTemplate: "{pct} vs. the 1991–2020 normal",
+    chirpsAnomalyUnavailable: "normal not yet computed",
   },
   admin: {
     title: "Hazard Admin",

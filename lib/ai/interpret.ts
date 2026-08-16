@@ -29,6 +29,24 @@ export type DroughtIndicatorInput = {
   daysSincePublished: number | null;
 };
 
+/**
+ * A cached CHIRPS v3 pentadal rainfall reading (true polygon zonal mean, see
+ * lib/data-sources/chirpsObserved.ts / scripts/gis/ingest_chirps.py) --
+ * observed, not forecast: "what actually fell in the last 5 days," distinct
+ * from Open-Meteo's forward-looking 14-day outlook. Drought-only, same as
+ * DroughtIndicatorInput -- never relevant to flood. Optional for the same
+ * reason: a woreda can lack a cached reading if the daily GitHub Actions job
+ * hasn't run yet or CHIRPS hasn't published a newer pentad.
+ */
+export type RainfallObservedInput = {
+  rainfallMm: number;
+  /** Percent deviation from the CHPclim2 1991-2020 monthly normal, pro-rated to this pentad's length -- null when no climatology exists yet for this woreda/month. */
+  rainfallAnomalyPct: number | null;
+  periodStart: string;
+  periodEnd: string;
+  publishedAt: string | null;
+};
+
 export type InterpretInput = {
   regionId: string;
   regionName: string;
@@ -36,6 +54,7 @@ export type InterpretInput = {
   /** Free-text bulletin entered in the admin panel (ICPAC/FEWS NET/DPPB). Not yet wired — M4. */
   manualBulletinText?: string;
   droughtIndicator?: DroughtIndicatorInput;
+  rainfallObserved?: RainfallObservedInput;
 };
 
 export type DualHazardResult = {
@@ -58,7 +77,7 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     "- level (low/watch/warning/emergency) for EACH hazard must reflect the severity implied by the data, not a guess. 'low' is a valid, honest answer when the data doesn't support anything higher — it is not the same as skipping the hazard.",
     "- confidence must be 'low' whenever the forecast signal is weak, ambiguous, short-range only, or conflicts with the manual bulletin.",
     "- reasoning must cite the concrete numbers from the forecast summary you were given, separately for each hazard. Never invent figures.",
-    "- dataSources must list every input that actually informed that hazard's assessment: \"open-meteo\" always (both hazards get it), and \"icpac-cdi\" ONLY for drought, and ONLY when a Combined Drought Indicator reading is provided below AND you actually used it. Never list a source you weren't given.",
+    "- dataSources must list every input that actually informed that hazard's assessment: \"open-meteo\" always (both hazards get it), and \"icpac-cdi\"/\"chirps-rainfall\" ONLY for drought, and ONLY when that reading is provided below AND you actually used it. Never list a source you weren't given.",
     "",
     "FLOOD-SPECIFIC CONSTRAINT — read carefully, this is a hard limit on what the flood assessment can honestly claim:",
     "This system has NO real flood-specific data source. You only have Open-Meteo local point rainfall (total precipitation, max daily precipitation, days over the heavy-rain threshold, and the longest run of consecutive wet days). You do NOT have upstream river discharge, catchment, or hydrological routing data — real riverine flooding on rivers such as the Shabelle or Fafan depends on upstream conditions this system cannot observe.",
@@ -84,7 +103,26 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
   } else {
     system.push(
       "",
-      "No ICPAC Combined Drought Indicator reading is available for this woreda right now — assess drought from the Open-Meteo forecast summary alone, and drought dataSources must be exactly [\"open-meteo\"].",
+      "No ICPAC Combined Drought Indicator reading is available for this woreda right now — do not cite \"icpac-cdi\" in drought dataSources.",
+    );
+  }
+
+  if (input.rainfallObserved) {
+    const r = input.rainfallObserved;
+    const anomalyText =
+      r.rainfallAnomalyPct !== null
+        ? `${r.rainfallAnomalyPct.toFixed(0)}% relative to the 1991-2020 monthly normal (CHPclim2), pro-rated to this pentad's length`
+        : "no anomaly available yet (climatology not yet computed for this woreda/month)";
+    system.push(
+      "",
+      "DROUGHT-SPECIFIC ADDITIONAL INPUT — CHIRPS observed rainfall (satellite+station, not a forecast):",
+      `${r.rainfallMm.toFixed(1)}mm actually fell over ${r.periodStart} to ${r.periodEnd} (a 5-day CHIRPS pentad), an anomaly of ${anomalyText}.`,
+      "This is an OBSERVATION of the recent past, not a forecast — distinct from the Open-Meteo 14-day outlook above. When present, weight it for the DROUGHT assessment specifically as evidence of already-occurring rainfall deficit or surplus. Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"chirps-rainfall\".",
+    );
+  } else {
+    system.push(
+      "",
+      "No CHIRPS observed-rainfall reading is available for this woreda right now — do not cite \"chirps-rainfall\" in drought dataSources.",
     );
   }
 
@@ -94,6 +132,9 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     input.droughtIndicator
       ? `ICPAC Combined Drought Indicator: ${JSON.stringify(input.droughtIndicator)}`
       : "No ICPAC Combined Drought Indicator reading available.",
+    input.rainfallObserved
+      ? `CHIRPS observed rainfall: ${JSON.stringify(input.rainfallObserved)}`
+      : "No CHIRPS observed-rainfall reading available.",
     input.manualBulletinText
       ? `Manual bulletin from admin panel: ${input.manualBulletinText}`
       : "No manual bulletin on file for this woreda.",
@@ -152,7 +193,17 @@ export async function interpretHazard(
       (input.droughtIndicator
         ? parsed.drought.dataSources.includes("icpac-cdi")
         : !parsed.drought.dataSources.includes("icpac-cdi"));
-    const ok = parsed !== null && floodConfidenceHonest && floodDataSourcesHonest && droughtCdiCitationHonest;
+    const droughtChirpsCitationHonest =
+      parsed === null ||
+      (input.rainfallObserved
+        ? parsed.drought.dataSources.includes("chirps-rainfall")
+        : !parsed.drought.dataSources.includes("chirps-rainfall"));
+    const ok =
+      parsed !== null &&
+      floodConfidenceHonest &&
+      floodDataSourcesHonest &&
+      droughtCdiCitationHonest &&
+      droughtChirpsCitationHonest;
 
     await logAICall({
       stage: "interpret",
@@ -179,7 +230,9 @@ export async function interpretHazard(
         ? "flood confidence not low"
         : !floodDataSourcesHonest
           ? "flood cited a data source other than open-meteo"
-          : "drought dataSources didn't match whether a CDI reading was actually provided";
+          : !droughtCdiCitationHonest
+            ? "drought dataSources didn't match whether a CDI reading was actually provided"
+            : "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided";
     failedAttempts.push({ attempt, rawResponse, reason });
   }
 
