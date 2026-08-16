@@ -420,6 +420,51 @@ export function RegionPanel({
                         }
                       }
 
+                      // GloFAS: return-period CLASS is the headline figure
+                      // when thresholds exist (matches what interpret.ts is
+                      // given -- no raw m3/s number shown either, same
+                      // "threshold-exceedance, not a raw reading" discipline
+                      // as the AI prompt). Until thresholds are computed
+                      // (see docs/data-sources.md), falls back to the same
+                      // interim raw-discharge-vs-long-term-average framing
+                      // interpret.ts uses, explicitly labeled as such.
+                      let glofasLabel: string | null = null;
+                      if (s.sourceId === "glofas-discharge" && typeof s.value === "object" && s.value) {
+                        const value = s.value as {
+                          dischargeCms?: number;
+                          longTermAverageCms?: number;
+                          returnPeriodClass?: string;
+                        };
+                        const classLabel =
+                          value.returnPeriodClass === "below_2yr"
+                            ? t.panel.glofasClassBelow2yr
+                            : value.returnPeriodClass === "2yr_5yr"
+                              ? t.panel.glofasClass2yr5yr
+                              : value.returnPeriodClass === "5yr_20yr"
+                                ? t.panel.glofasClass5yr20yr
+                                : value.returnPeriodClass === "above_20yr"
+                                  ? t.panel.glofasClassAbove20yr
+                                  : null;
+                        const dateText = s.periodStart
+                          ? ` (${t.panel.glofasValidDateTemplate.replace("{date}", formatDekadDate(s.periodStart, lang))})`
+                          : "";
+                        if (classLabel) {
+                          glofasLabel = `${t.panel.glofasReturnPeriodTemplate.replace("{class}", classLabel)}${dateText}`;
+                        } else if (value.dischargeCms !== undefined) {
+                          const ratioText =
+                            value.longTermAverageCms !== undefined && value.longTermAverageCms > 0
+                              ? t.panel.glofasInterimRatioTemplate.replace(
+                                  "{ratio}",
+                                  (value.dischargeCms / value.longTermAverageCms).toFixed(1),
+                                )
+                              : "";
+                          const interimText = t.panel.glofasInterimTemplate
+                            .replace("{cms}", value.dischargeCms.toFixed(0))
+                            .replace("{ratio}", ratioText);
+                          glofasLabel = `${interimText}${dateText}`;
+                        }
+                      }
+
                       return (
                         <p key={s.sourceId} className="text-[10px] text-muted-foreground/70 italic">
                           {s.attribution}
@@ -427,6 +472,7 @@ export function RegionPanel({
                           {chirpsLabel ? ` — ${chirpsLabel}` : ""}
                           {ndviLabel ? ` — ${ndviLabel}` : ""}
                           {ndviStatusTag ? ` (${ndviStatusTag})` : ""}
+                          {glofasLabel ? ` — ${glofasLabel}` : ""}
                         </p>
                       );
                     })}

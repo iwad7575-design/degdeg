@@ -85,6 +85,48 @@ export type RiverContext = {
   maxDischargeCms: number | null;
 };
 
+/**
+ * A cached GloFAS river discharge forecast reading (dominant-reach value,
+ * 5x5-neighborhood-max snapped -- see lib/data-sources/glofasObserved.ts /
+ * scripts/gis/ingest_glofas.py). FLOOD-only, riverine woredas only -- a
+ * non-riverine woreda never has one of these.
+ *
+ * TWO MODES, keyed on whether returnPeriodClass is set:
+ *   - THRESHOLD MODE (returnPeriodClass non-null): classified against
+ *     Degdeg-fitted Gumbel/L-moments return-period thresholds (2/5/20-year,
+ *     from GloFAS-ERA5 annual maxima). The model is given the class only,
+ *     never the raw discharge number -- per the original design, a raw
+ *     number invites the model to eyeball-judge "high or low" without a
+ *     real basis, whereas the class IS the meaningful signal.
+ *   - INTERIM MODE (returnPeriodClass null -- the current state as of
+ *     2026-08-19, since the historical download needed to fit thresholds is
+ *     still in progress, see scripts/gis/compute_glofas_thresholds.py):
+ *     dischargeCms + longTermAverageCms (regions.river_max_discharge_cms)
+ *     ARE shown, framed explicitly as "Nx the long-term average," and the
+ *     model is explicitly instructed this is NOT a return-period
+ *     comparison. This is a deliberate, explicit exception to the
+ *     no-raw-number rule above, authorized specifically to unblock the rest
+ *     of the pipeline while threshold fitting is still in progress -- once
+ *     thresholds exist for a woreda, its readings naturally switch back to
+ *     threshold mode with no code change needed here.
+ *
+ * NOTE: in EITHER mode, this currently informs flood REASONING and
+ * dataSources citation only. It does NOT relax floodConfidenceHonest's
+ * low-confidence floor below -- that change (medium confidence for riverine
+ * woredas with a usable GloFAS signal) is a separate, explicitly gated step
+ * pending dashboard-badge/methodology-text approval, deliberately not done
+ * yet even in threshold mode.
+ */
+export type GlofasDischargeInput = {
+  dischargeCms: number;
+  /** regions.river_max_discharge_cms for this reach -- null in the rare case a riverine woreda somehow lacks one. Only used for the INTERIM MODE framing above. */
+  longTermAverageCms: number | null;
+  returnPeriodClass: "below_2yr" | "2yr_5yr" | "5yr_20yr" | "above_20yr" | null;
+  forecastIssuedAt: string;
+  validDate: string;
+  leadtimeHours: number;
+};
+
 export type InterpretInput = {
   regionId: string;
   regionName: string;
@@ -95,6 +137,7 @@ export type InterpretInput = {
   rainfallObserved?: RainfallObservedInput;
   ndviObserved?: NdviObservedInput;
   riverContext?: RiverContext;
+  glofasDischarge?: GlofasDischargeInput;
 };
 
 export type DualHazardResult = {
@@ -124,7 +167,7 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     "- confidence for flood MUST always be 'low'. Never report medium or high confidence for flood, no matter how strong the local rainfall signal looks — local rainfall alone cannot confirm riverine flood risk.",
     "- flood reasoning MUST say explicitly that the assessment is based on local rainfall forecast only, naming the specific figures used (total precipitation, days with heavy rain, and/or consecutive wet days), and MUST state that it does not reflect upstream or riverine conditions.",
     "- flood level may still be low/watch/warning/emergency based on how strong the LOCAL rain signal is (intense local rain can cause flash flooding independent of river systems) — but confidence stays low regardless, since local rain alone cannot confirm actual flooding.",
-    "- flood dataSources must be exactly [\"open-meteo\"] — the CDI is an agricultural drought indicator and is never relevant to flood.",
+    "- flood dataSources must be exactly [\"open-meteo\"], UNLESS a GloFAS river discharge reading is provided below (see FLOOD-SPECIFIC ADDITIONAL INPUT), in which case it must be exactly [\"open-meteo\", \"glofas-discharge\"] when you actually used that reading. The CDI is an agricultural drought indicator and is never relevant to flood.",
   ];
 
   // River context is structural fact about the woreda (HydroRIVERS spatial
@@ -151,6 +194,40 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
         "This woreda has no major river network intersecting it (per HydroRIVERS). Flood risk here is realistically flash-flood-from-local-rainfall only — your flood reasoning should say so plainly, rather than gesturing at upstream or riverine conditions that don't meaningfully apply to this specific woreda.",
       );
     }
+  }
+
+  if (input.glofasDischarge) {
+    const g = input.glofasDischarge;
+    if (g.returnPeriodClass) {
+      const classText: Record<Exclude<GlofasDischargeInput["returnPeriodClass"], null>, string> = {
+        below_2yr: "below the 2-year return-period threshold — normal/low flow",
+        "2yr_5yr": "between the 2-year and 5-year return-period thresholds — elevated flow",
+        "5yr_20yr": "between the 5-year and 20-year return-period thresholds — high flow",
+        above_20yr: "above the 20-year return-period threshold — extreme flow",
+      };
+      system.push(
+        "",
+        "FLOOD-SPECIFIC ADDITIONAL INPUT — GloFAS river discharge forecast (upstream, riverine):",
+        `This woreda's dominant river reach is forecast to be ${classText[g.returnPeriodClass]} on ${g.validDate} (forecast issued ${g.forecastIssuedAt}, +${g.leadtimeHours}h leadtime). Return-period thresholds were fitted by Degdeg from the GloFAS-ERA5 reanalysis (Gumbel distribution via L-moments), the same method GloFAS's own documentation uses — you are given the return-period CLASS, not a raw discharge number, because the class is the meaningful signal.`,
+        "This is real upstream/riverine information this system did not previously have for this woreda. Your flood reasoning MUST name the return-period class explicitly (do not just say 'GloFAS data was used' — say what it showed). Despite this being real upstream information, flood confidence MUST STILL be 'low' for now — this reflects current system policy pending a separate review, not a limitation of the GloFAS data itself; do not report medium or high confidence for flood yet even with this reading. flood dataSources MUST include \"glofas-discharge\" when you use this reading.",
+      );
+    } else {
+      const ratioText =
+        g.longTermAverageCms !== null && g.longTermAverageCms > 0
+          ? `${(g.dischargeCms / g.longTermAverageCms).toFixed(1)}x this reach's HydroRIVERS long-term average discharge (${g.longTermAverageCms.toFixed(0)} m3/s)`
+          : "no long-term average available for comparison";
+      system.push(
+        "",
+        "FLOOD-SPECIFIC ADDITIONAL INPUT — GloFAS river discharge forecast (upstream, riverine, INTERIM — no return-period thresholds computed yet):",
+        `This woreda's dominant river reach is forecast at ${g.dischargeCms.toFixed(1)} m3/s on ${g.validDate} (forecast issued ${g.forecastIssuedAt}, +${g.leadtimeHours}h leadtime) — ${ratioText}.`,
+        "Degdeg has not yet computed Gumbel/L-moments return-period thresholds for this river (the historical reanalysis fitting is still in progress) — this is a raw discharge-vs-long-term-average comparison, NOT a return-period/threshold comparison. Your flood reasoning MUST state that explicitly (e.g. that this is not compared against a return-period threshold), never implying an X-year return period you don't actually have. This is still real upstream/riverine information this system did not previously have for this woreda — name the actual multiple in your reasoning. Despite this, flood confidence MUST STILL be 'low' for now — this reflects current system policy pending a separate review, not a limitation of the GloFAS data itself. flood dataSources MUST include \"glofas-discharge\" when you use this reading.",
+      );
+    }
+  } else if (input.riverContext?.isRiverine) {
+    system.push(
+      "",
+      "No GloFAS river discharge forecast is cached for this woreda yet, despite it being riverine — do not cite \"glofas-discharge\" in flood dataSources; fall back to the local-rainfall-only flood reasoning above.",
+    );
   }
 
   if (input.droughtIndicator) {
@@ -227,6 +304,9 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     input.riverContext
       ? `River context (HydroRIVERS, static): ${JSON.stringify(input.riverContext)}`
       : "No river context available for this woreda.",
+    input.glofasDischarge
+      ? `GloFAS river discharge forecast (return-period class only): ${JSON.stringify(input.glofasDischarge)}`
+      : "No GloFAS river discharge forecast available.",
     input.manualBulletinText
       ? `Manual bulletin from admin panel: ${input.manualBulletinText}`
       : "No manual bulletin on file for this woreda.",
@@ -279,7 +359,14 @@ export async function interpretHazard(
     // prompt alone.
     const floodConfidenceHonest = parsed === null || parsed.flood.confidence === "low";
     const floodDataSourcesHonest =
-      parsed === null || (parsed.flood.dataSources.length === 1 && parsed.flood.dataSources[0] === "open-meteo");
+      parsed === null ||
+      (parsed.flood.dataSources.includes("open-meteo") &&
+        parsed.flood.dataSources.every((s) => s === "open-meteo" || s === "glofas-discharge"));
+    const floodGlofasCitationHonest =
+      parsed === null ||
+      (input.glofasDischarge
+        ? parsed.flood.dataSources.includes("glofas-discharge")
+        : !parsed.flood.dataSources.includes("glofas-discharge"));
     const droughtCdiCitationHonest =
       parsed === null ||
       (input.droughtIndicator
@@ -300,6 +387,7 @@ export async function interpretHazard(
       parsed !== null &&
       floodConfidenceHonest &&
       floodDataSourcesHonest &&
+      floodGlofasCitationHonest &&
       droughtCdiCitationHonest &&
       droughtChirpsCitationHonest &&
       droughtNdviCitationHonest;
@@ -328,12 +416,14 @@ export async function interpretHazard(
       : !floodConfidenceHonest
         ? "flood confidence not low"
         : !floodDataSourcesHonest
-          ? "flood cited a data source other than open-meteo"
-          : !droughtCdiCitationHonest
-            ? "drought dataSources didn't match whether a CDI reading was actually provided"
-            : !droughtChirpsCitationHonest
-              ? "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided"
-              : "drought dataSources didn't match whether an NDVI reading was actually provided";
+          ? "flood cited a data source other than open-meteo/glofas-discharge"
+          : !floodGlofasCitationHonest
+            ? "flood dataSources didn't match whether a GloFAS discharge reading was actually provided"
+            : !droughtCdiCitationHonest
+              ? "drought dataSources didn't match whether a CDI reading was actually provided"
+              : !droughtChirpsCitationHonest
+                ? "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided"
+                : "drought dataSources didn't match whether an NDVI reading was actually provided";
     failedAttempts.push({ attempt, rawResponse, reason });
   }
 

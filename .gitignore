@@ -44,6 +44,15 @@ yarn-error.log*
 # redistributable; ingest via scripts/ingest-docs.ts, don't commit)
 /corpus/
 
+# ephemeral CDS/EWDS job-tracking manifest and downloaded GRIBs from
+# scripts/gis/submit_glofas_historical.py / fetch_glofas_historical.py
+/glofas_historical_requests.json
+/glofas_historical/
+
+# python
+__pycache__/
+*.pyc
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

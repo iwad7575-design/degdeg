@@ -9,7 +9,7 @@ export const CONFIDENCE_LEVELS = ["low", "medium", "high"] as const;
  * about lib/data-sources/ as a layering concern; interpret.ts is the one
  * place that actually cross-references both.
  */
-export const DATA_SOURCE_IDS = ["open-meteo", "icpac-cdi", "chirps-rainfall", "ndvi-eviirs"] as const;
+export const DATA_SOURCE_IDS = ["open-meteo", "icpac-cdi", "chirps-rainfall", "ndvi-eviirs", "glofas-discharge"] as const;
 
 /** AI Stage 1 (interpret) output for a single hazard. */
 export const hazardAssessmentSchema = z.object({

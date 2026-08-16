@@ -1,0 +1,406 @@
+"""GloFAS river discharge forecast ingestion for Degdeg's flood pathway
+(Section N, flood phase 2).
+
+Run by .github/workflows/ingest-glofas.yml on GloFAS's real daily forecast
+cadence. Can also be run locally/manually for a one-off proof -- see
+scripts/gis/README.md.
+
+Mirrors ingest_chirps.py's/ingest_ndvi.py's shape:
+  - idempotent by (region_id, forecast_issued_at) -- unique constraint in the
+    DB, upsert-in-place (GloFAS forecasts have no documented revision
+    behavior, unlike NDVI -- a new forecast is simply issued daily)
+  - every invocation logs one row to eo_ingestion_runs regardless of outcome
+  - the heavy GRIB/raster work lives entirely here, off Vercel; the
+    TypeScript app (lib/data-sources/glofasObserved.ts) only ever reads the
+    cache table this writes
+
+Only riverine woredas (regions.is_riverine) are ever populated -- see
+scripts/gis/tag_riverine_woredas.py, which also computes and stores
+river_dominant_reach_lon/lat, the point this script samples at.
+
+Extraction method -- 5x5 grid-cell neighborhood max, not a naive point
+lookup:
+  A river reach's geometric midpoint, sampled against GloFAS's 0.05deg grid,
+  can land one cell off the true channel cell (vector geometry doesn't snap
+  to the raster grid). Confirmed live during research: Kelafo and Mustahil
+  (both real Shabelle-basin woredas with ~180-193 m3/s long-term average
+  discharge per HydroRIVERS) returned exactly 0.0 m3/s from a naive
+  single-point lookup -- the true channel cell, ~377 m3/s, was one cell away
+  in a 5x5 neighborhood print. Fixed by taking the max of the valid
+  (non-nodata) cells in a 5x5 window centered on the dominant-reach point,
+  not a single pixel. discharge_max_intersecting_cms (computed via a
+  polygon zonal max against the whole woreda, not just the neighborhood
+  window) is stored as a SECONDARY, audit/comparison-only column -- never
+  fed to interpret.ts.
+
+Plausibility check: a data-quality guard against a repeat of the above bug
+class (or any other future extraction fault) silently reading as "no flood
+risk" instead of surfacing as wrong. Flags discharge_dominant_reach_cms when
+it falls far outside a defensible multiple of this woreda's own HydroRIVERS
+long-term average (regions.river_max_discharge_cms) -- see
+PLAUSIBILITY_LOW_RATIO/PLAUSIBILITY_HIGH_RATIO below for the exact bounds
+and their rationale. A flagged row is still stored (for audit) but excluded
+from what lib/data-sources/glofasObserved.ts hands to interpret.ts.
+
+Return-period classification: compares discharge_dominant_reach_cms against
+this woreda's Degdeg-fitted Gumbel/L-moments thresholds (see
+scripts/gis/compute_glofas_thresholds.py, climatology_baselines rows with
+variable='glofas_discharge_threshold'). A woreda with no thresholds
+computed yet gets a reading with return_period_class left null -- excluded
+from the AI-facing signal the same way a plausibility-flagged row is,
+never silently treated as "no risk".
+
+Data source (confirmed by direct request before this was written, not
+assumed): cems-glofas-forecast dataset, Copernicus Early Warning Data Store
+(EWDS -- ewds.climate.copernicus.eu/api, NOT the Climate Data Store, a
+distinct API host under the same ECMWF login). Requires a free ECMWF
+account + one-time manual licence acceptance for the cems-floods dataset
+(see docs/data-sources.md). ECMWF_DATASTORES_KEY / ECMWF_DATASTORES_URL are
+auto-discovered by the ecmwf-datastores-client package from the environment.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from datetime import date, datetime, timedelta, timezone
+
+import geopandas as gpd
+import rasterio
+from ecmwf.datastores import Client as EcmwfClient
+from rasterstats import zonal_stats
+from supabase import Client, create_client
+
+SOURCE_ID = "glofas-discharge"
+THRESHOLD_VARIABLE = "glofas_discharge_threshold"
+GLOFAS_DATASET = "cems-glofas-forecast"
+
+# How many days back to probe if today's forecast cycle genuinely isn't
+# published yet -- GloFAS's real publish lag after the nominal 00 UTC cycle
+# hasn't been empirically pinned down yet the way CHIRPS's/ICPAC's were, so
+# this follows the same "probe backwards, don't assume" discipline rather
+# than hardcoding an unverified cadence.
+MAX_FORECAST_LOOKBACK_DAYS = 3
+LEADTIME_HOURS = 24
+
+# 5x5 window (2 cells each direction) around the dominant-reach point --
+# see module docstring for why a single-point lookup is wrong here.
+SNAP_RADIUS_CELLS = 2
+
+# Degrees of margin added around the bounding box of every riverine woreda's
+# dominant-reach point before requesting the forecast area -- generous
+# relative to the 0.05deg grid and the 5x5 (~0.1deg radius) snap window, so
+# no woreda's neighborhood search can fall outside the downloaded raster.
+AREA_MARGIN_DEG = 0.5
+
+# A river's forecast discharge is flagged as implausible relative to its own
+# HydroRIVERS long-term average (river_max_discharge_cms) outside this
+# range. Bounds are deliberately generous, not tight around 1x:
+#   - LOW: the real bug found in research produced an exact 0.0 for rivers
+#     averaging ~180 m3/s (ratio 0). 2% of a river's long-term average
+#     (river_max_discharge_cms > 5 m3/s, i.e. a real river, not a trickle)
+#     is far below any plausible genuine dry-season low, so a reading below
+#     it is a strong extraction-fault signal, not a real drought-flow
+#     observation.
+#   - HIGH: GloFAS's own documented extreme events run a few multiples of
+#     long-term average, not 100x -- a reading 100x the average almost
+#     certainly reflects a wrong cell/unit rather than a real flood, however
+#     extreme.
+PLAUSIBILITY_LOW_RATIO = 0.02
+PLAUSIBILITY_LOW_FLOOR_CMS = 5.0  # only applied when the river's own average exceeds this
+PLAUSIBILITY_HIGH_RATIO = 100.0
+
+
+def classify_return_period(discharge_cms: float, thresholds: dict[int, float]) -> str | None:
+    t2, t5, t20 = thresholds.get(2), thresholds.get(5), thresholds.get(20)
+    if t2 is None or t5 is None or t20 is None:
+        return None
+    if discharge_cms < t2:
+        return "below_2yr"
+    if discharge_cms < t5:
+        return "2yr_5yr"
+    if discharge_cms < t20:
+        return "5yr_20yr"
+    return "above_20yr"
+
+
+def check_plausibility(discharge_cms: float, river_max_discharge_cms: float | None) -> tuple[bool, str | None]:
+    if river_max_discharge_cms is None or river_max_discharge_cms <= 0:
+        return False, None
+    ratio = discharge_cms / river_max_discharge_cms
+    if river_max_discharge_cms > PLAUSIBILITY_LOW_FLOOR_CMS and ratio < PLAUSIBILITY_LOW_RATIO:
+        return True, (
+            f"discharge {discharge_cms:.2f} m3/s is {ratio * 100:.1f}% of this woreda's HydroRIVERS long-term "
+            f"average ({river_max_discharge_cms:.1f} m3/s) -- implausibly low, likely a grid-snap or extraction fault"
+        )
+    if ratio > PLAUSIBILITY_HIGH_RATIO:
+        return True, (
+            f"discharge {discharge_cms:.2f} m3/s is {ratio:.1f}x this woreda's HydroRIVERS long-term average "
+            f"({river_max_discharge_cms:.1f} m3/s) -- implausibly high, likely a wrong cell/unit rather than a real flood"
+        )
+    return False, None
+
+
+def load_riverine_woredas(supabase: Client) -> list[dict]:
+    result = (
+        supabase.table("regions")
+        .select(
+            "id,name_en,river_dominant_reach_lon,river_dominant_reach_lat,river_max_discharge_cms,river_max_stream_order"
+        )
+        .eq("level", "woreda")
+        .eq("is_riverine", True)
+        .execute()
+    )
+    rows = [
+        r
+        for r in result.data
+        if r.get("river_dominant_reach_lon") is not None and r.get("river_dominant_reach_lat") is not None
+    ]
+    if not rows:
+        raise RuntimeError(
+            "No riverine woredas with a dominant-reach point found -- has scripts/gis/tag_riverine_woredas.py "
+            "(post-20260819100000 migration) been run?"
+        )
+    return rows
+
+
+def load_riverine_geodataframe(supabase: Client, region_ids: list[str]) -> gpd.GeoDataFrame:
+    result = (
+        supabase.table("regions_geojson")
+        .select("id,geom")
+        .eq("level", "woreda")
+        .in_("id", region_ids)
+        .execute()
+    )
+    features = [
+        {"type": "Feature", "geometry": r["geom"], "properties": {"id": r["id"]}}
+        for r in result.data
+        if r.get("geom") is not None
+    ]
+    return gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
+
+
+def load_thresholds(supabase: Client, region_ids: list[str]) -> dict[str, dict[int, float]]:
+    result = (
+        supabase.table("climatology_baselines")
+        .select("region_id,return_period_years,mean_value")
+        .eq("variable", THRESHOLD_VARIABLE)
+        .in_("region_id", region_ids)
+        .execute()
+    )
+    thresholds: dict[str, dict[int, float]] = {}
+    for row in result.data:
+        thresholds.setdefault(row["region_id"], {})[row["return_period_years"]] = float(row["mean_value"])
+    return thresholds
+
+
+def compute_area(woredas: list[dict]) -> list[float]:
+    lons = [w["river_dominant_reach_lon"] for w in woredas]
+    lats = [w["river_dominant_reach_lat"] for w in woredas]
+    north = max(lats) + AREA_MARGIN_DEG
+    south = min(lats) - AREA_MARGIN_DEG
+    west = min(lons) - AREA_MARGIN_DEG
+    east = max(lons) + AREA_MARGIN_DEG
+    return [north, west, south, east]
+
+
+def find_latest_available_forecast(client: EcmwfClient, area: list[float]) -> tuple[str, str] | None:
+    """Probes backwards from today's UTC date for the newest forecast cycle
+    that's actually available, downloading nothing until a real match is
+    found. Returns (grib_path, issued_date_iso), or None if nothing was
+    found within the lookback window."""
+    candidate = date.today()
+    for _ in range(MAX_FORECAST_LOOKBACK_DAYS):
+        request = {
+            "system_version": "operational",
+            "hydrological_model": "lisflood",
+            "product_type": "control_forecast",
+            "variable": "river_discharge_in_the_last_24_hours",
+            "year": f"{candidate.year:04d}",
+            "month": f"{candidate.month:02d}",
+            "day": f"{candidate.day:02d}",
+            "leadtime_hour": str(LEADTIME_HOURS),
+            "data_format": "grib2",
+            "download_format": "unarchived",
+            "area": area,
+        }
+        fd, path = tempfile.mkstemp(suffix=".grib2")
+        os.close(fd)
+        try:
+            client.retrieve(GLOFAS_DATASET, request, target=path)
+            return path, candidate.isoformat()
+        except Exception:
+            os.remove(path)
+            candidate -= timedelta(days=1)
+    return None
+
+
+def sample_neighborhood_max(src, band, nodata: float, lon: float, lat: float) -> float | None:
+    # src.index() (not a hand-rolled affine inversion) -- validated during
+    # research as the correct row/col lookup; requires explicit float()
+    # casts on the inputs (numpy-typed coordinates from a prior .interpolate()
+    # call raised "only 0-dimensional arrays can be converted to Python
+    # scalars" here otherwise -- a real error hit and fixed during research).
+    row_idx, col_idx = src.index(float(lon), float(lat))
+    r0, r1 = max(0, row_idx - SNAP_RADIUS_CELLS), min(band.shape[0], row_idx + SNAP_RADIUS_CELLS + 1)
+    c0, c1 = max(0, col_idx - SNAP_RADIUS_CELLS), min(band.shape[1], col_idx + SNAP_RADIUS_CELLS + 1)
+    window = band[r0:r1, c0:c1]
+    valid = window[window != nodata]
+    return float(valid.max()) if valid.size else None
+
+
+def log_run(
+    supabase: Client,
+    checked_at: str,
+    outcome: str,
+    resource_filename: str | None = None,
+    period_start: str | None = None,
+    regions_updated: int | None = None,
+    error: str | None = None,
+) -> None:
+    supabase.table("eo_ingestion_runs").insert(
+        {
+            "source_id": SOURCE_ID,
+            "checked_at": checked_at,
+            "resource_filename": resource_filename,
+            "period_start": period_start,
+            "outcome": outcome,
+            "regions_updated": regions_updated,
+            "error": error,
+        }
+    ).execute()
+
+
+def main() -> int:
+    supabase_url = os.environ["SUPABASE_URL"]
+    supabase_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    supabase = create_client(supabase_url, supabase_key)
+
+    checked_at = datetime.now(timezone.utc).isoformat()
+    resolved_resource: str | None = None
+    resolved_period_start: str | None = None
+
+    try:
+        woredas = load_riverine_woredas(supabase)
+        region_ids = [w["id"] for w in woredas]
+        print(f"{len(woredas)} riverine woredas with a dominant-reach point.")
+
+        thresholds_by_region = load_thresholds(supabase, region_ids)
+        print(f"Thresholds computed for {len(thresholds_by_region)}/{len(woredas)} woredas so far.")
+
+        gdf = load_riverine_geodataframe(supabase, region_ids)
+        area = compute_area(woredas)
+
+        client = EcmwfClient()
+        found = find_latest_available_forecast(client, area)
+        if found is None:
+            print(f"No GloFAS forecast cycle found within the last {MAX_FORECAST_LOOKBACK_DAYS} days.")
+            log_run(supabase, checked_at, outcome="no_data_available")
+            return 0
+
+        grib_path, issued_date = found
+        resolved_resource = os.path.basename(grib_path)
+        resolved_period_start = issued_date
+        valid_date = (date.fromisoformat(issued_date) + timedelta(hours=LEADTIME_HOURS)).isoformat()
+
+        try:
+            with rasterio.open(grib_path) as src:
+                band = src.read(1)
+                nodata = src.nodata if src.nodata is not None else 9999.0
+
+                dominant_by_region: dict[str, float | None] = {}
+                for w in woredas:
+                    dominant_by_region[w["id"]] = sample_neighborhood_max(
+                        src, band, nodata, w["river_dominant_reach_lon"], w["river_dominant_reach_lat"]
+                    )
+
+            # Secondary, audit-only column: true polygon zonal max across
+            # every cell the woreda's boundary touches -- a coarser, more
+            # inclusive figure than the dominant-reach neighborhood search,
+            # never fed to interpret.ts (see glofas_discharge_readings.
+            # discharge_max_intersecting_cms's column comment).
+            zonal = zonal_stats(gdf.geometry, grib_path, stats=["max"], nodata=nodata, all_touched=True)
+            max_intersecting_by_region = {
+                region_id: (stat.get("max"))
+                for region_id, stat in zip(gdf["id"], zonal)
+            }
+        finally:
+            os.remove(grib_path)
+
+        rows = []
+        for w in woredas:
+            region_id = w["id"]
+            dominant_cms = dominant_by_region.get(region_id)
+            if dominant_cms is None:
+                continue
+
+            thresholds = thresholds_by_region.get(region_id, {})
+            return_period_class = classify_return_period(dominant_cms, thresholds)
+            flagged, note = check_plausibility(dominant_cms, w.get("river_max_discharge_cms"))
+
+            rows.append(
+                {
+                    "region_id": region_id,
+                    "forecast_issued_at": issued_date,
+                    "leadtime_hours": LEADTIME_HOURS,
+                    "valid_date": valid_date,
+                    "discharge_dominant_reach_cms": dominant_cms,
+                    "discharge_max_intersecting_cms": max_intersecting_by_region.get(region_id),
+                    "dominant_reach_stream_order": w.get("river_max_stream_order"),
+                    "return_period_class": return_period_class,
+                    "threshold_2yr_cms": thresholds.get(2),
+                    "threshold_5yr_cms": thresholds.get(5),
+                    "threshold_20yr_cms": thresholds.get(20),
+                    "plausibility_flag": flagged,
+                    "plausibility_note": note,
+                    "source_dataset": GLOFAS_DATASET,
+                    "published_at": None,  # GloFAS doesn't expose a distinct publish timestamp per file, unlike CHIRPS/NDVI's HTTP Last-Modified
+                    "last_checked_at": checked_at,
+                }
+            )
+
+        if not rows:
+            log_run(
+                supabase,
+                checked_at,
+                outcome="no_data_available",
+                resource_filename=resolved_resource,
+                period_start=resolved_period_start,
+            )
+            return 0
+
+        supabase.table("glofas_discharge_readings").upsert(
+            rows, on_conflict="region_id,forecast_issued_at"
+        ).execute()
+
+        flagged_count = sum(1 for r in rows if r["plausibility_flag"])
+        print(
+            f"Ingested {len(rows)} woreda readings for forecast issued {issued_date} "
+            f"(+{LEADTIME_HOURS}h leadtime, valid {valid_date}) -- {flagged_count} flagged implausible."
+        )
+        log_run(
+            supabase,
+            checked_at,
+            outcome="ingested",
+            resource_filename=resolved_resource,
+            period_start=resolved_period_start,
+            regions_updated=len(rows),
+        )
+        return 0
+
+    except Exception as exc:  # noqa: BLE001 -- top-level job entrypoint, must always log before failing
+        print(f"ERROR: {exc}", file=sys.stderr)
+        log_run(
+            supabase,
+            checked_at,
+            outcome="error",
+            resource_filename=resolved_resource,
+            period_start=resolved_period_start,
+            error=str(exc),
+        )
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())

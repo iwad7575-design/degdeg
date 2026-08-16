@@ -1,0 +1,35 @@
+name: Ingest GloFAS river discharge forecast
+
+# Daily: GloFAS issues a new forecast cycle once a day. Real publish lag
+# after the nominal 00 UTC cycle hasn't been empirically pinned down the way
+# CHIRPS's/ICPAC's were (see scripts/gis/ingest_glofas.py's module
+# docstring) -- 09:00 UTC gives a conservative buffer, and the script's own
+# MAX_FORECAST_LOOKBACK_DAYS probes backwards if today's cycle genuinely
+# isn't ready yet, the same discipline CHIRPS/ICPAC already use. Offset from
+# the CHIRPS/ICPAC/NDVI crons purely to spread load.
+on:
+  schedule:
+    - cron: "15 9 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r scripts/gis/requirements.txt
+
+      - name: Run GloFAS ingestion
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ECMWF_DATASTORES_URL: ${{ secrets.ECMWF_DATASTORES_URL }}
+          ECMWF_DATASTORES_KEY: ${{ secrets.ECMWF_DATASTORES_KEY }}
+        run: python scripts/gis/ingest_glofas.py

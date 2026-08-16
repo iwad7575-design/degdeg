@@ -51,6 +51,13 @@ RIVER_DATA_SOURCE = "HydroSHEDS / HydroRIVERS v1.0 (Lehner & Grill 2013), data.h
 
 
 def download_hydrorivers() -> str:
+    # Optional: skip the ~108MB download when a shapefile is already
+    # available locally (e.g. from a prior run this session) -- same
+    # convenience as scripts/gis/submit_glofas_historical.py's identical
+    # override. Not used by default; this script normally fetches fresh.
+    cached = os.environ.get("GLOFAS_HYDRORIVERS_SHP_PATH")
+    if cached and os.path.exists(cached):
+        return cached
     resp = requests.get(HYDRORIVERS_URL, timeout=300)
     resp.raise_for_status()
     tmpdir = tempfile.mkdtemp()
@@ -101,23 +108,53 @@ def main() -> int:
     major = rivers_clip[rivers_clip.ORD_STRA >= MAJOR_STREAM_ORDER_THRESHOLD]
     print(f"  {len(major)} major reaches (ORD_STRA >= {MAJOR_STREAM_ORDER_THRESHOLD}) in the woreda bounding box")
 
-    joined = gpd.sjoin(wgdf, major, how="inner", predicate="intersects")
+    # reset_index: sjoin's result keeps wgdf's original (left) index, repeated
+    # once per intersecting reach -- NOT unique. groupby(...).idxmax() below
+    # returns those (non-unique) index labels, and joined.loc[...] on a
+    # non-unique index returns EVERY row sharing that label, not just the
+    # one row idxmax actually picked (confirmed live: produced 1194
+    # "dominant reach" rows instead of the correct ~60, one per riverine
+    # woreda, before this reset was added). agg() below is unaffected by
+    # this (a plain groupby-aggregate, not a .loc lookup) but reset here too
+    # for consistency, since both are derived from the same joined frame.
+    joined = gpd.sjoin(wgdf, major, how="inner", predicate="intersects").reset_index(drop=True)
     agg = joined.groupby("id").agg(
         river_max_stream_order=("ORD_STRA", "max"),
         river_max_discharge_cms=("DIS_AV_CMS", "max"),
         zone=("zone", "first"),
     )
 
+    # Dominant-reach sample point for GloFAS extraction (added alongside the
+    # original riverine columns, see
+    # supabase/migrations/20260819100000_glofas_dominant_reach_point.sql):
+    # the single highest-ORD_STRA reach intersecting each woreda, not just
+    # "the max across all intersecting reaches" the way river_max_* above
+    # are computed -- a specific reach's geometry is needed to get a point to
+    # sample GloFAS's raster at. idxmax breaks ties by first occurrence,
+    # which is fine here (a genuine ORD_STRA tie between two reaches in the
+    # same woreda would be an unusual edge case, not silently wrong either
+    # way -- both candidates are equally "dominant" by this definition).
+    dominant_rows = joined.loc[joined.groupby("id")["ORD_STRA"].idxmax()]
+    dominant_reach_geoms = major.geometry.loc[dominant_rows["index_right"]].reset_index(drop=True)
+    dominant_midpoints = dominant_reach_geoms.interpolate(0.5, normalized=True)
+    dominant_points = {
+        region_id: (float(pt.x), float(pt.y))
+        for region_id, pt in zip(dominant_rows["id"], dominant_midpoints)
+    }
+
     computed_at = datetime.now(timezone.utc).isoformat()
     riverine_count = 0
     for region_id in wgdf["id"]:
         if region_id in agg.index:
             a = agg.loc[region_id]
+            lon, lat = dominant_points[region_id]
             row = {
                 "is_riverine": True,
                 "river_basin": ZONE_TO_BASIN.get(a["zone"], "other"),
                 "river_max_stream_order": int(a["river_max_stream_order"]),
                 "river_max_discharge_cms": float(a["river_max_discharge_cms"]),
+                "river_dominant_reach_lon": lon,
+                "river_dominant_reach_lat": lat,
                 "river_data_source": RIVER_DATA_SOURCE,
                 "river_data_computed_at": computed_at,
             }
@@ -128,6 +165,8 @@ def main() -> int:
                 "river_basin": None,
                 "river_max_stream_order": None,
                 "river_max_discharge_cms": None,
+                "river_dominant_reach_lon": None,
+                "river_dominant_reach_lat": None,
                 "river_data_source": RIVER_DATA_SOURCE,
                 "river_data_computed_at": computed_at,
             }

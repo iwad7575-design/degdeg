@@ -363,4 +363,121 @@ describe("interpretHazard", () => {
     expect(result.status).toBe("ok");
     expect(parseMock).toHaveBeenCalledTimes(1);
   });
+
+  const glofasDischarge = {
+    dischargeCms: 340,
+    longTermAverageCms: 180,
+    returnPeriodClass: "2yr_5yr" as const,
+    forecastIssuedAt: "2026-08-15",
+    validDate: "2026-08-16",
+    leadtimeHours: 24,
+  };
+
+  const glofasDischargeInterim = {
+    dischargeCms: 340,
+    longTermAverageCms: 180,
+    returnPeriodClass: null,
+    forecastIssuedAt: "2026-08-15",
+    validDate: "2026-08-16",
+    leadtimeHours: 24,
+  };
+
+  it("rejects a flood assessment that omits glofas-discharge when a reading was provided, retries, then escalates", async () => {
+    parseMock.mockResolvedValue(chatCompletion(validDualAssessment)); // flood.dataSources is ["open-meteo"] only
+
+    const result = await interpretHazard({ ...baseInput, glofasDischarge });
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a flood assessment that correctly cites glofas-discharge when a reading was provided, confidence still low", async () => {
+    const withGlofasCitation = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, dataSources: ["open-meteo", "glofas-discharge"] },
+    };
+    parseMock.mockResolvedValueOnce(chatCompletion(withGlofasCitation));
+
+    const result = await interpretHazard({ ...baseInput, glofasDischarge });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+    if (result.status === "ok") {
+      expect(result.assessments.flood.confidence).toBe("low");
+    }
+  });
+
+  it("rejects a flood assessment that hallucinates glofas-discharge when no reading was provided, retries, then escalates", async () => {
+    const hallucinatedCitation = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, dataSources: ["open-meteo", "glofas-discharge"] },
+    };
+    parseMock.mockResolvedValue(chatCompletion(hallucinatedCitation));
+
+    const result = await interpretHazard(baseInput); // no glofasDischarge
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("still rejects non-low flood confidence even when a GloFAS reading is provided and cited", async () => {
+    const overconfidentFlood = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, confidence: "medium", dataSources: ["open-meteo", "glofas-discharge"] },
+    };
+    parseMock.mockResolvedValue(chatCompletion(overconfidentFlood));
+
+    const result = await interpretHazard({ ...baseInput, glofasDischarge });
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("still rejects a flood assessment citing an unrelated drought-only source (e.g. icpac-cdi) even with a GloFAS reading present", async () => {
+    const badCitation = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, dataSources: ["open-meteo", "glofas-discharge", "icpac-cdi"] },
+    };
+    parseMock.mockResolvedValue(chatCompletion(badCitation));
+
+    const result = await interpretHazard({ ...baseInput, glofasDischarge });
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  // Interim mode (returnPeriodClass: null) -- thresholds not computed yet.
+  // Citation/confidence honesty checks only key off whether glofasDischarge
+  // was supplied at all, so they behave identically to threshold mode; these
+  // tests just confirm interim mode is accepted and doesn't require anything
+  // different from the schema/honesty-check side.
+  it("accepts a flood assessment citing glofas-discharge in interim mode (no return-period class yet), confidence still low", async () => {
+    const withGlofasCitation = {
+      drought: validDualAssessment.drought,
+      flood: { ...validDualAssessment.flood, dataSources: ["open-meteo", "glofas-discharge"] },
+    };
+    parseMock.mockResolvedValueOnce(chatCompletion(withGlofasCitation));
+
+    const result = await interpretHazard({ ...baseInput, glofasDischarge: glofasDischargeInterim });
+
+    expect(result.status).toBe("ok");
+    expect(parseMock).toHaveBeenCalledTimes(1);
+    if (result.status === "ok") {
+      expect(result.assessments.flood.confidence).toBe("low");
+    }
+  });
+
+  it("rejects an interim-mode flood assessment that omits glofas-discharge when a reading was provided", async () => {
+    parseMock.mockResolvedValue(chatCompletion(validDualAssessment)); // flood.dataSources is ["open-meteo"] only
+
+    const result = await interpretHazard({ ...baseInput, glofasDischarge: glofasDischargeInterim });
+
+    expect(result.status).toBe("escalated");
+    expect(parseMock).toHaveBeenCalledTimes(2);
+    expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
 });

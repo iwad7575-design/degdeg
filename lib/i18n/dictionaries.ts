@@ -56,6 +56,18 @@ export type Dictionary = {
     ndviInterimTag: string;
     /** Small status tag shown once a later ingest run confirmed FEWS NET's revised value for this dekad. */
     ndviRevisedTag: string;
+    /** "{class}" is replaced with the return-period class label (e.g. "between the 2- and 5-year threshold"). */
+    glofasReturnPeriodTemplate: string;
+    /** "{date}" is the forecast's valid date. */
+    glofasValidDateTemplate: string;
+    glofasClassBelow2yr: string;
+    glofasClass2yr5yr: string;
+    glofasClass5yr20yr: string;
+    glofasClassAbove20yr: string;
+    /** "{cms}" is the raw discharge; "{ratio}" is replaced with the rendered glofasInterimRatioTemplate (or empty string when no long-term average is available). Shown only until return-period thresholds are computed. */
+    glofasInterimTemplate: string;
+    /** "{ratio}" is a decimal multiple, e.g. "1.9". */
+    glofasInterimRatioTemplate: string;
   };
   admin: {
     title: string;
@@ -413,6 +425,14 @@ const so: Dictionary = {
     ndviRawValueTemplate: "NDVI cad {value}",
     ndviInterimTag: "ku meel gaar ah",
     ndviRevisedTag: "la dib u eegay",
+    glofasReturnPeriodTemplate: "Qulqulka webiga: {class}",
+    glofasValidDateTemplate: "taariikhda {date}",
+    glofasClassBelow2yr: "hoosta heerka soo noqnoqoshada 2-sano (caadi)",
+    glofasClass2yr5yr: "u dhexeeya heerka 2-sano iyo 5-sano (kor u kacay)",
+    glofasClass5yr20yr: "u dhexeeya heerka 5-sano iyo 20-sano (sare)",
+    glofasClassAbove20yr: "ka sarreeya heerka soo noqnoqoshada 20-sano (aad u sarreeya)",
+    glofasInterimTemplate: "Qulqulka webiga: {cms} m³/s{ratio} (heerarka soo noqnoqoshada wali lama xisaabin)",
+    glofasInterimRatioTemplate: " ({ratio}x celceliska muddada dheer)",
   },
   admin: {
     title: "Maamulka Khatarta",
@@ -777,6 +797,14 @@ const en: Dictionary = {
     ndviRawValueTemplate: "raw NDVI {value}",
     ndviInterimTag: "provisional",
     ndviRevisedTag: "revised",
+    glofasReturnPeriodTemplate: "River discharge: {class}",
+    glofasValidDateTemplate: "for {date}",
+    glofasClassBelow2yr: "below the 2-year return-period threshold (normal)",
+    glofasClass2yr5yr: "between the 2- and 5-year return-period thresholds (elevated)",
+    glofasClass5yr20yr: "between the 5- and 20-year return-period thresholds (high)",
+    glofasClassAbove20yr: "above the 20-year return-period threshold (extreme)",
+    glofasInterimTemplate: "River discharge: {cms} m³/s{ratio} (return-period thresholds not yet computed)",
+    glofasInterimRatioTemplate: " ({ratio}x long-term average)",
   },
   admin: {
     title: "Hazard Admin",

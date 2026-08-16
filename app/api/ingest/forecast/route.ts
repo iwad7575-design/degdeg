@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWoredaCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
 import type { NormalizedSignal } from "@/lib/data-sources/types";
-import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput, type RiverContext } from "@/lib/ai/interpret";
+import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput, type RiverContext, type GlofasDischargeInput } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
@@ -252,6 +252,33 @@ async function processWoreda(
           }
         : undefined;
 
+    // glofas-discharge is optional the same way as the drought-only signals
+    // -- absent for any non-riverine woreda (never populated, see
+    // lib/data-sources/glofasObserved.ts) and for a riverine woreda whose
+    // daily GitHub Actions ingest hasn't run yet or whose reading was
+    // excluded as implausible. FLOOD-only, never drought.
+    const glofasOutcome = sourceOutcomes.find((o) => o.sourceId === "glofas-discharge");
+    const glofasSignal = glofasOutcome?.status === "ok" ? glofasOutcome.signals[0] : undefined;
+
+    let glofasDischarge: GlofasDischargeInput | undefined;
+    if (glofasSignal) {
+      const glofasValue = glofasSignal.value as {
+        dischargeCms: number;
+        longTermAverageCms?: number;
+        returnPeriodClass?: Exclude<GlofasDischargeInput["returnPeriodClass"], null>;
+        forecastIssuedAt: string;
+        leadtimeHours: number;
+      };
+      glofasDischarge = {
+        dischargeCms: glofasValue.dischargeCms,
+        longTermAverageCms: glofasValue.longTermAverageCms ?? null,
+        returnPeriodClass: glofasValue.returnPeriodClass ?? null,
+        forecastIssuedAt: glofasValue.forecastIssuedAt,
+        validDate: glofasSignal.periodStart,
+        leadtimeHours: glofasValue.leadtimeHours,
+      };
+    }
+
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,
       regionName: woreda.name_en,
@@ -260,6 +287,7 @@ async function processWoreda(
       rainfallObserved,
       ndviObserved,
       riverContext,
+      glofasDischarge,
     });
 
     if (interpretation.status === "escalated") {
@@ -278,11 +306,14 @@ async function processWoreda(
     const droughtSignalsUsed = [openMeteoSignal, icpacSignal, chirpsSignal, ndviSignal].filter(
       (s): s is NormalizedSignal => s !== undefined,
     );
+    const floodSignalsUsed = [openMeteoSignal, glofasSignal].filter(
+      (s): s is NormalizedSignal => s !== undefined,
+    );
 
     const outcomes = await Promise.all(
       [
         { assessment: interpretation.assessments.drought, signalsUsed: droughtSignalsUsed },
-        { assessment: interpretation.assessments.flood, signalsUsed: [openMeteoSignal] },
+        { assessment: interpretation.assessments.flood, signalsUsed: floodSignalsUsed },
       ].map(({ assessment, signalsUsed }) =>
         processHazardAssessment(supabase, woreda, assessment, rules, raw, signalsUsed, validFrom, validTo),
       ),
