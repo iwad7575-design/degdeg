@@ -126,17 +126,41 @@ def main() -> int:
 
     # Dominant-reach sample point for GloFAS extraction (added alongside the
     # original riverine columns, see
-    # supabase/migrations/20260819100000_glofas_dominant_reach_point.sql):
-    # the single highest-ORD_STRA reach intersecting each woreda, not just
-    # "the max across all intersecting reaches" the way river_max_* above
-    # are computed -- a specific reach's geometry is needed to get a point to
-    # sample GloFAS's raster at. idxmax breaks ties by first occurrence,
-    # which is fine here (a genuine ORD_STRA tie between two reaches in the
-    # same woreda would be an unusual edge case, not silently wrong either
-    # way -- both candidates are equally "dominant" by this definition).
-    dominant_rows = joined.loc[joined.groupby("id")["ORD_STRA"].idxmax()]
-    dominant_reach_geoms = major.geometry.loc[dominant_rows["index_right"]].reset_index(drop=True)
-    dominant_midpoints = dominant_reach_geoms.interpolate(0.5, normalized=True)
+    # supabase/migrations/20260819100000_glofas_dominant_reach_point.sql).
+    #
+    # SECOND real bug found here (2026-08-20, investigating why Bokh/Danod/
+    # Gashamo/Galhamur's GloFAS readings kept coming back near-zero): HydroRIVERS
+    # breaks a single conceptual river into MANY short segments between
+    # confluences/bends -- a woreda can have dozens of reaches tied at the
+    # same max ORD_STRA (confirmed live: Bokh alone has ~30). The original
+    # `idxmax()` on ORD_STRA breaks that tie by arbitrary join order, not
+    # anything hydrologically meaningful, and then took the midpoint of the
+    # WINNING reach's FULL geometry -- which can extend beyond the woreda
+    # polygon that "selected" it (confirmed live: several of Bokh's own
+    # candidate reaches had their full-geometry midpoint fall OUTSIDE Bokh's
+    # polygon entirely). Investigation also showed this did NOT explain
+    # Bokh/Danod's specific near-zero readings -- their selected points were
+    # already safely inside their own polygons, and the "0.0" values were
+    # corroborated by real CHIRPS rainfall deficits (-59% to -100% anomaly)
+    # for those exact woredas, i.e. genuine dry-season low flow, not a
+    # placement bug for those two specifically. But the underlying selection
+    # method was still fixable and worth fixing regardless: ties at the max
+    # ORD_STRA are now broken by the LONGEST clipped-to-polygon segment
+    # (a meaningful, stable tiebreak instead of arbitrary join order), and
+    # the sample point is the midpoint of that CLIPPED segment, not the full
+    # unclipped reach -- guaranteeing the point can never fall outside the
+    # woreda whose polygon selected it.
+    reach_geoms = major.geometry.loc[joined["index_right"]].reset_index(drop=True)
+    poly_geoms = joined.geometry.reset_index(drop=True)
+    clipped_geoms = reach_geoms.intersection(poly_geoms)
+    joined = joined.assign(_clipped_length=clipped_geoms.length)
+
+    max_order_per_woreda = joined.groupby("id")["ORD_STRA"].transform("max")
+    at_max_order = joined[joined["ORD_STRA"] == max_order_per_woreda]
+    dominant_idx = at_max_order.groupby("id")["_clipped_length"].idxmax()
+    dominant_rows = joined.loc[dominant_idx]
+    dominant_clipped_geoms = clipped_geoms.loc[dominant_idx].reset_index(drop=True)
+    dominant_midpoints = dominant_clipped_geoms.interpolate(0.5, normalized=True)
     dominant_points = {
         region_id: (float(pt.x), float(pt.y))
         for region_id, pt in zip(dominant_rows["id"], dominant_midpoints)

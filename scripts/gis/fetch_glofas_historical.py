@@ -56,7 +56,15 @@ def main() -> int:
             entry["downloaded_path"] = target
             ready += 1
         elif status in ("failed", "dismissed", "rejected"):
-            print(f"{year}: FAILED (request_id {entry['request_id']}) -- {remote.error if hasattr(remote, 'error') else status}")
+            # NEVER print `remote` or `remote.error` directly -- remote.error
+            # is a bound method (not a value), and both its repr() and the
+            # Remote object's own repr() include the client's auth headers
+            # (confirmed live: this leaked the ECMWF token into session
+            # output once already). Pull only the plain-dict reply's own
+            # message fields, which contain no credentials.
+            reply = remote.reply if isinstance(remote.reply, dict) else {}
+            message = reply.get("message") or reply.get("title") or status
+            print(f"{year}: FAILED (request_id {entry['request_id']}) -- {message}")
             entry["status"] = status
             failed += 1
         else:
