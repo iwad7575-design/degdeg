@@ -64,6 +64,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import time
 from datetime import date, datetime, timedelta, timezone
 
 import geopandas as gpd
@@ -110,6 +111,25 @@ AREA_MARGIN_DEG = 0.5
 PLAUSIBILITY_LOW_RATIO = 0.02
 PLAUSIBILITY_LOW_FLOOR_CMS = 5.0  # only applied when the river's own average exceeds this
 PLAUSIBILITY_HIGH_RATIO = 100.0
+
+# Submit-then-poll, not a single blocking client.retrieve() call, so a
+# request that's still queued server-side when the GitHub Actions job's
+# budget runs out exits cleanly (outcome="queued", exit 0) instead of the
+# job hanging until the workflow's own 30-minute timeout kills it (see
+# .github/workflows/ingest-glofas.yml) uncleanly. 20 minutes leaves margin
+# inside that 30-minute ceiling for dependency install (~15s, measured) and
+# the raster/DB work after a successful download.
+FORECAST_POLL_TIMEOUT_SECONDS = 20 * 60
+FORECAST_POLL_INTERVAL_SECONDS = 20
+FORECAST_TERMINAL_FAILURE_STATUSES = {"failed", "dismissed", "rejected"}
+
+
+class GlofasStillQueued(Exception):
+    """Raised when a submitted request is still non-terminal (accepted/
+    running/queued) after FORECAST_POLL_TIMEOUT_SECONDS -- caught
+    specifically in main() and logged as outcome="queued", exit 0, NOT
+    treated as a failure. A genuine API/data error raises normally and is
+    still treated as a real failure (see main()'s except Exception clause)."""
 
 
 def classify_return_period(discharge_cms: float, thresholds: dict[int, float]) -> str | None:
@@ -209,7 +229,17 @@ def find_latest_available_forecast(client: EcmwfClient, area: list[float]) -> tu
     """Probes backwards from today's UTC date for the newest forecast cycle
     that's actually available, downloading nothing until a real match is
     found. Returns (grib_path, issued_date_iso), or None if nothing was
-    found within the lookback window."""
+    found within the lookback window (every candidate date genuinely
+    rejected/unavailable -- a real "no data" outcome, distinct from
+    GlofasStillQueued below).
+
+    Submits then polls (client.submit() + remote.update()), rather than the
+    single blocking client.retrieve() this used originally -- retrieve()
+    gives no way to bound how long a single call can wait, so a request
+    that's still queued when the CI job's time budget runs out would hang
+    until the workflow's own hard timeout killed it uncleanly. Polling with
+    an explicit budget lets a still-queued request exit cleanly instead (see
+    GlofasStillQueued)."""
     candidate = date.today()
     for _ in range(MAX_FORECAST_LOOKBACK_DAYS):
         request = {
@@ -225,14 +255,43 @@ def find_latest_available_forecast(client: EcmwfClient, area: list[float]) -> tu
             "download_format": "unarchived",
             "area": area,
         }
-        fd, path = tempfile.mkstemp(suffix=".grib2")
-        os.close(fd)
         try:
-            client.retrieve(GLOFAS_DATASET, request, target=path)
-            return path, candidate.isoformat()
-        except Exception:
-            os.remove(path)
+            remote = client.submit(GLOFAS_DATASET, request)
+        except Exception as exc:
+            # Confirmed live: today's cycle can genuinely not exist yet and
+            # the API rejects it with a 400 at submit time (not a queued
+            # request that later resolves) -- same "this date's not
+            # available, try the previous one" fallback the old
+            # client.retrieve()-based code had, just re-added here since
+            # switching to submit()+poll for the queued-timeout case above
+            # otherwise let this specific failure mode go uncaught.
+            print(f"  {candidate.isoformat()}: submit rejected ({exc}), trying earlier date")
             candidate -= timedelta(days=1)
+            continue
+
+        deadline = time.monotonic() + FORECAST_POLL_TIMEOUT_SECONDS
+
+        while True:
+            remote.update()
+            status = remote.status
+            if status == "successful":
+                fd, path = tempfile.mkstemp(suffix=".grib2")
+                os.close(fd)
+                remote.download(target=path)
+                return path, candidate.isoformat()
+            if status in FORECAST_TERMINAL_FAILURE_STATUSES:
+                # This specific date genuinely isn't available (or was
+                # rejected) -- try the previous day, same as the old
+                # retrieve()-based behavior on any exception.
+                break
+            if time.monotonic() >= deadline:
+                raise GlofasStillQueued(
+                    f"GloFAS forecast request for {candidate.isoformat()} still '{status}' after "
+                    f"{FORECAST_POLL_TIMEOUT_SECONDS}s -- not a failure, just not ready yet this run"
+                )
+            time.sleep(FORECAST_POLL_INTERVAL_SECONDS)
+
+        candidate -= timedelta(days=1)
     return None
 
 
@@ -386,6 +445,26 @@ def main() -> int:
             resource_filename=resolved_resource,
             period_start=resolved_period_start,
             regions_updated=len(rows),
+        )
+        return 0
+
+    except GlofasStillQueued as exc:
+        # Graceful, not a failure: the request genuinely hasn't cleared the
+        # EWDS queue yet within this run's budget -- same discipline as
+        # CHIRPS/ICPAC/NDVI's "skipped_unchanged"/"no_data_available"
+        # outcomes, which also exit 0 rather than failing the job for a
+        # non-error "nothing new to do (yet)" state. The next scheduled run
+        # tries again from scratch (GloFAS forecasts aren't resumable by
+        # request ID the way the historical backfill script's manifest is --
+        # a new daily cycle supersedes the old request anyway).
+        print(f"QUEUED: {exc}")
+        log_run(
+            supabase,
+            checked_at,
+            outcome="queued",
+            resource_filename=resolved_resource,
+            period_start=resolved_period_start,
+            error=str(exc),
         )
         return 0
 
