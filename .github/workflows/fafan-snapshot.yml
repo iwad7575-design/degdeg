@@ -1,0 +1,49 @@
+name: Fafan Zone snapshot
+
+# Runs after ingest-chirps.yml (09:00 UTC) so this reads freshly-checked
+# CHIRPS data, not yesterday's. Daily, same idempotent-no-op-is-fine
+# discipline as the EO ingestion crons: scripts/gis/fafan_snapshot.py only
+# appends to the divergence log when CHIRPS has actually published a new
+# pentad, and always (re)writes today's dated snapshot file -- a run with
+# nothing new to say still commits the up-to-date snapshot file, which is
+# the point (a same-day re-run overwrites cleanly; a run with a genuinely
+# unchanged divergence log just skips that specific commit).
+on:
+  schedule:
+    - cron: "20 9 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r scripts/gis/requirements.txt
+
+      - name: Run Fafan Zone snapshot
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/gis/fafan_snapshot.py
+
+      - name: Commit snapshot if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/fafan-snapshots/
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Fafan Zone snapshot $(date -u +%Y-%m-%d)"
+            git push
+          fi

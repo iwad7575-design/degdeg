@@ -1,0 +1,7 @@
+# Babile / Harawo CHIRPS rainfall-anomaly divergence log
+
+Tracks whether Babile's and Harawo's rainfall anomalies keep diverging from the rest of Fafan Zone (both were sharply negative while the other 12 woredas were strongly positive in the first observed pentad, 2026-08-11 to 2026-08-15 — see docs/data-sources.md). A new row is appended only when CHIRPS publishes a new pentad, not once per calendar day.
+
+| Pentad | Babile anomaly | Harawo anomaly | Rest-of-zone mean | Still diverging? |
+|---|---|---|---|---|
+| 2026-08-11 | -36% | -67% | +87% | YES |
