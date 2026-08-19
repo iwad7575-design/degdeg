@@ -14,6 +14,57 @@ export type Dictionary = {
     /** "{time}" is replaced with a formatted relative/absolute timestamp. */
     dataAsOfTemplate: string;
   };
+  /** Section N, Phases 5-6: the seven-layer map control + per-layer legends. */
+  mapLayers: {
+    controlLabel: string;
+    layerNames: Record<
+      "risk" | "drought" | "flood" | "rainfall_anomaly" | "ndvi" | "cdi" | "glofas",
+      string
+    >;
+    observedBadge: string;
+    forecastBadge: string;
+    /** Static description for the combined risk layer (drought + flood together). */
+    riskVintageNote: string;
+    /** Static description for the drought layer specifically -- Open-Meteo forecast plus CDI/CHIRPS/NDVI observed evidence. */
+    droughtVintageNote: string;
+    /** Static description for the flood layer specifically -- Open-Meteo forecast plus GloFAS river discharge for riverine woredas. Kept distinct from droughtVintageNote since flood's actual source mix is different (no CDI/CHIRPS/NDVI; GloFAS instead). */
+    floodVintageNote: string;
+    /** "{start}"/"{end}" -> formatted pentad dates. */
+    chirpsVintageTemplate: string;
+    /** "{start}"/"{end}" -> formatted dekad dates; "{status}" -> interimLabel/revisedLabel. */
+    ndviVintageTemplate: string;
+    interimLabel: string;
+    revisedLabel: string;
+    /** "{start}" -> formatted dekad-start date. The 3-13 week lag is a stated property of ICPAC's real publish cadence (see docs/data-sources.md), not computed per-reading. */
+    cdiVintageTemplate: string;
+    /** "{date}" -> formatted valid-date. */
+    glofasVintageTemplate: string;
+    glofasInterimCaption: string;
+    units: {
+      rainfallAnomaly: string;
+      ndvi: string;
+      cdi: string;
+      glofas: string;
+    };
+    /** Short inline suffixes for a specific number (map hover tooltip), distinct from the fuller `units` labels used in the legend. */
+    unitsShort: {
+      rainfallAnomaly: string;
+      ndvi: string;
+      glofas: string;
+    };
+    /** The ONE shared term for "measured but unusable or missing" everywhere on the map (hazard layers' "none" state, an EO reading that's missing or plausibility-excluded) -- never a layer-specific variant. */
+    noUsableData: string;
+    /** The ONE shared term for "this layer structurally does not apply to this woreda" (e.g. GloFAS on a non-riverine woreda) -- never a layer-specific variant. */
+    notApplicable: string;
+    cdiClassLabels: Record<
+      "none" | "watch" | "warning" | "alert" | "partial_recovery" | "full_recovery",
+      string
+    >;
+    /** Each bucket array has exactly 5 labels, lowest to highest, matching lib/map-layers.ts's bucket boundaries. */
+    chirpsBucketLabels: [string, string, string, string, string];
+    ndviBucketLabels: [string, string, string, string, string];
+    glofasBucketLabels: [string, string, string, string, string];
+  };
   hazard: {
     drought: string;
     flood: string;
@@ -388,8 +439,74 @@ const so: Dictionary = {
     legendTitle: "Heerka Khatarta",
     legendWhoLink: "Heerar la jaanqaadi kara WHO",
     loading: "Khariidadda ayaa soo shubanaysa...",
-    noData: "Xog lama helin",
+    noData: "Xog la isticmaali karo lama helin",
     dataAsOfTemplate: "Xogta waa ilaa {time}",
+  },
+  mapLayers: {
+    controlLabel: "Lakabka Khariidadda",
+    layerNames: {
+      risk: "Khatarta Caafimaadka-Cimilada",
+      drought: "Heerka Abaarta",
+      flood: "Heerka Daadka",
+      rainfall_anomaly: "Kalabar Roobka",
+      ndvi: "Xaalada Dhirta",
+      cdi: "Tilmaanta Abaarta (ICPAC)",
+      glofas: "Qulqulka Webiga (GloFAS)",
+    },
+    observedBadge: "La arkay",
+    forecastBadge: "La saadaaliyay",
+    riskVintageNote: "Qiimaynta AI — waxay isku daraysaa qiimaynta abaarta iyo daadka",
+    droughtVintageNote: "Qiimaynta AI — saadaasha 14-ka maalmood ee Open-Meteo oo lala tashaday CDI/CHIRPS/NDVI marka la heli karo",
+    floodVintageNote: "Qiimaynta AI — saadaasha roobka ee Open-Meteo, degmooyinka webiga ku yaal waxaa lagu daraa qulqulka webiga GloFAS",
+    chirpsVintageTemplate: "CHIRPS oo la arkay, pentad {start}–{end}",
+    ndviVintageTemplate: "FEWS NET eVIIRS oo la arkay, dekad {start}–{end} ({status})",
+    interimLabel: "ku meel gaar ah",
+    revisedLabel: "la dib u eegay",
+    cdiVintageTemplate: "ICPAC dekad {start} — waxaa la daabacaa 3–13 toddobaad gadaal marka",
+    glofasVintageTemplate: "Saadaasha GloFAS ee {date} (+24 saac horusocod)",
+    glofasInterimCaption: "Marka loo eego celceliska muddada dheer — heerarka soo noqnoqoshada wali lama xisaabin",
+    units: {
+      rainfallAnomaly: "% celceliska caadiga ah",
+      ndvi: "% celceliska",
+      cdi: "heer 0–14",
+      glofas: "× celceliska muddada dheer",
+    },
+    unitsShort: {
+      rainfallAnomaly: "%",
+      ndvi: "%",
+      glofas: "×",
+    },
+    noUsableData: "Xog la isticmaali karo lama helin",
+    notApplicable: "Ma khusayso",
+    cdiClassLabels: {
+      none: "Wax abaar ah lama arkin",
+      watch: "La socod",
+      warning: "Digniin",
+      alert: "Gaadhay heer sare",
+      partial_recovery: "Kabasho qayb ah",
+      full_recovery: "Kabasho buuxda",
+    },
+    chirpsBucketLabels: [
+      "Aad u yar (≤-50%)",
+      "Ka hooseysa caadiga (-50% ilaa -20%)",
+      "Caadi ah (-20% ilaa +20%)",
+      "Ka sarreysa caadiga (+20% ilaa +50%)",
+      "Aad uga sarreysa caadiga (≥+50%)",
+    ],
+    ndviBucketLabels: [
+      "Aad uga hooseysa caadiga (<70%)",
+      "Ka hooseysa caadiga (70–90%)",
+      "Caadi ah (90–110%)",
+      "Ka sarreysa caadiga (110–130%)",
+      "Aad uga sarreysa caadiga (≥130%)",
+    ],
+    glofasBucketLabels: [
+      "Aad ka hooseysa celceliska (<0.5×)",
+      "Ka hooseysa celceliska (0.5–1×)",
+      "Ku dhow ama ka sarreeya celceliska (1–2×)",
+      "Kor u kacay (2–5×)",
+      "Aad u sarreeya (≥5×)",
+    ],
   },
   hazard: {
     drought: "Abaar",
@@ -400,7 +517,7 @@ const so: Dictionary = {
     watch: "Digniin",
     warning: "Digniin Sare",
     emergency: "Xaalad Degdeg ah",
-    none: "Xog lama helin",
+    none: "Xog la isticmaali karo lama helin",
   },
   panel: {
     title: "Faahfaahinta Degmada",
@@ -760,8 +877,74 @@ const en: Dictionary = {
     legendTitle: "Hazard Level",
     legendWhoLink: "WHO-compatible alert levels",
     loading: "Loading map...",
-    noData: "No data",
+    noData: "No usable data",
     dataAsOfTemplate: "Data as of {time}",
+  },
+  mapLayers: {
+    controlLabel: "Map Layer",
+    layerNames: {
+      risk: "Climate-Health Risk",
+      drought: "Drought Hazard Level",
+      flood: "Flood Hazard Level",
+      rainfall_anomaly: "Rainfall Anomaly",
+      ndvi: "Vegetation Condition",
+      cdi: "Drought Indicator (ICPAC)",
+      glofas: "River Discharge (GloFAS)",
+    },
+    observedBadge: "Observed",
+    forecastBadge: "Forecast",
+    riskVintageNote: "AI assessment — combines the drought and flood assessments below",
+    droughtVintageNote: "AI assessment — 14-day Open-Meteo forecast combined with CDI/CHIRPS/NDVI observed evidence where available",
+    floodVintageNote: "AI assessment — Open-Meteo rainfall forecast, combined with GloFAS river discharge for riverine woredas",
+    chirpsVintageTemplate: "CHIRPS observed, pentad {start}–{end}",
+    ndviVintageTemplate: "FEWS NET eVIIRS observed, dekad {start}–{end} ({status})",
+    interimLabel: "provisional",
+    revisedLabel: "revised",
+    cdiVintageTemplate: "ICPAC dekad {start} — published with a 3–13 week lag",
+    glofasVintageTemplate: "GloFAS forecast for {date} (+24h leadtime)",
+    glofasInterimCaption: "Shown vs. long-term average — return-period thresholds not yet computed",
+    units: {
+      rainfallAnomaly: "% of normal",
+      ndvi: "% of mean",
+      cdi: "0–14 scale",
+      glofas: "× long-term average",
+    },
+    unitsShort: {
+      rainfallAnomaly: "%",
+      ndvi: "%",
+      glofas: "×",
+    },
+    noUsableData: "No usable data",
+    notApplicable: "Not applicable",
+    cdiClassLabels: {
+      none: "No drought signal",
+      watch: "Watch",
+      warning: "Warning",
+      alert: "Alert",
+      partial_recovery: "Partial recovery",
+      full_recovery: "Full recovery",
+    },
+    chirpsBucketLabels: [
+      "Severe deficit (≤-50%)",
+      "Below normal (-50% to -20%)",
+      "Near normal (-20% to +20%)",
+      "Above normal (+20% to +50%)",
+      "Much above normal (≥+50%)",
+    ],
+    ndviBucketLabels: [
+      "Much below normal (<70%)",
+      "Below normal (70–90%)",
+      "Near normal (90–110%)",
+      "Above normal (110–130%)",
+      "Much above normal (≥130%)",
+    ],
+    glofasBucketLabels: [
+      "Well below average (<0.5×)",
+      "Below average (0.5–1×)",
+      "Near/above average (1–2×)",
+      "Elevated (2–5×)",
+      "Extreme (≥5×)",
+    ],
   },
   hazard: {
     drought: "Drought",
@@ -772,7 +955,7 @@ const en: Dictionary = {
     watch: "Watch",
     warning: "Warning",
     emergency: "Emergency",
-    none: "No data",
+    none: "No usable data",
   },
   panel: {
     title: "Woreda Detail",

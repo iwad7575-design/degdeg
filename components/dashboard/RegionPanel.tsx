@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrainCircuit, CircleAlert, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import type { Language } from "@/lib/i18n/dictionaries";
+import { formatLongDate } from "@/lib/i18n/formatDate";
 import { classifyOutcome } from "@/lib/ai/validators";
 import { hasRole, type CurrentUser } from "@/lib/auth/types";
 import { createAlertFromHealthRisk } from "@/app/alerts/actions";
@@ -101,20 +101,6 @@ type RecommendedActionRow = {
 
 function windowsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
   return aStart <= bEnd && bStart <= aEnd;
-}
-
-/**
- * dekad_start is a plain `date` column ("YYYY-MM-DD", no time component) --
- * formatted with timeZone: "UTC" so the displayed calendar date can't shift
- * by a day depending on the viewer's local timezone offset.
- */
-function formatDekadDate(isoDate: string, lang: Language): string {
-  return new Intl.DateTimeFormat(lang === "so" ? "so" : "en", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(isoDate));
 }
 
 /**
@@ -367,7 +353,7 @@ export function RegionPanel({
                       // honesty discipline as the flood "limited data" badge.
                       const dekadLabel =
                         s.sourceId === "icpac-cdi" && s.periodStart
-                          ? t.panel.icpacDekadTemplate.replace("{date}", formatDekadDate(s.periodStart, lang))
+                          ? t.panel.icpacDekadTemplate.replace("{date}", formatLongDate(s.periodStart, lang))
                           : null;
 
                       // CHIRPS is an OBSERVATION (what actually fell), not a
@@ -378,15 +364,21 @@ export function RegionPanel({
                       let chirpsLabel: string | null = null;
                       if (s.sourceId === "chirps-rainfall" && s.periodStart && s.periodEnd && typeof s.value === "object" && s.value) {
                         const value = s.value as { rainfallMm?: number; rainfallAnomalyPct?: number };
+                        // typeof checks, not `!== undefined` -- a reading
+                        // that's genuinely missing/excluded must never reach
+                        // .toFixed() unguarded (see lib/map-layers.ts's
+                        // formatter functions' doc comment for the class of
+                        // bug this closes, confirmed live on the map's own
+                        // hover tooltip; hardened here defensively too).
                         const mmText =
-                          value.rainfallMm !== undefined
+                          typeof value.rainfallMm === "number"
                             ? t.panel.chirpsObservedTemplate.replace("{mm}", value.rainfallMm.toFixed(1))
                             : null;
                         const periodText = t.panel.chirpsPeriodTemplate
-                          .replace("{start}", formatDekadDate(s.periodStart, lang))
-                          .replace("{end}", formatDekadDate(s.periodEnd, lang));
+                          .replace("{start}", formatLongDate(s.periodStart, lang))
+                          .replace("{end}", formatLongDate(s.periodEnd, lang));
                         const anomalyText =
-                          value.rainfallAnomalyPct !== undefined
+                          typeof value.rainfallAnomalyPct === "number"
                             ? t.panel.chirpsAnomalyTemplate.replace(
                                 "{pct}",
                                 `${value.rainfallAnomalyPct >= 0 ? "+" : ""}${value.rainfallAnomalyPct.toFixed(0)}%`,
@@ -406,15 +398,15 @@ export function RegionPanel({
                       let ndviStatusTag: string | null = null;
                       if (s.sourceId === "ndvi-eviirs" && s.periodStart && s.periodEnd && typeof s.value === "object" && s.value) {
                         const value = s.value as { pctOfMean?: number; ndviValue?: number; status?: "interim" | "revised" };
-                        if (value.pctOfMean !== undefined) {
+                        if (typeof value.pctOfMean === "number") {
                           const pctText = t.panel.ndviObservedTemplate.replace("{pct}", value.pctOfMean.toFixed(0));
                           const rawText =
-                            value.ndviValue !== undefined
+                            typeof value.ndviValue === "number"
                               ? ` (${t.panel.ndviRawValueTemplate.replace("{value}", value.ndviValue.toFixed(2))})`
                               : "";
                           const periodText = t.panel.chirpsPeriodTemplate
-                            .replace("{start}", formatDekadDate(s.periodStart, lang))
-                            .replace("{end}", formatDekadDate(s.periodEnd, lang));
+                            .replace("{start}", formatLongDate(s.periodStart, lang))
+                            .replace("{end}", formatLongDate(s.periodEnd, lang));
                           ndviLabel = `${pctText}${rawText}, ${periodText}`;
                           ndviStatusTag = value.status === "revised" ? t.panel.ndviRevisedTag : t.panel.ndviInterimTag;
                         }
@@ -446,13 +438,13 @@ export function RegionPanel({
                                   ? t.panel.glofasClassAbove20yr
                                   : null;
                         const dateText = s.periodStart
-                          ? ` (${t.panel.glofasValidDateTemplate.replace("{date}", formatDekadDate(s.periodStart, lang))})`
+                          ? ` (${t.panel.glofasValidDateTemplate.replace("{date}", formatLongDate(s.periodStart, lang))})`
                           : "";
                         if (classLabel) {
                           glofasLabel = `${t.panel.glofasReturnPeriodTemplate.replace("{class}", classLabel)}${dateText}`;
-                        } else if (value.dischargeCms !== undefined) {
+                        } else if (typeof value.dischargeCms === "number") {
                           const ratioText =
-                            value.longTermAverageCms !== undefined && value.longTermAverageCms > 0
+                            typeof value.longTermAverageCms === "number" && value.longTermAverageCms > 0
                               ? t.panel.glofasInterimRatioTemplate.replace(
                                   "{ratio}",
                                   (value.dischargeCms / value.longTermAverageCms).toFixed(1),

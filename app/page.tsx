@@ -106,6 +106,25 @@ export default async function HomePage() {
               level: maxLevel(Object.values(byHazard)),
               droughtLevel: byHazard.drought ?? null,
               floodLevel: byHazard.flood ?? null,
+              // This preview always renders the "risk" layer only (fixed,
+              // non-interactive, no LayerControl) -- the EO layer fields
+              // below are never actually read, so they're filled with
+              // neutral placeholders rather than fetched.
+              isRiverine: false,
+              chirpsAnomalyPct: null,
+              chirpsPeriodStart: null,
+              chirpsPeriodEnd: null,
+              ndviPctOfMean: null,
+              ndviPeriodStart: null,
+              ndviPeriodEnd: null,
+              ndviStatus: null,
+              cdiValue: null,
+              cdiClass: null,
+              cdiDekadStart: null,
+              glofasDischargeCms: null,
+              glofasLongTermAvgCms: null,
+              glofasRatio: null,
+              glofasValidDate: null,
             },
           };
         });

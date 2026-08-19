@@ -1,9 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
+import type { CdiClass } from "@/lib/map-layers";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotConfigured } from "@/components/NotConfigured";
 import type { WoredaProperties } from "@/components/dashboard/HazardMap";
+import type { LayerVintages } from "@/components/dashboard/Legend";
 
 type RegionGeoJsonRow = {
   id: string;
@@ -19,11 +22,58 @@ type ZoneRow = {
   name_en: string;
 };
 
+type RiverineRow = {
+  id: string;
+  is_riverine: boolean | null;
+  river_max_discharge_cms: number | null;
+};
+
 type LatestHazardRow = {
   region_id: string;
   hazard: HazardType;
   level: HazardLevel;
 };
+
+type ChirpsRow = {
+  region_id: string;
+  period_start: string;
+  period_end: string;
+  rainfall_anomaly_pct: number | null;
+};
+
+type NdviRow = {
+  region_id: string;
+  period_start: string;
+  period_end: string;
+  pct_of_mean: number | null;
+  status: "interim" | "revised";
+};
+
+type CdiRow = {
+  region_id: string;
+  dekad_start: string;
+  dekad_end: string;
+  cdi_value: number;
+  cdi_class: CdiClass;
+  published_at: string | null;
+};
+
+type GlofasRow = {
+  region_id: string;
+  forecast_issued_at: string;
+  valid_date: string;
+  discharge_dominant_reach_cms: number | null;
+  plausibility_flag: boolean;
+};
+
+/** Most recent row per region_id from a list already ordered newest-first. */
+function latestByRegion<T extends { region_id: string }>(rows: T[]): Map<string, T> {
+  const map = new Map<string, T>();
+  for (const row of rows) {
+    if (!map.has(row.region_id)) map.set(row.region_id, row);
+  }
+  return map;
+}
 
 export default async function DashboardPage() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -31,19 +81,31 @@ export default async function DashboardPage() {
   }
 
   const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
+  // The four EO reading tables are admin-only under RLS (see their
+  // migrations) -- read via the service-role client for this one
+  // presentation purpose (showing already-computed, non-sensitive numbers
+  // on the public map), same as how lib/data-sources/*.ts already reads
+  // them for the AI pipeline. No RLS/schema change involved.
+  const admin = createAdminClient();
 
   const [
     { data: regions },
     { data: zones },
+    { data: riverine },
     { data: hazardStates },
     { data: latest },
     { count: reviewQueuePendingCount },
+    { data: chirps },
+    { data: ndvi },
+    { data: cdi },
+    { data: glofas },
   ] = await Promise.all([
     supabase
       .from("regions_geojson")
       .select("id, name_so, name_en, parent_id, geom")
       .eq("level", "woreda"),
     supabase.from("regions").select("id, name_so, name_en").eq("level", "zone"),
+    supabase.from("regions").select("id, is_riverine, river_max_discharge_cms").eq("level", "woreda"),
     supabase.from("latest_hazard_states").select("region_id, hazard, level"),
     supabase
       .from("latest_hazard_states")
@@ -53,21 +115,62 @@ export default async function DashboardPage() {
     // review_queue_admin_only means non-admins (including anonymous) get 0
     // here via RLS, not an error -- the nav badge is admin-only anyway.
     supabase.from("review_queue").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    admin
+      .from("chirps_rainfall_readings")
+      .select("region_id, period_start, period_end, rainfall_anomaly_pct")
+      .order("period_start", { ascending: false })
+      .limit(400),
+    admin
+      .from("ndvi_readings")
+      .select("region_id, period_start, period_end, pct_of_mean, status")
+      .order("period_start", { ascending: false })
+      .limit(400),
+    admin
+      .from("icpac_cdi_readings")
+      .select("region_id, dekad_start, dekad_end, cdi_value, cdi_class, published_at")
+      .order("dekad_start", { ascending: false })
+      .limit(400),
+    admin
+      .from("glofas_discharge_readings")
+      .select("region_id, forecast_issued_at, valid_date, discharge_dominant_reach_cms, plausibility_flag")
+      .order("forecast_issued_at", { ascending: false })
+      .limit(200),
   ]);
 
   const zoneById = new Map(((zones ?? []) as ZoneRow[]).map((z) => [z.id, z]));
+  const riverineById = new Map(((riverine ?? []) as RiverineRow[]).map((r) => [r.id, r]));
   const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at ?? null;
 
-  // Per-hazard breakdown (not just the combined max) so the map hover
-  // tooltip can show "Drought: Warning, Flood: Watch" when a woreda has
-  // both, rather than only the single collapsed severity the choropleth
-  // fill color represents.
   const hazardLevelsByRegion = new Map<string, Partial<Record<HazardType, HazardLevel>>>();
   for (const row of (hazardStates ?? []) as LatestHazardRow[]) {
     const existing = hazardLevelsByRegion.get(row.region_id) ?? {};
     existing[row.hazard] = row.level;
     hazardLevelsByRegion.set(row.region_id, existing);
   }
+
+  const chirpsByRegion = latestByRegion((chirps ?? []) as ChirpsRow[]);
+  const ndviByRegion = latestByRegion((ndvi ?? []) as NdviRow[]);
+  const cdiByRegion = latestByRegion((cdi ?? []) as CdiRow[]);
+  const glofasByRegion = latestByRegion((glofas ?? []) as GlofasRow[]);
+
+  // Per-layer vintage shown in the legend when that layer is active -- the
+  // most recent period any woreda actually has, computed from the same rows
+  // rather than trusted to be the first row of each already-sorted query
+  // (a region-by-region gap could otherwise make the "most recent" claim
+  // wrong by a period).
+  const vintages: LayerVintages = {
+    chirps: maxBy(chirpsByRegion.values(), (r) => r.period_end, (r) => ({ periodStart: r.period_start, periodEnd: r.period_end })),
+    ndvi: maxBy(ndviByRegion.values(), (r) => r.period_end, (r) => ({
+      periodStart: r.period_start,
+      periodEnd: r.period_end,
+      status: r.status,
+    })),
+    cdi: maxBy(cdiByRegion.values(), (r) => r.dekad_end, (r) => ({ dekadStart: r.dekad_start, publishedAt: r.published_at })),
+    glofas: maxBy(glofasByRegion.values(), (r) => r.valid_date, (r) => ({
+      validDate: r.valid_date,
+      forecastIssuedAt: r.forecast_issued_at,
+    })),
+  };
 
   const features: GeoJSON.Feature<
     GeoJSON.Polygon | GeoJSON.MultiPolygon,
@@ -77,6 +180,24 @@ export default async function DashboardPage() {
     .map((region, index) => {
       const byHazard = hazardLevelsByRegion.get(region.id) ?? {};
       const zone = region.parent_id ? zoneById.get(region.parent_id) : undefined;
+      const riverInfo = riverineById.get(region.id);
+      const isRiverine = riverInfo?.is_riverine ?? false;
+
+      const chirpsRow = chirpsByRegion.get(region.id);
+      const ndviRow = ndviByRegion.get(region.id);
+      const cdiRow = cdiByRegion.get(region.id);
+      const glofasRow = glofasByRegion.get(region.id);
+
+      // A plausibility-flagged or missing GloFAS reading is NOT a value --
+      // excluded from the choropleth exactly like it's excluded from
+      // interpret.ts, never silently rendered as zero/low.
+      const glofasUsable = glofasRow && !glofasRow.plausibility_flag && glofasRow.discharge_dominant_reach_cms !== null;
+      const glofasDischargeCms = glofasUsable ? glofasRow!.discharge_dominant_reach_cms : null;
+      const glofasRatio =
+        glofasDischargeCms !== null && riverInfo?.river_max_discharge_cms
+          ? glofasDischargeCms / riverInfo.river_max_discharge_cms
+          : null;
+
       return {
         type: "Feature",
         // Required for MapLibre's setFeatureState (map hover highlight) --
@@ -105,6 +226,21 @@ export default async function DashboardPage() {
           level: maxLevel(Object.values(byHazard)),
           droughtLevel: byHazard.drought ?? null,
           floodLevel: byHazard.flood ?? null,
+          isRiverine,
+          chirpsAnomalyPct: chirpsRow?.rainfall_anomaly_pct ?? null,
+          chirpsPeriodStart: chirpsRow?.period_start ?? null,
+          chirpsPeriodEnd: chirpsRow?.period_end ?? null,
+          ndviPctOfMean: ndviRow?.pct_of_mean ?? null,
+          ndviPeriodStart: ndviRow?.period_start ?? null,
+          ndviPeriodEnd: ndviRow?.period_end ?? null,
+          ndviStatus: ndviRow?.status ?? null,
+          cdiValue: cdiRow?.cdi_value ?? null,
+          cdiClass: cdiRow?.cdi_class ?? null,
+          cdiDekadStart: cdiRow?.dekad_start ?? null,
+          glofasDischargeCms,
+          glofasLongTermAvgCms: riverInfo?.river_max_discharge_cms ?? null,
+          glofasRatio,
+          glofasValidDate: glofasUsable ? glofasRow!.valid_date : null,
         },
       };
     });
@@ -120,6 +256,16 @@ export default async function DashboardPage() {
       user={user}
       lastUpdated={latestCreatedAt}
       reviewQueuePendingCount={reviewQueuePendingCount ?? 0}
+      vintages={vintages}
     />
   );
+}
+
+/** Picks the row with the largest date-string key (ISO dates sort lexically) and maps it to the caller's shape; undefined when the iterable is empty. */
+function maxBy<T, R>(items: Iterable<T>, keyOf: (item: T) => string, mapTo: (item: T) => R): R | null {
+  let best: T | null = null;
+  for (const item of items) {
+    if (!best || keyOf(item) > keyOf(best)) best = item;
+  }
+  return best ? mapTo(best) : null;
 }

@@ -11,6 +11,15 @@ import {
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LEVEL_COLORS, LEVEL_ICONS, type HazardLevel } from "@/lib/hazard-levels";
+import {
+  buildFillColorExpression,
+  formatCdiReading,
+  formatGlofasReading,
+  formatPercentOfMean,
+  formatSignedPercent,
+  type CdiClass,
+  type MapLayerId,
+} from "@/lib/map-layers";
 import type { SelectedRegion } from "./RegionPanel";
 
 // maplibre-gl locates its own GeoJSON-parsing worker script via
@@ -38,6 +47,24 @@ export type WoredaProperties = {
   level: keyof typeof LEVEL_COLORS;
   droughtLevel: HazardLevel | null;
   floodLevel: HazardLevel | null;
+  /** Whether a major HydroRIVERS reach intersects this woreda -- gates the GloFAS layer's "not applicable" vs. "no usable data" distinction. */
+  isRiverine: boolean;
+  chirpsAnomalyPct: number | null;
+  chirpsPeriodStart: string | null;
+  chirpsPeriodEnd: string | null;
+  ndviPctOfMean: number | null;
+  ndviPeriodStart: string | null;
+  ndviPeriodEnd: string | null;
+  ndviStatus: "interim" | "revised" | null;
+  cdiValue: number | null;
+  cdiClass: CdiClass | null;
+  cdiDekadStart: string | null;
+  /** Null whenever there's no usable reading -- either no row yet, or a plausibility-flagged one excluded the same way interpret.ts excludes it. Never a raw 0 standing in for "no data." */
+  glofasDischargeCms: number | null;
+  glofasLongTermAvgCms: number | null;
+  /** discharge / long-term average, precomputed server-side since MapLibre expressions can't divide two possibly-null properties cleanly. */
+  glofasRatio: number | null;
+  glofasValidDate: string | null;
 };
 
 type WoredaFeatureCollection = GeoJSON.FeatureCollection<
@@ -46,9 +73,7 @@ type WoredaFeatureCollection = GeoJSON.FeatureCollection<
 >;
 
 type HoverInfo = {
-  name: string;
-  droughtLevel: HazardLevel | null;
-  floodLevel: HazardLevel | null;
+  props: WoredaProperties;
   /** Container-relative pixel position, used to position the floating tooltip. */
   x: number;
   y: number;
@@ -76,6 +101,7 @@ export function HazardMap({
   data,
   onSelectRegion,
   interactive = true,
+  activeLayer = "risk",
 }: {
   data: WoredaFeatureCollection;
   onSelectRegion?: (region: SelectedRegion) => void;
@@ -88,10 +114,13 @@ export function HazardMap({
    * keyboard stop) rather than disabling each handler individually.
    */
   interactive?: boolean;
+  /** Which of the seven choropleth layers is currently selected (LayerControl). Defaults to "risk" for the landing-page preview, which never renders a LayerControl. */
+  activeLayer?: MapLayerId;
 }) {
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const mapLoadedRef = useRef(false);
   const onSelectRegionRef = useRef(onSelectRegion);
   onSelectRegionRef.current = onSelectRegion;
   const [hover, setHover] = useState<HoverInfo | null>(null);
@@ -100,6 +129,11 @@ export function HazardMap({
   // (and re-mounting the whole map) every time the user flips the toggle.
   const langRef = useRef(lang);
   langRef.current = lang;
+  // Read at initial layer-creation time only (the mount effect below is
+  // intentionally run-once); subsequent changes are applied by the
+  // setPaintProperty effect further down, not by re-running this ref.
+  const activeLayerRef = useRef(activeLayer);
+  activeLayerRef.current = activeLayer;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -137,19 +171,7 @@ export function HazardMap({
         type: "fill",
         source: "woredas",
         paint: {
-          "fill-color": [
-            "match",
-            ["get", "level"],
-            "low",
-            LEVEL_COLORS.low,
-            "watch",
-            LEVEL_COLORS.watch,
-            "warning",
-            LEVEL_COLORS.warning,
-            "emergency",
-            LEVEL_COLORS.emergency,
-            LEVEL_COLORS.none,
-          ],
+          "fill-color": buildFillColorExpression(activeLayerRef.current),
           "fill-opacity": [
             "case",
             ["boolean", ["feature-state", "hover"], false],
@@ -219,12 +241,12 @@ export function HazardMap({
         }
 
         const props = feature.properties as WoredaProperties;
-        // Clamp so the tooltip (assume ~230x100px budget) stays inside the
+        // Clamp so the tooltip (assume ~230x130px budget) stays inside the
         // map container instead of overflowing off-screen near the edges --
         // flips to the opposite side of the cursor when there's no room.
         const rect = containerRef.current?.getBoundingClientRect();
         const TOOLTIP_W = 230;
-        const TOOLTIP_H = 100;
+        const TOOLTIP_H = 130;
         const OFFSET = 14;
         let x = e.point.x + OFFSET;
         let y = e.point.y + OFFSET;
@@ -232,13 +254,7 @@ export function HazardMap({
           if (x + TOOLTIP_W > rect.width) x = e.point.x - OFFSET - TOOLTIP_W;
           if (y + TOOLTIP_H > rect.height) y = e.point.y - OFFSET - TOOLTIP_H;
         }
-        setHover({
-          name: langRef.current === "so" ? props.name_so : props.name_en,
-          droughtLevel: props.droughtLevel,
-          floodLevel: props.floodLevel,
-          x,
-          y,
-        });
+        setHover({ props, x, y });
         map.getCanvas().style.cursor = "pointer";
       });
 
@@ -263,9 +279,12 @@ export function HazardMap({
           zone_en: props.zone_en,
         });
       });
+
+      mapLoadedRef.current = true;
     });
 
     return () => {
+      mapLoadedRef.current = false;
       map.remove();
       mapRef.current = null;
     };
@@ -273,9 +292,19 @@ export function HazardMap({
     // this MVP (no live re-fetch loop yet), onSelectRegion/lang are read via
     // refs so the map isn't torn down on every re-render or language toggle,
     // and `interactive` is a fixed prop per call site (dashboard vs. landing
-    // preview never toggle it at runtime).
+    // preview never toggle it at runtime). activeLayer's own changes are
+    // applied by the setPaintProperty effect below, not by re-running this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Swaps the choropleth's fill-color paint property in place when the
+  // active layer changes -- no source/layer re-add, since every layer's
+  // data already lives on each feature's properties from initial load.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoadedRef.current) return;
+    map.setPaintProperty("woreda-fill", "fill-color", buildFillColorExpression(activeLayer));
+  }, [activeLayer]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full" aria-hidden={!interactive}>
@@ -285,21 +314,76 @@ export function HazardMap({
           style={{ left: hover.x, top: hover.y }}
           role="status"
         >
-          <p className="font-heading text-sm font-semibold">{hover.name}</p>
-          <HoverLevelRow
-            label={t.hazard.drought}
-            level={hover.droughtLevel}
-            noneLabel={t.level.none}
-          />
-          <HoverLevelRow
-            label={t.hazard.flood}
-            level={hover.floodLevel}
-            noneLabel={t.level.none}
-          />
+          <p className="font-heading text-sm font-semibold">
+            {lang === "so" ? hover.props.name_so : hover.props.name_en}
+          </p>
+          <HoverBody props={hover.props} activeLayer={activeLayer} />
         </div>
       )}
     </div>
   );
+}
+
+/**
+ * risk/drought/flood keep the original drought+flood level display
+ * unchanged; every EO layer instead shows that layer's own reading (with
+ * unit) plus its vintage, so hovering always answers "what does THIS layer
+ * say about THIS woreda, as of when" -- never just repeats the hazard
+ * levels regardless of which layer is on screen.
+ */
+function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLayer: MapLayerId }) {
+  const { t } = useLanguage();
+
+  if (activeLayer === "risk" || activeLayer === "drought" || activeLayer === "flood") {
+    return (
+      <>
+        <HoverLevelRow label={t.hazard.drought} level={props.droughtLevel} noneLabel={t.level.none} />
+        <HoverLevelRow label={t.hazard.flood} level={props.floodLevel} noneLabel={t.level.none} />
+      </>
+    );
+  }
+
+  if (activeLayer === "rainfall_anomaly") {
+    const status = formatSignedPercent(props.chirpsAnomalyPct);
+    if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
+    return (
+      <p>
+        {status.text}
+        {t.mapLayers.unitsShort.rainfallAnomaly}
+      </p>
+    );
+  }
+
+  if (activeLayer === "ndvi") {
+    const status = formatPercentOfMean(props.ndviPctOfMean);
+    if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
+    return (
+      <p>
+        {status.text}
+        {t.mapLayers.unitsShort.ndvi}
+      </p>
+    );
+  }
+
+  if (activeLayer === "cdi") {
+    const status = formatCdiReading(props.cdiValue, props.cdiClass);
+    if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
+    return (
+      <p>
+        {t.mapLayers.cdiClassLabels[status.cdiClass]} ({status.text})
+      </p>
+    );
+  }
+
+  // glofas
+  const status = formatGlofasReading(props.isRiverine, props.glofasDischargeCms, props.glofasRatio);
+  if (status.kind === "not_applicable") {
+    return <p className="text-muted-foreground">{t.mapLayers.notApplicable}</p>;
+  }
+  if (status.kind === "no_data") {
+    return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
+  }
+  return <p>{status.text}</p>;
 }
 
 function HoverLevelRow({
