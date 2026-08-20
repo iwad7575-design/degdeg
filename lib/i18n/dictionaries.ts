@@ -164,6 +164,7 @@ export type Dictionary = {
     anticipate: string;
     advisor: string;
     advisory: string;
+    outlook: string;
     tableStage: string;
     tableRegion: string;
     tableReason: string;
@@ -401,6 +402,65 @@ export type Dictionary = {
     approvedByLabel: string;
     printLabel: string;
   };
+  /** Section K: the weekly Climate-Health Outlook (/outlook list+generate, /o/[id] public share page). */
+  outlook: {
+    title: string;
+    subtitle: string;
+    generate: string;
+    generating: string;
+    /** Shown when a bulletin for the current period already exists -- generation is idempotent-per-week, not silently overwritten. */
+    alreadyExists: string;
+    noData: string;
+    escalated: string;
+    errorMessage: string;
+    draftBanner: string;
+    publishedBanner: string;
+    approverNameLabel: string;
+    approverNamePlaceholder: string;
+    approveButton: string;
+    approving: string;
+    approveSuccess: string;
+    viewPublicPage: string;
+    copyLink: string;
+    linkCopied: string;
+    generateAdminOnly: string;
+    listTitle: string;
+    /** "{start}"/"{end}" -> formatted dates. */
+    periodTemplate: string;
+    noOutlooksYet: string;
+    /** "{count}" -> total woredas monitored. */
+    totalWoredasTemplate: string;
+    hazardPictureTitle: string;
+    highestRiskTitle: string;
+    noHighestRisk: string;
+    changesTitle: string;
+    noChanges: string;
+    /** "{region}"/"{from}"/"{to}" -> woreda name and the two level labels. */
+    levelChangeTemplate: string;
+    /** "{region}"/"{variable}"/"{from}"/"{to}". */
+    anomalyShiftTemplate: string;
+    rainfallVariableLabel: string;
+    ndviVariableLabel: string;
+    healthRisksTitle: string;
+    noHealthRisks: string;
+    /** "{codes}" -> comma-joined rule codes. */
+    citedRulesTemplate: string;
+    actionsTitle: string;
+    noActions: string;
+    dataVintageTitle: string;
+    uncertaintyNote: string;
+    formatTabsTitle: string;
+  };
+  publicOutlook: {
+    notFound: string;
+    printLabel: string;
+    officialLabel: string;
+    publishedOn: string;
+    approvedByLabel: string;
+    generatedBy: string;
+    /** "{start}"/"{end}" -> formatted dates. */
+    periodTemplate: string;
+  };
   auth: {
     title: string;
     emailLabel: string;
@@ -416,6 +476,7 @@ export type Dictionary = {
     dashboard: string;
     advisor: string;
     advisories: string;
+    outlook: string;
     admin: string;
     reviewQueue: string;
     aiLogs: string;
@@ -595,6 +656,7 @@ const so: Dictionary = {
     anticipate: "Saadaasha (Stage 2)",
     advisor: "La-taliyaha (RAG Chat)",
     advisory: "Abuurista Ogeysiiska",
+    outlook: "Sokeeyaha Toddobaadlaha ah",
     tableStage: "Marxaladda",
     tableRegion: "Degmada",
     tableReason: "Sababta",
@@ -834,6 +896,57 @@ const so: Dictionary = {
     approvedByLabel: "Waxaa ansixiyay",
     printLabel: "Daabac",
   },
+  outlook: {
+    title: "Sokeeyaha Caafimaadka-Cimilada ee Toddobaadlaha ah",
+    subtitle: "Warbixin toddobaadle oo soo koobaysa xaaladda gobolka oo dhan, oo lagu salaynayo xogta la diiwaangeliyay",
+    generate: "Samee sokeeyaha toddobaadkan",
+    generating: "Waa la samaynayaa...",
+    alreadyExists: "Sokeeyaha muddadan horeba loo sameeyay — waxaa hoos ku muuqda.",
+    noData: "Xog kuma filna in sokeeye la sameeyo hadda.",
+    escalated: "Soo-saarista AI way fashilantay oo waxay u gudubtay dib-u-eegis.",
+    errorMessage: "Khalad ayaa dhacay.",
+    draftBanner: "Qabyo-qoraal — wali lama ansixin",
+    publishedBanner: "La daabacay",
+    approverNameLabel: "Magaca ansixiyaha",
+    approverNamePlaceholder: "Geli magacaaga",
+    approveButton: "Ansixi",
+    approving: "Waa la ansixinayaa...",
+    approveSuccess: "Waa la ansixiyay oo la daabacay.",
+    viewPublicPage: "Fiiri boggan la wadaagi karo",
+    copyLink: "Koobiyee",
+    linkCopied: "La koobiyeeyay",
+    generateAdminOnly: "Maamulayaasha keliya ayaa samayn kara sokeeye cusub.",
+    listTitle: "Sokeeyayaasha Hore",
+    periodTemplate: "{start} ilaa {end}",
+    noOutlooksYet: "Wali sokeeye lama samayn.",
+    totalWoredasTemplate: "{count} degmo oo la fiirinayo",
+    hazardPictureTitle: "Xaalada Khatarta Gobolka",
+    highestRiskTitle: "Degmooyinka Khatarta ugu Sarreysa",
+    noHighestRisk: "Degmo aan heerkeedu ka sarrayn 'la socod' lama helin toddobaadkan.",
+    changesTitle: "Isbeddellada tan iyo Toddobaadkii hore",
+    noChanges: "Degmo heerkeedu isbeddelay ama kalabar caadi ka baxday lama helin toddobaadkan.",
+    levelChangeTemplate: "{region}: {from} → {to}",
+    anomalyShiftTemplate: "{region} ({variable}): {from} → {to}",
+    rainfallVariableLabel: "roobka",
+    ndviVariableLabel: "dhirta",
+    healthRisksTitle: "Khataraha Caafimaadka ee la Filayo",
+    noHealthRisks: "Khataro caafimaad oo la filayo lama diiwaangelin.",
+    citedRulesTemplate: "Sida ku xusan: {codes}",
+    actionsTitle: "Tallaabooyinka Diyaargarowga",
+    noActions: "Tallaabooyin gaar ah lagama baahna toddobaadkan.",
+    dataVintageTitle: "Ilaha Xogta iyo Waqtigooda",
+    uncertaintyNote: "Sokeeyahani wuxuu ku salaysan yahay xog la soo koobay — eeg ilaha xogta iyo waqtigooda kor ku xusan si aad u fahanto kalsoonida.",
+    formatTabsTitle: "Qaabab",
+  },
+  publicOutlook: {
+    notFound: "Sokeeyahan lama helin ama lama daabicin.",
+    printLabel: "Daabac",
+    officialLabel: "Sokeeye Rasmi ah",
+    publishedOn: "La daabacay",
+    approvedByLabel: "Waxaa ansixiyay",
+    generatedBy: "Waxaa soo saaray",
+    periodTemplate: "Muddada warbixinta: {start} ilaa {end}",
+  },
   auth: {
     title: "Gal Degdeg",
     emailLabel: "Iimaylka",
@@ -854,6 +967,7 @@ const so: Dictionary = {
     dashboard: "Guudmarka",
     advisor: "La-taliyaha",
     advisories: "Ogeysiisyada",
+    outlook: "Sokeeyaha Toddobaadlaha",
     admin: "Maamulka",
     reviewQueue: "Safka Baaritaanka",
     aiLogs: "Diiwaanka AI",
@@ -1033,6 +1147,7 @@ const en: Dictionary = {
     anticipate: "Anticipate (Stage 2)",
     advisor: "Advisor (RAG Chat)",
     advisory: "Advisory Generator",
+    outlook: "Weekly Outlook",
     tableStage: "Stage",
     tableRegion: "Woreda",
     tableReason: "Reason",
@@ -1272,6 +1387,57 @@ const en: Dictionary = {
     approvedByLabel: "Approved by",
     printLabel: "Print",
   },
+  outlook: {
+    title: "Weekly Climate-Health Outlook",
+    subtitle: "A weekly regional bulletin summarizing the current situation across the whole region, from data already on record",
+    generate: "Generate this week's outlook",
+    generating: "Generating...",
+    alreadyExists: "This week's outlook has already been generated — shown below.",
+    noData: "Not enough data on record yet to generate an outlook.",
+    escalated: "AI generation failed and was escalated for review.",
+    errorMessage: "Something went wrong.",
+    draftBanner: "Draft — not yet approved",
+    publishedBanner: "Published",
+    approverNameLabel: "Approver name",
+    approverNamePlaceholder: "Enter your name",
+    approveButton: "Approve",
+    approving: "Approving...",
+    approveSuccess: "Approved and published.",
+    viewPublicPage: "View shareable page",
+    copyLink: "Copy",
+    linkCopied: "Copied",
+    generateAdminOnly: "Only admins can generate a new outlook.",
+    listTitle: "Past Outlooks",
+    periodTemplate: "{start} to {end}",
+    noOutlooksYet: "No outlooks generated yet.",
+    totalWoredasTemplate: "{count} woredas monitored",
+    hazardPictureTitle: "Regional Hazard Picture",
+    highestRiskTitle: "Highest-Risk Woredas",
+    noHighestRisk: "No woreda is currently above watch level.",
+    changesTitle: "Changes Since Last Week",
+    noChanges: "No woreda changed hazard level or shifted out of its normal rainfall/vegetation range this week.",
+    levelChangeTemplate: "{region}: {from} → {to}",
+    anomalyShiftTemplate: "{region} ({variable}): {from} → {to}",
+    rainfallVariableLabel: "rainfall",
+    ndviVariableLabel: "vegetation",
+    healthRisksTitle: "Anticipated Health Risks",
+    noHealthRisks: "No anticipated health risks on record.",
+    citedRulesTemplate: "Cited: {codes}",
+    actionsTitle: "Recommended Preparedness Actions",
+    noActions: "No specific preparedness actions unlocked this week.",
+    dataVintageTitle: "Data Sources & Vintage",
+    uncertaintyNote: "This outlook is a summary of already-recorded data — see the sources and vintage above to judge how current each figure actually is.",
+    formatTabsTitle: "Formats",
+  },
+  publicOutlook: {
+    notFound: "This outlook could not be found or hasn't been published.",
+    printLabel: "Print",
+    officialLabel: "Official Outlook",
+    publishedOn: "Published",
+    approvedByLabel: "Approved by",
+    generatedBy: "Generated by",
+    periodTemplate: "Reporting period: {start} to {end}",
+  },
   auth: {
     title: "Sign in to Degdeg",
     emailLabel: "Email",
@@ -1292,6 +1458,7 @@ const en: Dictionary = {
     dashboard: "Dashboard",
     advisor: "Advisor",
     advisories: "Advisories",
+    outlook: "Weekly Outlook",
     admin: "Admin",
     reviewQueue: "Review Queue",
     aiLogs: "AI Logs",

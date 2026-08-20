@@ -104,6 +104,14 @@ function DashboardHeader({
             {t.nav.alerts}
           </Link>
         )}
+        {hasRole(user, ["health_officer", "admin"]) && (
+          <Link
+            href="/outlook"
+            className="rounded-md px-1 py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t.nav.outlook}
+          </Link>
+        )}
         {hasRole(user, ["admin", "health_officer"]) && (
           <Link
             href="/admin/hazards"

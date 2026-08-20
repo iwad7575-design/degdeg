@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "../supabase/admin";
 
-export type AIStage = "interpret" | "anticipate" | "advisor" | "advisory";
+export type AIStage = "interpret" | "anticipate" | "advisor" | "advisory" | "outlook";
 export type ValidationResult =
   | "valid"
   | "invalid"
