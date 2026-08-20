@@ -38,9 +38,24 @@ export default async function HomePage() {
   let previewMapData: PreviewFeatureCollection | null = null;
   let woredaCount: number | null = null;
   let updatedHoursAgo: number | null = null;
+  let hasPublishedOutlook = false;
 
   const [user] = await Promise.all([
     configured ? getCurrentUser() : Promise.resolve(null),
+    // Cheap existence check only -- the landing page's Weekly Outlook
+    // section is hidden entirely until at least one bulletin is published,
+    // so a visitor is never sent to /outlooks before it has real content
+    // (see app/outlooks/page.tsx's own empty-state handling for the
+    // defense-in-depth case of someone navigating there directly).
+    (async () => {
+      if (!configured) return;
+      const supabase = await createClient();
+      const { count } = await supabase
+        .from("weekly_outlooks")
+        .select("id", { count: "exact", head: true })
+        .not("published_at", "is", null);
+      hasPublishedOutlook = (count ?? 0) > 0;
+    })(),
     (async () => {
       if (!configured) return;
       const supabase = await createClient();
@@ -141,6 +156,7 @@ export default async function HomePage() {
       previewMapData={previewMapData}
       woredaCount={woredaCount}
       updatedHoursAgo={updatedHoursAgo}
+      hasPublishedOutlook={hasPublishedOutlook}
     />
   );
 }
