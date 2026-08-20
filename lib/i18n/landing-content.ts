@@ -22,10 +22,27 @@ export type LandingContent = {
     updatedAgoTemplate: string;
     /** Shown instead of updatedAgoTemplate when there's no live timestamp, or it's stale. */
     updatedNightly: string;
+    eoSources: string;
+    mapLayers: string;
     sources: string;
     passages: string;
+    weeklyBulletin: string;
     approved: string;
   };
+  /** Named data-source strip -- what each Earth-observation/forecast input contributes and its cadence. */
+  dataSourcesTitle: string;
+  dataSourcesIntro: string;
+  dataSources: {
+    name: string;
+    /** Localized "Observed" or "Forecast" badge, matching the map-legend vocabulary exactly. */
+    kind: string;
+    contribution: string;
+    cadence: string;
+  }[];
+  /** Short mention of the weekly bulletin as a product, with a CTA into /outlook. */
+  weeklyOutlookTitle: string;
+  weeklyOutlookBody: string;
+  weeklyOutlookCta: string;
   problemTitle: string;
   problemIntro: string;
   problemGaps: { title: string; body: string }[];
@@ -57,9 +74,9 @@ export type LandingContent = {
 
 const so: LandingContent = {
   badge: "Waxaa soo saaray AHRI AI Innovation Lab",
-  eyebrow: "Ogeysiis Hore oo AI ku Salaysan",
+  eyebrow: "Nidaam Ogeysiis Hore oo GIS iyo AI ku Salaysan",
   heroHeadline:
-    "Saadaasha cimilada ee furan waxay u rogtaa saameyn caafimaad oo la filayo — ka hor inta masiibadu noqonayo xaalad degdeg ah.",
+    "Waxaan isku darnaa xogta satellite-ka ee xaalada dhabta ah iyo saadaasha cimilada, kadibna waxaan u rognaa saameyn caafimaad oo la filayo — ka hor inta masiibadu noqonayo xaalad degdeg ah.",
   heroSubline:
     "Talooyin Af-Soomaali ah oo loogu talagalay shaqaalaha caafimaadka degmada — talo kastaa waxay tixraacdaa xeer protocol ah oo la xaqiijiyay, waxaana ansixiya qof ka hor inta la daabicin.",
   frameworkKicker: "Waxaa loo naqshadeeyay iyadoo la jaanqaadi karo hindisaha Qaramada Midoobay ee Early Warnings for All",
@@ -73,11 +90,59 @@ const so: LandingContent = {
   stats: {
     woredasTemplate: "{n} degmo (woreda) oo la kormeeraa",
     updatedAgoTemplate: "Saadaasha {n} saacadood ka hor ayaa la cusboonaysiiyay",
-    updatedNightly: "Saadaasha waa la cusboonaysiiyaa habeen kasta",
+    updatedNightly: "Qiimeyntu waa la cusboonaysiiyaa habeen kasta",
+    eoSources: "4 ilo xog Earth Observation oo satellite ah",
+    mapLayers: "7 lakab khariidad oo firfircoon",
     sources: "8 ilo protocol ah oo WHO iyo qaran ah",
     passages: "~2,000 qaybood oo protocol ah oo la diiwaangeliyay",
+    weeklyBulletin: "Sokeeye Toddobaadle oo Caafimaad-Cimilo ah",
     approved: "Ogeysiis kasta waxaa ansixiya qof dhab ah",
   },
+  dataSourcesTitle: "Xogta aan ku Salaynno",
+  dataSourcesIntro:
+    "Degdeg ma aha hal saadaal oo keliya — waxay isku dartaa xog satellite ah oo xaalada dhabta ah muujinaysa iyo saadaal cimilo, iyadoo la isticmaalayo xisaabin celceliska juqraafi ah (zonal statistics) oo ka dhacda gobolka degmada oo dhan, ee aan ahayn hal bar oo la xisaabiyo.",
+  dataSources: [
+    {
+      name: "CHIRPS",
+      kind: "La Arkay",
+      contribution: "Roobka la arkay iyo kalabarkiisa (anomaly)",
+      cadence: "Shan maalmood kasta (pentad)",
+    },
+    {
+      name: "Tilmaanta Abaarta ee ICPAC (CDI)",
+      kind: "La Arkay",
+      contribution: "Tilmaanta Abaarta ee Isku-darka ah, oo laga soo saaray xarun gobol oo ay aqoonsan tahay WMO",
+      cadence: "10 maalmood kasta (dib-u-dhac 3–13 toddobaad)",
+    },
+    {
+      name: "NDVI (FEWS NET eVIIRS)",
+      kind: "La Arkay",
+      contribution: "Xaalada dhirta/daaqsinka",
+      cadence: "10 maalmood kasta",
+    },
+    {
+      name: "GloFAS",
+      kind: "Saadaal",
+      contribution: "Saadaalka qulqulka biyaha webiyada",
+      cadence: "Maalin kasta",
+    },
+    {
+      name: "HydroRIVERS",
+      kind: "Juqraafi go'an",
+      contribution: "Kala-soocidda degmooyinka webiyada ku yaal",
+      cadence: "Mid go'an (lama beddesho)",
+    },
+    {
+      name: "Open-Meteo",
+      kind: "Saadaal",
+      contribution: "Saadaasha roobka iyo heerkulka 14-ka maalmood ee soo socda",
+      cadence: "Maalin kasta",
+    },
+  ],
+  weeklyOutlookTitle: "Sokeeye Toddobaadle oo Caafimaad-Cimilo ah",
+  weeklyOutlookBody:
+    "Todobaad kasta, Degdeg wuxuu soo saaraa warbixin gobol oo koobaya xaalada khatarta, degmooyinka ugu halista badan, isbeddellada tan iyo toddobaadkii hore (oo laga xisaabiyay diiwaanka la kaydiyay, ee aan la weydiin AI-ga), iyo talooyin diyaargarow — mid kasta oo tixraacaysa xeerar la xaqiijiyay. Warbixintu waa qabyo ilaa sarkaal caafimaad ay ansixiyo.",
+  weeklyOutlookCta: "Daawo Sokeeyaha Toddobaadlaha ah →",
   problemTitle: "Dhibaatada",
   problemIntro:
     "Sayniska ogeysiiska hore wuu adag yahay — laakiin saddex farac ayaa ka hortagaya inuu gaadho dadka fal gal u baahan:",
@@ -101,7 +166,7 @@ const so: LandingContent = {
   howItWorksSteps: [
     {
       title: "1. Fasirid",
-      body: "AI-gu wuxuu akhriyaa xogta saadaasha iyo warbixinnada, kadibna wuxuu soo saaraa qiimeyn khatar oo qeexan: heerka, kalsoonida, iyo sababta.",
+      body: "AI-gu wuxuu ka fikiraa xog badan oo la arkay (satellite) iyo saadaal labadaba — roobka la arkay, xaalada dhirta, tilmaanta abaarta, iyo qulqulka webiyada — kadibna wuxuu soo saaraa qiimeyn khatar oo qeexan: heerka, kalsoonida, iyo sababta.",
       pillar: "EW4All Qaybta 2 — Xogta Saadaasha",
     },
     {
@@ -161,9 +226,9 @@ const so: LandingContent = {
 
 const en: LandingContent = {
   badge: "Developed by the AHRI AI Innovation Lab",
-  eyebrow: "AI Climate-Health Early Warning",
+  eyebrow: "A GIS-Enabled, AI-Powered Climate-Health Early Warning System",
   heroHeadline:
-    "Turning open climate forecasts into anticipated health impacts — before disaster becomes an emergency.",
+    "Combining satellite Earth observation of current conditions with climate forecasts, then turning both into anticipated health impacts — before disaster becomes an emergency.",
   heroSubline:
     "Plain-Somali advisories for woreda health workers — every recommendation cites a protocol rule and is approved by a person before it publishes.",
   frameworkKicker: "Designed in alignment with the UN Early Warnings for All initiative",
@@ -176,12 +241,60 @@ const en: LandingContent = {
   mapPreviewAriaLabel: "View the live climate-health dashboard for the Somali Region",
   stats: {
     woredasTemplate: "{n} woredas monitored",
-    updatedAgoTemplate: "Forecasts updated {n}h ago",
-    updatedNightly: "Forecasts updated nightly",
+    updatedAgoTemplate: "Assessments updated {n}h ago",
+    updatedNightly: "Assessments updated nightly",
+    eoSources: "4 satellite Earth-observation sources",
+    mapLayers: "7 interactive map layers",
     sources: "8 WHO & national protocol sources",
     passages: "~2,000 indexed protocol passages",
+    weeklyBulletin: "Weekly Climate-Health Outlook bulletin",
     approved: "Every advisory human-approved",
   },
+  dataSourcesTitle: "What We're Grounded In",
+  dataSourcesIntro:
+    "Degdeg isn't driven by a single forecast — it combines satellite-derived Earth observation of current conditions with forecast data, using true polygon zonal statistics computed across each woreda's full boundary, not a single sampled point.",
+  dataSources: [
+    {
+      name: "CHIRPS",
+      kind: "Observed",
+      contribution: "Observed rainfall and its anomaly",
+      cadence: "Every 5 days (pentad)",
+    },
+    {
+      name: "ICPAC Combined Drought Indicator",
+      kind: "Observed",
+      contribution: "Combined Drought Indicator from a WMO-accredited regional climate centre",
+      cadence: "Every 10 days (3–13 week publication lag)",
+    },
+    {
+      name: "FEWS NET eVIIRS NDVI",
+      kind: "Observed",
+      contribution: "Vegetation condition",
+      cadence: "Every 10 days",
+    },
+    {
+      name: "GloFAS",
+      kind: "Forecast",
+      contribution: "River discharge forecast",
+      cadence: "Daily",
+    },
+    {
+      name: "HydroRIVERS",
+      kind: "Static geography",
+      contribution: "Riverine classification of every woreda",
+      cadence: "Fixed (doesn't change)",
+    },
+    {
+      name: "Open-Meteo",
+      kind: "Forecast",
+      contribution: "14-day rainfall and temperature forecast",
+      cadence: "Daily",
+    },
+  ],
+  weeklyOutlookTitle: "Weekly Climate-Health Outlook",
+  weeklyOutlookBody:
+    "Every week, Degdeg produces a regional bulletin summarizing the hazard picture, the highest-risk woredas, what changed since last week (computed from stored history, never asked of the model), and cited preparedness actions. The bulletin is a draft until a health officer approves it.",
+  weeklyOutlookCta: "View the Weekly Outlook →",
   problemTitle: "The Problem",
   problemIntro:
     "Early warning science is strong — but three gaps keep it from reaching the people who need to act:",
@@ -205,7 +318,7 @@ const en: LandingContent = {
   howItWorksSteps: [
     {
       title: "1. Interpret",
-      body: "The AI reads raw forecast and bulletin data and produces a graded hazard assessment: level, confidence, and its stated reasoning.",
+      body: "The AI reasons over multiple observed Earth-observation signals and forecast data together — observed rainfall, vegetation condition, a drought indicator, and river discharge — and produces a graded hazard assessment: level, confidence, and its stated reasoning.",
       pillar: "EW4All Pillar 2 — Forecast Data",
     },
     {

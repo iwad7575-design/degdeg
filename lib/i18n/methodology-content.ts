@@ -8,6 +8,27 @@ export type MethodologyContent = {
   /** href may be a same-page anchor ("#levels") or a /frameworks#<id> deep link -- whichever is where the fuller detail actually lives. */
   frameworkMapRows: { capability: string; frameworkElement: string; href: string }[];
   sections: { id?: string; heading: string; body: string[] }[];
+  /**
+   * Rendered inside the section whose id is "data-sources" -- MethodologyPage.tsx
+   * special-cases that id to insert this table between the section's first
+   * body paragraph (the intro) and the rest (the honesty caveats).
+   */
+  dataSourcesTable: {
+    name: string;
+    resolution: string;
+    cadence: string;
+    latency: string;
+    licence: string;
+    method: string;
+  }[];
+  dataSourcesTableHeaders: {
+    source: string;
+    resolution: string;
+    cadence: string;
+    latency: string;
+    licence: string;
+    method: string;
+  };
   frameworksCtaLabel: string;
 };
 
@@ -52,12 +73,17 @@ const so: MethodologyContent = {
       frameworkElement: "Module-ka Tababarka WHO 5 — xaqiijinta hore-loo-arko (prospective validation)",
       href: "/frameworks#who-training-module-5",
     },
+    {
+      capability: "Xogta Earth Observation (CHIRPS, ICPAC, NDVI, GloFAS) oo loo rogay tilmaamayaal heer-degmo ah",
+      frameworkElement: "EW4All Qaybta 1 — Aqoonta Khatarta",
+      href: "/frameworks#ew4all",
+    },
   ],
   sections: [
     {
       heading: "Afarta Marxaladood",
       body: [
-        "1. Fasirid — Marxaladan, AI-gu wuxuu akhriyaa xogta saadaasha cimilada ee 14-ka maalmood ee soo socda (Open-Meteo, oo bilaash ah oo lagu heli karo internetka), Tilmaanta Abaarta ee Isku-darka ah (Combined Drought Indicator) ee ICPAC marka la heli karo (eeg hoos), iyo warbixinno gacanta loo geliyay oo ka socda ICPAC, FEWS NET, ama xafiisyada DPPB. Wuxuu soo saaraa laba qiimeyn khatar oo madax-bannaan degmo kasta, mar kasta oo la socodsiiyo — mid abaarta, mid daadka — mid kasta oo leh heerkeeda (hooseysa, digniin, digniin sare, xaalad degdeg ah), kalsoonideeda, sabab si qoran loo sharxay, iyo liiska ilaha xogta ee dhab ahaantii loo isticmaalay. Qiimeynta daadku waxay wataa xaddid adag: ilo xog gaar ah oo daadka la socota (sida heerka biyaha webiyada) wali lama dhisin, sidaas darteed kalsoonida qiimeynta daadku marnaba kama badnaan karto 'hooseysa,' sababteeduna waa inay si cad u sheegto in ay ku salaysan tahay roobka maxalliga ah oo keliya, iyadoo tilmaamaysa tirooyinka gaarka ah ee la isticmaalay. Tilmaanta Abaarta ee ICPAC marnaba lama isticmaalo qiimeynta daadka.",
+        "1. Fasirid — Marxaladan, AI-gu wuxuu ka fikiraa dhowr xog oo la arkay (satellite Earth Observation) iyo saadaal labadaba: roobka la arkay (CHIRPS), xaalada dhirta (NDVI), Tilmaanta Abaarta ee Isku-darka ah ee ICPAC, qulqulka webiyada ee la saadaaliyay (GloFAS, degmooyinka webiyada ku yaal oo keliya), iyo saadaasha cimilada ee 14-ka maalmood ee soo socda (Open-Meteo). Wuxuu soo saaraa laba qiimeyn khatar oo madax-bannaan degmo kasta, mar kasta oo la socodsiiyo — mid abaarta, mid daadka — mid kasta oo leh heerkeeda (hooseysa, digniin, digniin sare, xaalad degdeg ah), kalsoonideeda, sabab si qoran loo sharxay, iyo liiska ilaha xogta ee dhab ahaantii loo isticmaalay. Qiimeynta daadku waxay wataa xaddid adag: xisaabinta xadka muddada-soo-noqnoqda (return-period thresholds) ee GloFAS wali lama dhisin, sidaas darteed kalsoonida qiimeynta daadku marnaba kama badnaan karto 'hooseysa,' sababteeduna waa in la sheego si cad in xisaabintaasi wali la sugayo. Tilmaanta Abaarta ee ICPAC iyo NDVI-ga marnaba lama isticmaalo qiimeynta daadka.",
         "2. Filasho — Qiimeynta khatarta marxaladii hore ayaa lagu darsadaa jadwal ah 15 xeer oo caafimaad-cimilo ah oo horay loo diyaariyay oo ay ku jiraan ilo sida WHO iyo IMAM Itoobiya. Xeerarkani waxay ku xardhan yihiin sida khatarta hal-heerkeed ugu horreysa (tusaale, 'daad heerka digniin sare') ay ula xiriirto cudur (tusaale, 'khatar kolera ah') iyo muddo la filayo (tusaale, '1 ilaa 4 toddobaad'). AI-gu wuxuu u isticmaalaa xeerarkan sida shuruudo — saameyn caafimaad kasta oo uu soo jeediyo waa in ay si toos ah ugu xigtaa ugu yaraan hal xeer, muddadeeduna ay ku dhex jirto tirada xeerkaas oo kale. Haddii aan taas la buuxin, natiijadu lama aqbalo.",
         "3. La-tashi — Kaaliyahan AI-ga (RAG chat) wuxuu ka jawaabaa su'aalaha protocol-ka caafimaad ee ay weydiiyaan shaqaalaha caafimaadka, sarkaallada DRM, ama bulshada. Wuxuu ka jawaabaa oo keliya dukumentiyada la geliyay (hagayaasha WHO, heerarka Sphere, iwm), isagoo ku daraya tixraac cad oo lagu sheegayo dukumentiga iyo qeybta. Haddii aysan wax ilo ah ku filnayn su'aasha, wuxuu si toos ah u sheegaa 'ma jiro ilo lagu kalsoonaan karo' — halkii uu wax ka soo abuuri lahaa.",
         "4. Ogeysiin — Marka xaalad caafimaad oo la xaqiijiyay ay jirto gobol, AI-gu wuxuu qori karaa qoraal ogeysiis (fariin WhatsApp, qoraal raadiye, ama warqad rasmi ah), Af-Soomaali iyo Ingiriisi labadaba. AI-gu wuxuu kaliya qoraa qoraalka sharraxaadda ah — marnaba kuma jiro qaab uu ku soo saari karo heer khatar cusub. Ogeysiisyadu waxay ahaanayaan qabyo ilaa sarkaal caafimaad ama maamule ay ansixiyaan.",
@@ -98,25 +124,94 @@ const so: MethodologyContent = {
       ],
     },
     {
+      heading: "Sokeeyaha Toddobaadlaha ah ee Caafimaad-Cimilada",
+      body: [
+        "Todobaad kasta, Degdeg wuxuu soo saaraa warbixin gobol oo koobaysa xaalada khatarta ee dhan, degmooyinka ugu halista badan, isbeddellada tan iyo toddobaadkii hore, khatarrada caafimaad ee la filayo (mid kasta oo tixraacaysa xeer la xaqiijiyay), talooyin diyaargarow, iyo bayaan cad oo ku saabsan hubanti la'aanta iyo taariikhda xogta ilo kasta. Sida ogeysiisyada, warbixintu waxay ku qoran tahay Af-Soomaali iyo Ingiriisi labadaba, waana qabyo ilaa sarkaal caafimaad ay ansixiyo.",
+        "Qaybta 'Isbeddellada Todobaadkii hore' waxaa laga xisaabiyaa diiwaanka taariikhiga ah ee la kaydiyay (hazard_states, oo aan waligeed la tirtirin) — heerka degmo kasta ee maanta ayaa lala barbardhigaa heerkii ugu dambeeyay ee la xaqiijiyay bilowga muddada warbixinta, mana laga weydiiyo AI-ga inuu xasuusto.",
+        "Isbarbardhig daacad ah: haddii isbeddel habraac/farsamo (tusaale, ilo xog cusub oo la daray, ama isbeddelka xisaabinta CDI ee ICPAC ee laga guuray hal-bar loo guuro celceliska juqraafiga ah) uu ku dhex jiro muddada la isbarbardhigayo, nidaamku si toos ah ayuu u ogaadaa taas (diiwaanka isbeddellada habraaca, lib/ai/grounding-method-changes.ts) wuxuuna warbixinta ku daraa digniin cad oo sheegaysa in qayb ka mid ah isbeddelka la arkay laga yaabo inay ka imaanayso xog cusub oo la helay, ee aan ahayn xaalad cimilo oo dhab ah oo isbedelaysa — halkii loo bandhigi lahaa isbeddel cimilo oo saafi ah oo aan sax ahayn.",
+      ],
+    },
+    {
+      id: "data-sources",
       heading: "Ilaha Xogta",
       body: [
-        "Saadaasha roobka: Open-Meteo, oo ah adeeg bilaash ah, la isticmaalo si toos ah maalin kasta.",
-        "Tilmaanta Abaarta ee ICPAC: Tilmaanta Abaarta ee Isku-darka ah (Combined Drought Indicator) ee ICPAC (Xarunta Saadaasha iyo Adeegyada Cimilada ee IGAD, oo ay aqoonsan tahay WMO) ayaa si toos ah loo soo geliyaa habeen kasta oo lagu daraa (mana lagu beddesho) qiimeynta abaarta — waxay ku salaysan tahay isku-darka SPI, qoyaanka carrada, iyo xaalada dhirta. Xogtani waa dekadal (10 maalmood) laakiin dhab ahaantii wax dib ah waxay dhacdaa 3 ilaa 13 toddobaad ka dib inta ay ICPAC daabacdo — Degdeg wuxuu si cad u sheegaa da'da xogta AI-ga, mana iska dhigo mid cusub. Waxaa lagu daabacay CC BY 4.0, waxaana lagu muujiyaa isha marka ay ku jirto qiimeyn la muujiyay (eeg docs/data-sources.md). Sidaas darteed, tilmaantani waxay ka tarjumaysaa xaalad xilliyeed la fiiriyay hal ilaa saddex bilood ka hor, ee aan ahayn xaalada maanta — bogga gobolka wuxuu si cad u muujiyaa taariikhda dekad-ka la isticmaalay. Calaamadaha gaaban ee la filayo (roobka 14-ka maalmood) waxay ka imanayaan Open-Meteo, oo la soo geliyo maalin kasta.",
-        "Roobka la arkay ee CHIRPS: Xog roob oo dhab ah (satellite + saldhigyada roobka, aan ahayn saadaal) oo ka socota CHIRPS v3 (Xarunta Khataraha Cimilada, UCSB/USGS), la soo geliyo mar kasta oo la helo qaybta 5-ta maalmood ah (pentad) ee ugu dambaysay — waxaa lagu xisaabiyaa celceliska saxda ah ee gobolka (zonal mean), ee aan ahayn hal barta udub-dhexaadka degmada oo keliya. Waxaa la barbardhigaa celceliska bishaas 1991–2020 (CHPclim2) si loo soo saaro boqolkiiba farqiga — bogga degmada wuxuu si cad u muujiyaa xisaabta (mm), farqiga boqolkiiba, iyo muddada (taariikhaha) la isticmaalay. Sida CDI, waxaa loo isticmaalaa qiimeynta abaarta oo keliya, mana lagu beddesho Open-Meteo ama CDI-ga.",
-        "Xogta gacanta loo geliyay: Warbixinno kale oo ka socda ICPAC, FEWS NET, iyo DPPB (aan ahayn Tilmaanta Abaarta ee kor lagu sharaxay) waxaa boggga maamulka lagu geliyaa gacan ahaan — hab ku habboon xaaladda hadda jirta ee xiriirinta xogta si toos ah aan weli si buuxda loo dhisin.",
+        "Ilo kasta oo Earth Observation ah (CHIRPS, ICPAC, NDVI, GloFAS) waxaa lagu soo geliyaa hawl la qorsheeyay (Python + GitHub Actions), oo aan ku shaqaynayn Vercel, sababtoo ah soo dejinta raster-ka iyo xisaabinta juqraafiga (zonal statistics) way ka baxsan tahay xadka wakhtiga ee Vercel. Hawl kasta waxay diiwaangelisaa wicitaankeeda — guuleystay iyo guul-darreystaba — si loo hubiyo in la socodku joogto yahay. Ilaha oo dhan waxay isticmaalaan celceliska juqraafiga saxda ah (zonal mean) ee ka dhacda gobolka degmada oo dhan, ee aan ahayn hal barta udub-dhexaadka oo keliya.",
+        "Xogta gacanta loo geliyay: Warbixinno kale oo ka socda ICPAC, FEWS NET, iyo DPPB (aan ahayn ilaha kor lagu sharaxay ee si toos ah loo soo geliyo) waxaa boggga maamulka lagu geliyaa gacan ahaan marar dhif ah.",
         "Dukumentiyada Protocol-ka: Hagayaasha WHO, heerarka Sphere, iyo qaacidooyinka caafimaadka qaranka waxaa la geliyaa PDF-yo, kadibna la jajabiyaa oo la keydiyaa si kaaliyaha AI-ga uu u tixraaco.",
+        "Baaritaanka macquulnimada (plausibility): GloFAS oo keliya ayaa hadda leh baaritaan macquulnimo oo cad — akhris kasta waxaa lala barbardhigaa celceliska muddada dheer ee webiga; kuwa aan macquul ahayn (tusaale, xisaab aad u hooseysa ama aad u sarreysa) waxaa lagu calaamadaa laguna keydiyaa diiwaanka baaritaanka, laakiin waxaa laga saaraa calaamadda AI-ga la geliyo — sidii aan lahayn wax akhris ah, halkii loo daynayn sidii akhris dhab ah. Ilaha kale wali kama jiraan baaritaan macquulnimo oo la mid ah, kalsooniyaha lagu qeexayo waa kalsooni caadi ah oo la fiirinayo, mana aha la faafin.",
+        "Muhiim: Tilmaanta Abaarta ee ICPAC, CHIRPS, iyo NDVI waxaa loo isticmaalaa qiimeynta abaarta oo keliya, mana lagu beddesho Open-Meteo — waa lakab kaladhow oo lagu daray. GloFAS waxaa loo isticmaalaa qiimeynta daadka oo keliya, oo ku koobnaan degmooyinka webiyada ku yaal; xisaabinta xadka muddada-soo-noqnoqda (return-period thresholds) wali lama dhisin, sidaas darteed kalsoonida qiimeynta daadku marnaba kama badnaan karto 'hooseysa'.",
       ],
     },
     {
       heading: "Xaddidaadaha Hadda iyo Waxa Xiga",
       body: [
-        "Si daacad ah, nidaamku wali wuxuu ku xiran yahay isku dar xog si toos ah loo helo (Open-Meteo) iyo xog gacanta loo geliyo (ICPAC/FEWS NET/DPPB) — xiriirin toos ah oo la ICPAC ah wali lama dhisin.",
-        "Heerarka kalsoonida ee kaaliyaha AI-ga (heerka ugu yar ee ilaha la mid ah) waa qiyaas bilow ah, oo u baahan in la hagaajiyo marka su'aalo dhab ah iyo xog dhab ah la helo.",
+        "Si daacad ah: qoyaanka carrada (soil moisture) iyo heerkulka dhulka (land surface temperature) wali lama isku darin xogta la isticmaalo — labadaba waa ilo la aqoonsaday laakiin wali lama dhisin.",
+        "Xisaabinta xadka muddada-soo-noqnoqda (return-period thresholds) ee GloFAS wali lama dhisin — soo dejinta xogta taariikhiga ah ee loo baahan yahay si loo xisaabiyo waa la joojiyay si ula kac ah (mana aha mid la iska daayay), waana hawl mustaqbal aan kaydka bilowga ah ka baxsanayn.",
+        "Xaddadka daadka ee la arkay (observed flood extent, tusaale Copernicus GFM) wali lama soo gelin — waxaa la qiimeeyay laakiin la dib-u-dhigay, sababtoo ah waxay u baahan tahay aqoonsi kale oo dheeraad ah, waxayna ugu habboonaan lahayd xaqiijinta saadaasha (verification) marka ay xogtaas la ururiyo, ee aan ahayn wadanuu-jeexa ogeysiiska hore ee hadda socda.",
+        "Miisaaminta nabar-qabashada/soo-gaadhista (vulnerability/exposure weighting) wali lama dhisin — khatarta la filayo waxay ku salaysan tahay khatarta cimilada oo keliya.",
         "Nidaamka gelitaanka (autha) ayaa dhawaan la dhisay. Awoodaha door kasta (Maamule, Sarkaal Caafimaad, iwm) waxaa lagu qeexaa dukumentiga xogta, laakiin bogga maareynta isticmaalayaasha wali lama dhisin — maamulayaashu waa inay si toos ah u bedelaan doorka isticmaale ee dukumentiga xogta.",
         "Taariikhda saadaasha (heerarka khatarta ee la diiwaangeliyay hore) waa la kaydiyaa oo waligeed lama tirtiro. Hadda waxaa jira kayd u gaar ah oo lagu diiwaangelinayo waxa dhabta ahaan dhacay (tirada kiisaska, la seexinta, dhimashada, ama xaqiijinta xaalado sida qaraxa cudurka ama IPC) si loo baaro sida saadaashu u sax ahayd. Kaydkani wuxuu hadda faaruq yahay — taasi waa caadi. Weli lama daabicin, mana daabici doonno, tiro-koob (%) sax ahaanshaha saadaasha ilaa xog dhab ah oo ku filan oo la ururiyo laga sameeyo xisaabin la isku halayn karo.",
       ],
     },
   ],
+  dataSourcesTable: [
+    {
+      name: "Open-Meteo",
+      resolution: "Bar (point)",
+      cadence: "Maalin kasta",
+      latency: "Toos ah",
+      licence: "Furan, bilaash",
+      method: "Wicitaan API oo toos ah",
+    },
+    {
+      name: "Tilmaanta Abaarta ee ICPAC",
+      resolution: "~1.1km",
+      cadence: "10 maalmood",
+      latency: "3–13 toddobaad",
+      licence: "CC BY 4.0",
+      method: "Celcelis juqraafi ah (zonal mean)",
+    },
+    {
+      name: "CHIRPS",
+      resolution: "~5.5km",
+      cadence: "5 maalmood (pentad)",
+      latency: "~2 maalmood",
+      licence: "Furan, bilaash",
+      method: "Celcelis juqraafi ah (zonal mean)",
+    },
+    {
+      name: "NDVI (FEWS NET eVIIRS)",
+      resolution: "375m",
+      cadence: "10 maalmood",
+      latency: "~1 maalin (bilow), wax ka beddelan ilaa 30 maalmood",
+      licence: "Milk-guud (public domain)",
+      method: "Celcelis juqraafi ah (zonal mean)",
+    },
+    {
+      name: "GloFAS",
+      resolution: "~5.5km",
+      cadence: "Maalin kasta",
+      latency: "Toos ah (saadaal +24 saac)",
+      licence: "Furan, bilaash (xisaab diiwaangelin u baahan)",
+      method: "Ugu badnaan 5×5 unug oo isku dhow (neighborhood max)",
+    },
+    {
+      name: "HydroRIVERS",
+      resolution: "Juqraafi",
+      cadence: "Mid go'an (lama beddesho)",
+      latency: "N/A",
+      licence: "Furan, xaq-sheegasho loo baahan yahay",
+      method: "Isku-xirid juqraafi oo hal mar la sameeyay",
+    },
+  ],
+  dataSourcesTableHeaders: {
+    source: "Isha",
+    resolution: "Kala-fogaanta",
+    cadence: "Inta u dhaxaysa",
+    latency: "Dib-u-dhaca dhabta ah",
+    licence: "Ruqsadda",
+    method: "Habka",
+  },
   frameworksCtaLabel: "Arag qaab-dhismeedyada caalamiga ah ee hagaya Degdeg",
 };
 
@@ -161,12 +256,17 @@ const en: MethodologyContent = {
       frameworkElement: "WHO Training Module 5 — prospective validation",
       href: "/frameworks#who-training-module-5",
     },
+    {
+      capability: "Earth-observation processing (CHIRPS, ICPAC, NDVI, GloFAS) into woreda-level indicators",
+      frameworkElement: "EW4All Pillar 1 — risk knowledge",
+      href: "/frameworks#ew4all",
+    },
   ],
   sections: [
     {
       heading: "The Four-Stage Pipeline",
       body: [
-        "1. Interpret — In this stage, the AI reads 14-day climate forecast data (Open-Meteo, a free public API), ICPAC's Combined Drought Indicator when a reading is available (see Data Sources below), and manually-entered bulletins from ICPAC, FEWS NET, or regional disaster-management offices. It produces two independent structured hazard assessments per woreda, every run — one for drought, one for flood — each with a severity level (low, watch, warning, emergency), a confidence rating, explicit written reasoning, and a list of exactly which data sources actually informed it. Flood assessments carry a hard constraint: there is no dedicated flood-monitoring data source yet (no river discharge or catchment data), so a flood assessment's confidence is never allowed to be anything but low, and its reasoning must say so explicitly, citing the specific local rainfall figures it used. The ICPAC drought indicator is never used for flood.",
+        "1. Interpret — In this stage, the AI reasons over multiple satellite-derived Earth-observation signals together with forecast data: observed rainfall (CHIRPS), vegetation condition (NDVI), ICPAC's Combined Drought Indicator, forecast river discharge (GloFAS, riverine woredas only), and the 14-day rainfall/temperature forecast (Open-Meteo). It produces two independent structured hazard assessments per woreda, every run — one for drought, one for flood — each with a severity level (low, watch, warning, emergency), a confidence rating, explicit written reasoning, and a list of exactly which data sources actually informed it. Flood assessments carry a hard constraint: return-period thresholds for GloFAS's river discharge forecast haven't been computed yet, so a flood assessment's confidence is never allowed to be anything but low, and its reasoning must say so explicitly. The ICPAC drought indicator and NDVI are never used for flood.",
         "2. Anticipate — The hazard assessment from stage one is reasoned over a pre-built table of 15 climate-to-health impact rules, drawn from sources like WHO guidance and Ethiopia's national malnutrition treatment protocol. Each rule encodes a relationship — e.g. \"flood at warning level\" links to \"cholera outbreak risk\" within a stated time window (e.g. \"1 to 4 weeks\"). The AI treats these rules as hard constraints: every anticipated health risk it produces must cite at least one matching rule, and its timing must fall inside that rule's stated range. Output that doesn't meet this bar is rejected outright, not softened or approximated.",
         "3. Advise — The AI advisor (a retrieval-grounded chat assistant) answers protocol questions from health workers, disaster-management officers, or community members. It answers only from ingested source documents (WHO guidelines, Sphere standards, etc.), with an explicit citation naming the document and section for every claim. If there isn't a good enough match in the source material, it says so plainly — \"not in my sources\" — instead of generating a plausible-sounding but ungrounded answer.",
         "4. Advise (Generate) — Once a region has a confirmed health situation, the AI can draft advisory text — a WhatsApp message, a radio script, or a formal memo — in both Somali and English. The AI writes only the narrative wording; it has no mechanism to produce a new risk level in this stage. Every advisory is a draft until a health officer or admin reviews and approves it.",
@@ -207,25 +307,94 @@ const en: MethodologyContent = {
       ],
     },
     {
+      heading: "Weekly Climate-Health Outlook",
+      body: [
+        "Every week, Degdeg produces a regional bulletin summarizing the whole hazard picture, the highest-risk woredas, changes since the previous week, anticipated health risks (each citing a vetted rule), recommended preparedness actions, and an explicit statement of uncertainty and data vintage per source. Like advisories, it's written in both Somali and English and stays a draft until a health officer approves it.",
+        "The 'changes since last week' section is computed from stored history (hazard_states, which is append-only) — comparing today's confirmed level for each woreda against whatever was the latest confirmed level at the start of the reporting period. It is never asked of the model to recall.",
+        "An honest comparison depends on the two ends of that comparison being grounded in the same evidence. If a methodology or data-source change (e.g. a new Earth-observation source going live, or ICPAC's CDI migrating from single-point to zonal-mean sampling) falls inside a given week's comparison window, the system detects this automatically (a dated registry, lib/ai/grounding-method-changes.ts) and the bulletin is required to state plainly that part of the apparent change may reflect newly available evidence rather than real conditions — rather than presenting a methodology artifact as a clean weather-driven trend.",
+      ],
+    },
+    {
+      id: "data-sources",
       heading: "Data Sources",
       body: [
-        "Rainfall forecasts: Open-Meteo, a free public API, pulled automatically on a daily schedule.",
-        "ICPAC drought indicator: ICPAC's (IGAD Climate Prediction and Applications Centre, a WMO-accredited regional climate centre) Combined Drought Indicator is ingested automatically every night as an additional input to (never a replacement for) the drought assessment — built from precipitation, soil moisture, and vegetation anomalies combined. The data is nominally dekadal (every 10 days) but in practice ICPAC publishes each dekad 3-13 weeks after it occurred; Degdeg states that real age to the AI and in its reasoning rather than treating an old reading as current. Licensed CC BY 4.0, attributed wherever it informs a displayed assessment (see docs/data-sources.md for exactly what was verified before this was built). In practice, this means the indicator reflects observed seasonal conditions from one to three months earlier, not current-day state — the woreda panel shows the exact dekad date behind each reading so that distinction is never hidden. Short-range signals (the 14-day rainfall forecast) come from the separate daily Open-Meteo pull instead.",
-        "CHIRPS observed rainfall: a genuine rainfall observation (satellite + rain-gauge stations, not a forecast) from CHIRPS v3 (Climate Hazards Center, UCSB/USGS), ingested for each new 5-day period as it's published — computed as a true zonal mean over each woreda's full boundary polygon, not a single center-point sample. Compared against the 1991-2020 monthly normal (CHPclim2) to produce a percent anomaly; the woreda panel shows the exact millimeters, the anomaly, and the date range used. Like the CDI, this feeds the drought assessment only, additive to (never replacing) Open-Meteo or the CDI.",
-        "Manually-entered data: other bulletins from ICPAC, FEWS NET, and regional disaster-management offices (distinct from the automated drought indicator above) are currently entered by hand through the admin panel — a pragmatic bridge while further direct automated integrations are built out.",
+        "Every Earth-observation source (CHIRPS, ICPAC, NDVI, GloFAS) runs as a scheduled job (Python + GitHub Actions, not Vercel — raster download and true polygon zonal statistics don't fit Vercel's function time limit), and every run is logged, successful or not, so staleness is always visible rather than silently assumed. Every source computes a true zonal mean over each woreda's full boundary polygon, never a single center-point sample.",
+        "Manually-entered data: other bulletins from ICPAC, FEWS NET, and regional disaster-management offices, distinct from the automated sources above, are occasionally entered by hand through the admin panel.",
         "Protocol documents: WHO guidelines, Sphere standards, and national health protocols are ingested as PDFs, chunked, and indexed so the AI advisor can retrieve and cite them.",
+        "Plausibility checks: GloFAS is currently the only source with an explicit plausibility check — every reading is compared against that reach's own long-term average discharge, and an implausible value (too low or too high to be a real river reading) is flagged, stored for audit, and excluded from what reaches the AI's grounding — treated identically to no reading at all, never silently passed through. The other sources don't yet have an equivalent bespoke check; their confidence is ordinary read-the-data confidence, not a claim that every value has been sanity-checked.",
+        "Important: ICPAC's drought indicator, CHIRPS, and NDVI feed the drought assessment only, additive to (never replacing) Open-Meteo. GloFAS feeds the flood assessment only, for riverine woredas only; return-period thresholds haven't been computed yet, so flood confidence never rises above low.",
       ],
     },
     {
       heading: "Current Limitations & Roadmap",
       body: [
-        "In the interest of being straightforward: the system currently relies on a mix of automated (Open-Meteo) and manual (ICPAC/FEWS NET/DPPB) data entry — a direct automated integration with ICPAC has not yet been built.",
-        "The AI advisor's minimum-confidence threshold for answering (rather than refusing) is a starting estimate, not yet calibrated against real field queries — that calibration is itself a planned, fundable piece of work.",
+        "In the interest of being straightforward: soil moisture and land surface temperature are identified candidate sources but not yet integrated into the data used.",
+        "GloFAS return-period thresholds (2/5/20-year) haven't been computed yet — the historical reanalysis download they'd be fitted from is deliberately paused (not abandoned), and is scoped as a future-phase, better-resourced workstream, not a blocker to the current seed study.",
+        "Observed flood extent (e.g. Copernicus Global Flood Monitoring) hasn't been ingested — it was evaluated and deliberately deferred, since it belongs more naturally with future forecast-verification work than the current early-warning pipeline.",
+        "Vulnerability/exposure weighting hasn't been built — anticipated risk is currently hazard-driven only.",
         "Authentication was only recently wired up. Role assignment (who becomes a Health Officer or Admin, and for which region) is currently done directly against the database rather than through a self-service admin UI — that's the next piece of access-control work.",
         "Forecast history (past hazard-level assessments) is preserved and never overwritten. A store for what actually happened on the ground — case counts, admissions, deaths, or a confirmed outbreak/IPC threshold — now exists too, so a forecast can eventually be checked against reality. That store is empty today, and that's expected, not a problem: no outcome data is ever backfilled or invented, only entered from a named real source. We will not publish an accuracy percentage or any other performance metric until enough real outcome data has accumulated to calculate one honestly.",
       ],
     },
   ],
+  dataSourcesTable: [
+    {
+      name: "Open-Meteo",
+      resolution: "Point",
+      cadence: "Daily",
+      latency: "Real-time",
+      licence: "Open, free",
+      method: "Direct API call",
+    },
+    {
+      name: "ICPAC Combined Drought Indicator",
+      resolution: "~1.1km",
+      cadence: "10 days",
+      latency: "3–13 weeks",
+      licence: "CC BY 4.0",
+      method: "Polygon zonal mean",
+    },
+    {
+      name: "CHIRPS",
+      resolution: "~5.5km",
+      cadence: "5 days (pentad)",
+      latency: "~2 days",
+      licence: "Open, free",
+      method: "Polygon zonal mean",
+    },
+    {
+      name: "NDVI (FEWS NET eVIIRS)",
+      resolution: "375m",
+      cadence: "10 days",
+      latency: "~1 day initially, revised over up to 30 days",
+      licence: "Public domain",
+      method: "Polygon zonal mean",
+    },
+    {
+      name: "GloFAS",
+      resolution: "~5.5km",
+      cadence: "Daily",
+      latency: "Real-time (+24h forecast)",
+      licence: "Open, free (registration required)",
+      method: "5×5-cell neighborhood max",
+    },
+    {
+      name: "HydroRIVERS",
+      resolution: "Geographic",
+      cadence: "Static (doesn't change)",
+      latency: "N/A",
+      licence: "Open, attribution required",
+      method: "One-time spatial join",
+    },
+  ],
+  dataSourcesTableHeaders: {
+    source: "Source",
+    resolution: "Resolution",
+    cadence: "Cadence",
+    latency: "Real Latency",
+    licence: "Licence",
+    method: "Method",
+  },
   frameworksCtaLabel: "See the international frameworks that guide Degdeg",
 };
 

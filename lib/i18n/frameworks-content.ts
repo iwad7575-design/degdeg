@@ -42,8 +42,8 @@ const so: FrameworksContent = {
       summary:
         "Dadaal Qaramada Midoobay oo balaadhan si qof kasta oo dhulka ku nool uu u helo nidaam ogeysiis hore oo badbaadin nafta ah dhammaadka 2027 — hadda, ku dhawaad 40% oo Afrika ah ayaa leh daboolkaas.",
       alignment: [
-        "Waxaan isticmaalnaa natiijooyinka Pillar 2 (xogta saadaasha ee furan) halkii aan samayn lahayn saadaashayaga cimilada gaarka ah — Degdeg wuxuu ku yaal hoosta ogaanshaha iyo saadaynta, mana ku jiro gudaha. Tan waxaa ka mid ah Open-Meteo (saadaasha roobka) iyo Tilmaanta Abaarta ee Isku-darka ah ee ICPAC — Xarunta Saadaasha iyo Adeegyada Cimilada ee IGAD, oo ah xarun gobol oo ay si rasmi ah u aqoonsan tahay WMO.",
-      "Waxaan gacan ka geystaa Pillar 1 (aqoonta khatarta) annagoo saadaasha ceyriin ah u rogayna qiimeyn khatar caafimaad oo degmo kasta gaar u ah, oo ku salaysan jadwal xeerar la tixraacayo.",
+        "Waxaan isticmaalnaa (consume), mana soo saarno, xogta la arkay (satellite Earth Observation) iyo saadaasha — Degdeg wuxuu ku yaal hoosta ogaanshaha iyo saadaynta, mana ku jiro gudaha. Tan waxaa ka mid ah Open-Meteo (saadaasha roobka), CHIRPS (roobka la arkay), NDVI (xaalada dhirta), GloFAS (qulqulka webiyada la saadaaliyay), iyo Tilmaanta Abaarta ee Isku-darka ah ee ICPAC — Xarunta Saadaasha iyo Adeegyada Cimilada ee IGAD, oo ah xarun gobol oo ay si rasmi ah u aqoonsan tahay WMO. Waxaan isticmaalnaa xogtooda oo furan — tani waa isticmaal, ee aan ahayn wadashaqeyn rasmi ah (partnership).",
+        "Hadda si weyn ayaan ugu gacan-geysanaa Pillar 1 (aqoonta khatarta): xogta Earth Observation ee CHIRPS, ICPAC, NDVI, iyo GloFAS waxaan u rognaa tilmaamayaal heer-degmo ah, oo isku dhafan saadaasha, si loo soo saaro qiimeyn khatar caafimaad oo degmo kasta gaar u ah, oo ku salaysan jadwal xeerar la tixraacayo.",
         "Waxaan gacan ka geystaa Pillar 3 (faafinta iyo isgaarsiinta digniinta) ogeysiisyo lagu qoray Af-Soomaali iyo Ingiriisi, oo qaab WhatsApp, raadiye, iyo warqad rasmi ah leh.",
         "Waxaan gacan ka geystaa Pillar 4 (diyaargarowga iyo falcelinta) iyadoo la adeegsanayo lakabka Tallaabooyinka La Talinayo iyo taariikhda nolosha digniinta (laga bilaabo abuurista ilaa aqoonsiga, tallaabada la qaaday, iyo natiijada).",
       ],
@@ -79,6 +79,7 @@ const so: FrameworksContent = {
       alignment: [
         "Tanina waa fikradda aasaasiga ah ee Degdeg: Marxaladda 2aad (Filasho) ee wadanuu-jeexa waxay u jirtaa gaar ahaan in loo rogo heerka khatarta saameyn caafimaad la filayo, ee aan ahayn kaliya in la sheego heerka roobka ama abaarta.",
         "Saameyn kasta oo la filayo waxay tixraacdaa xeer gaar ah oo ku xiraya xaalad khatar, saameyn caafimaad, muddo la filayo, iyo jidka sababeed — ee aan ahayn calaamad heerka guud ah oo aan waxba tixraacayn.",
+        "Hadda waxaan isku darnaa caddayn Earth Observation oo la arkay (CHIRPS, NDVI, ICPAC) iyo saadaal (Open-Meteo, GloFAS) — taasoo ka dhawaanaysa tilmaamahan WMO ka sii badan sidii ay ahayd, iyadoo qiimeyntu aysan ku salaysnayn saadaal keliya.",
       ],
       outOfScope: [
         "Si daacad ah: waxaan samaynaa u-rogitaanka saameynta, weli ma samayn khatar lagu miisaamay nabar-qabashada (vulnerability). Lakabka soo-gaadhista/nabar-qabashada (dadka, awoodda nidaamka caafimaadka, WASH, culeyska cudurrada hore) wali lama dhisin — eeg \"Waxaan Hadda Sheegan Karin\" hoose.",
@@ -152,6 +153,9 @@ const so: FrameworksContent = {
     "Cabbirrada waxqabadka saadaasha (sax ahaanshaha, isku-dheelitirka, xaqiijinta muddada la filayo) — kaydka natiijooyinka wuu jiraa, laakiin si ula kac ah ayuu u faaruq yahay ilaa xog dhab ah oo kormeer caafimaad ah la ururiyo — eeg docs/verification-readiness.md.",
     "Gudbinta digniinta ee dhowr qaab (SMS, iimayl, dirid otomaatig ah oo WhatsApp ah) — digniinuhu waxay hadda u muuqdaan shaqaalaha gasha oo keliya bogga guudmarka — xiriirin dirid oo la dhisay wali lama lahan.",
     "Isku-xirka DHIS2 — xiriirin la nidaamka macluumaadka caafimaadka ee qaranka Itoobiya wali lama dhisin — tani ayaa noqon lahayd jidka dabiiciga ah ee xogta kormeerku uu si toos ah ugu geli lahaa halkii laga geli lahaa gacanta.",
+    "Qoyaanka carrada (soil moisture) iyo heerkulka dhulka (land surface temperature) wali lama isku darin xogta la isticmaalo.",
+    "Xisaabinta xadka muddada-soo-noqnoqda (return-period thresholds) ee GloFAS wali lama dhisin — daadka qiimeyntiisu marnaba kama badnaan karto 'hooseysa'.",
+    "Xaddadka daadka ee la arkay (observed flood extent) wali lama soo gelin — waxaa la qiimeeyay laakiin si ula kac ah loo dib-u-dhigay.",
   ],
   alignmentLabel: "Sida Degdeg u Tarjumayo",
   outOfScopeLabel: "Waxa aan Ka Baxsanayn",
@@ -174,8 +178,8 @@ const en: FrameworksContent = {
       summary:
         "A UN-wide push for every person on Earth to be covered by a life-saving early warning system by the end of 2027 — today, only around 40% of Africa has that coverage.",
       alignment: [
-        "We consume Pillar 2 outputs (open forecast data) rather than producing our own weather forecasts — Degdeg sits downstream of detection and forecasting, not inside it. This includes Open-Meteo (rainfall forecasts) and ICPAC's Combined Drought Indicator — ICPAC (the IGAD Climate Prediction and Applications Centre) is a WMO-accredited regional climate centre.",
-        "We contribute to Pillar 1 (risk knowledge) by translating a raw forecast into woreda-level anticipated health risk, grounded in a cited rules table.",
+        "We consume, not produce, satellite Earth-observation data and forecasts — Degdeg sits downstream of detection and forecasting, not inside it. This includes Open-Meteo (rainfall forecasts), CHIRPS (observed rainfall), NDVI (vegetation condition), GloFAS (forecast river discharge), and ICPAC's Combined Drought Indicator — ICPAC (the IGAD Climate Prediction and Applications Centre) is a WMO-accredited regional climate centre. We use their openly-licensed published data — this is consumption, not a partnership.",
+        "We now contribute more substantially to Pillar 1 (risk knowledge): Earth-observation data from CHIRPS, ICPAC, NDVI, and GloFAS is processed into woreda-level indicators, combined with forecast data, to produce anticipated health risk grounded in a cited rules table.",
         "We contribute to Pillar 3 (warning dissemination and communication) with advisories drafted in Somali and English across WhatsApp, radio, and formal-memo formats.",
         "We contribute to Pillar 4 (preparedness and response) through the Recommended Actions layer and the alert lifecycle (created, acknowledged, action taken, outcome recorded).",
       ],
@@ -211,6 +215,7 @@ const en: FrameworksContent = {
       alignment: [
         "This is our core thesis: Stage 2 (anticipate) of the pipeline exists specifically to translate a hazard level into an anticipated health impact, not just report rainfall or drought severity.",
         "Every anticipated impact cites a specific rule linking hazard condition, health outcome, lead time, and pathway — not a generic severity label.",
+        "We now combine observed Earth-observation evidence (CHIRPS, NDVI, ICPAC) with forecast data (Open-Meteo, GloFAS) — closer to this guidance than an assessment built on forecast alone.",
       ],
       outOfScope: [
         "Honestly: we do impact-based translation, not yet vulnerability-weighted risk. Our vulnerability/exposure layer (population, health-system capacity, WASH, baseline disease burden) doesn't exist yet — see \"What We Don't Claim Yet\" below.",
@@ -286,6 +291,9 @@ const en: FrameworksContent = {
     "Forecast performance metrics (accuracy, calibration, lead-time validation) — the outcome-storage container exists, but is empty by design until real surveillance data accumulates — see docs/verification-readiness.md.",
     "Multi-channel alert delivery (SMS, email, automated WhatsApp dispatch) — alerts are visible to signed-in staff on the dashboard today; no delivery integration exists yet.",
     "DHIS2 integration — no connection to Ethiopia's national health information system exists yet; this would be the natural path for surveillance data to enter automatically instead of by hand.",
+    "Soil moisture and land surface temperature — identified candidate Earth-observation sources, not yet integrated into the data used.",
+    "GloFAS return-period thresholds — not yet computed; flood assessment confidence never rises above low as a result.",
+    "Observed flood extent (e.g. Copernicus Global Flood Monitoring) — evaluated and deliberately deferred, not ingested.",
   ],
   alignmentLabel: "How Degdeg Reflects This",
   outOfScopeLabel: "What's Out of Scope",

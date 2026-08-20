@@ -63,18 +63,66 @@ function MethodologyContentView() {
         </section>
 
         <div className="mt-10 flex flex-col gap-8">
-          {c.sections.map((section) => (
-            <section key={section.heading} id={section.id} className="scroll-mt-6">
-              <h2 className="font-heading text-lg font-semibold text-foreground">{section.heading}</h2>
-              <div className="mt-2 flex flex-col gap-3">
-                {section.body.map((paragraph, i) => (
-                  <p key={i} className="text-sm leading-relaxed text-muted-foreground">
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
-            </section>
-          ))}
+          {c.sections.map((section) => {
+            const isDataSources = section.id === "data-sources";
+            const introParagraphs = isDataSources ? section.body.slice(0, 1) : section.body;
+            const restParagraphs = isDataSources ? section.body.slice(1) : [];
+            return (
+              <section key={section.heading} id={section.id} className="scroll-mt-6">
+                <h2 className="font-heading text-lg font-semibold text-foreground">{section.heading}</h2>
+                <div className="mt-2 flex flex-col gap-3">
+                  {introParagraphs.map((paragraph, i) => (
+                    <p key={i} className="text-sm leading-relaxed text-muted-foreground">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+                {isDataSources && (
+                  <div className="mt-4 overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border bg-muted/60">
+                          {[
+                            c.dataSourcesTableHeaders.source,
+                            c.dataSourcesTableHeaders.resolution,
+                            c.dataSourcesTableHeaders.cadence,
+                            c.dataSourcesTableHeaders.latency,
+                            c.dataSourcesTableHeaders.licence,
+                            c.dataSourcesTableHeaders.method,
+                          ].map((header) => (
+                            <th key={header} className="px-3 py-2 font-semibold text-foreground">
+                              {header}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {c.dataSourcesTable.map((row) => (
+                          <tr key={row.name} className="border-b border-border last:border-b-0">
+                            <td className="px-3 py-2 font-medium text-foreground">{row.name}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{row.resolution}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{row.cadence}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{row.latency}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{row.licence}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{row.method}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {restParagraphs.length > 0 && (
+                  <div className="mt-3 flex flex-col gap-3">
+                    {restParagraphs.map((paragraph, i) => (
+                      <p key={i} className="text-sm leading-relaxed text-muted-foreground">
+                        {paragraph}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
 
         <div className="mt-8 flex justify-center">
