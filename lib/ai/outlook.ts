@@ -86,6 +86,14 @@ export type GenerateOutlookInput = {
   healthRisks: OutlookHealthRiskFact[];
   actions: OutlookActionFact[];
   dataVintage: OutlookDataVintageFact[];
+  /**
+   * Plain-language notes for any grounding/methodology change (see
+   * lib/ai/grounding-method-changes.ts) that fell inside this bulletin's
+   * comparison window -- non-empty means some of levelChanges/
+   * anomalyShifts may reflect newly available evidence, not real
+   * week-over-week conditions. See the matching hard rule below.
+   */
+  methodChangeCaveats: string[];
 };
 
 export type GenerateOutlookResult =
@@ -101,6 +109,7 @@ function buildPrompt(input: GenerateOutlookInput): { system: string; user: strin
     "- Never invent a woreda name, a count, a disease, a rule code, or a level not present in the facts below. Every number you state must be a number given to you verbatim.",
     "- Every anticipated health risk you mention must be one from the list below, with its window and cited rule code(s) named explicitly (e.g. 'per DR-01').",
     "- The 'changes since last week' section must be built ONLY from the levelChanges/anomalyShifts facts below. If both are empty, say plainly that nothing changed level or shifted notably this week -- never invent a change to make the bulletin feel more eventful.",
+    "- If methodChangeCaveats (below) is non-empty, you MUST state plainly in the changes-since-last-week section of every format that part of this week's apparent change may reflect a listed data/methodology change becoming available mid-comparison, not necessarily a real shift in conditions -- name the change(s) briefly. Do not present this week's changes as a clean weather-driven trend when this list is non-empty.",
     "- Recommended actions: use ONLY the closed list given below -- do not invent, add, or elaborate on actions beyond what's listed. If the list is empty, say there are no elevated preparedness actions this week rather than inventing generic advice.",
     "- You MUST include an explicit statement of uncertainty and data vintage, using the dataVintage facts given below -- name which sources are observed vs. forecast and how current each one actually is (e.g. a dekad/pentad that's several days or weeks old). Never imply a reading is more current than its stated vintage says.",
     "- Write all three formats, each in both Somali and English:",
@@ -137,6 +146,7 @@ function buildPrompt(input: GenerateOutlookInput): { system: string; user: strin
     `Anticipated health risks (facts, each already grounded in a cited rule): ${JSON.stringify(compactHealthRisks)}`,
     `Recommended actions (closed list): ${JSON.stringify(input.actions)}`,
     `Data vintage per source (facts -- use these for the uncertainty statement): ${JSON.stringify(input.dataVintage)}`,
+    `Methodology changes inside this comparison window (facts -- empty array means none; see the hard rule above): ${JSON.stringify(input.methodChangeCaveats)}`,
   ].join("\n");
 
   return { system, user };

@@ -98,6 +98,17 @@ export default async function PublicOutlookPage({
         <div className="flex flex-col gap-4 px-5 py-5">
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">{outlook.content.memo[lang]}</p>
 
+          {facts.methodChangeCaveats.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-lg border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs text-yellow-900 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-300">
+              <p className="font-semibold">{t.outlook.methodCaveatsTitle}</p>
+              <ul className="list-disc pl-4">
+                {facts.methodChangeCaveats.map((note, i) => (
+                  <li key={i}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <section className="flex flex-col gap-1.5 border-t border-border pt-4">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t.outlook.highestRiskTitle}</h2>
             {facts.highestRiskWoredas.length === 0 ? (

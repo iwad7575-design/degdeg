@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AI_MODEL } from "@/lib/ai/client";
 import { HAZARD_LEVELS, LEVEL_SEVERITY, isActionApplicableAtLevel, maxLevel, type HazardLevel } from "@/lib/hazard-levels";
 import { CHIRPS_BUCKETS, NDVI_BUCKETS } from "@/lib/map-layers";
+import { GROUNDING_METHOD_CHANGES } from "@/lib/ai/grounding-method-changes";
 import {
   generateWeeklyOutlook,
   type GenerateOutlookInput,
@@ -257,6 +258,18 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
   // --- changes since last week (item 2 -- computed, not recalled) -----
   const levelChanges = await computeLevelChanges(admin, currentByRegionHazard, periodStart, regionName);
 
+  // Flag any grounding/methodology change that fell inside this comparison
+  // window (prior cutoff = periodStart, current = periodEnd/now) -- see
+  // lib/ai/grounding-method-changes.ts's comment for why this matters: the
+  // first-ever outlook's 120 level changes were 99% contaminated by the
+  // 2026-08-16 EO-source rollout landing squarely inside its comparison
+  // window, and nothing forced that to be surfaced instead of read as a
+  // clean trend.
+  const methodChangeCaveats = GROUNDING_METHOD_CHANGES.filter((mc) => {
+    const changeDate = new Date(mc.date);
+    return changeDate > periodStart && changeDate <= periodEnd;
+  }).map((mc) => mc.description);
+
   // --- anomaly shifts (CHIRPS + NDVI) -----------------------------------
   const [{ data: chirps }, { data: ndvi }] = await Promise.all([
     admin
@@ -376,6 +389,7 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
     healthRisks,
     actions,
     dataVintage,
+    methodChangeCaveats,
   };
 
   const result = await generateWeeklyOutlook(facts);

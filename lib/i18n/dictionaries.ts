@@ -435,6 +435,7 @@ export type Dictionary = {
     noHighestRisk: string;
     changesTitle: string;
     noChanges: string;
+    methodCaveatsTitle: string;
     /** "{region}"/"{from}"/"{to}" -> woreda name and the two level labels. */
     levelChangeTemplate: string;
     /** "{region}"/"{variable}"/"{from}"/"{to}". */
@@ -925,6 +926,7 @@ const so: Dictionary = {
     noHighestRisk: "Degmo aan heerkeedu ka sarrayn 'la socod' lama helin toddobaadkan.",
     changesTitle: "Isbeddellada tan iyo Toddobaadkii hore",
     noChanges: "Degmo heerkeedu isbeddelay ama kalabar caadi ka baxday lama helin toddobaadkan.",
+    methodCaveatsTitle: "Ogeysiis: Isbeddel Habraac ah oo Dhacay Mudadan",
     levelChangeTemplate: "{region}: {from} → {to}",
     anomalyShiftTemplate: "{region} ({variable}): {from} → {to}",
     rainfallVariableLabel: "roobka",
@@ -1416,6 +1418,7 @@ const en: Dictionary = {
     noHighestRisk: "No woreda is currently above watch level.",
     changesTitle: "Changes Since Last Week",
     noChanges: "No woreda changed hazard level or shifted out of its normal rainfall/vegetation range this week.",
+    methodCaveatsTitle: "Note: A Data/Methodology Change Fell Within This Period",
     levelChangeTemplate: "{region}: {from} → {to}",
     anomalyShiftTemplate: "{region} ({variable}): {from} → {to}",
     rainfallVariableLabel: "rainfall",

@@ -137,6 +137,16 @@ function OutlookDetail({ outlook, user, onApproved }: { outlook: WeeklyOutlookRo
       <Card>
         <CardContent className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold text-foreground">{t.outlook.changesTitle}</h2>
+          {facts.methodChangeCaveats.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-lg border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs text-yellow-900 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-300">
+              <p className="font-semibold">{t.outlook.methodCaveatsTitle}</p>
+              <ul className="list-disc pl-4">
+                {facts.methodChangeCaveats.map((note, i) => (
+                  <li key={i}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {facts.levelChanges.length === 0 && facts.anomalyShifts.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t.outlook.noChanges}</p>
           ) : (
