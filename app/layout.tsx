@@ -25,6 +25,12 @@ export const metadata: Metadata = {
   description:
     "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories for health workers, DRM officers, and communities — first deployed across 100 woredas in the Somali Region, built to scale nationally.",
   icons: {
+    // Setting this object at all suppresses Next.js's automatic
+    // app/icon.svg file-convention detection (it replaces, not merges) --
+    // so icon.svg has to be listed explicitly here or it silently drops
+    // out of <head> entirely. Confirmed live: before this line, the only
+    // icon-related tag Next.js emitted was apple-touch-icon.
+    icon: "/icon.svg",
     apple: "/logos/apple-touch-icon.png",
   },
   twitter: {
