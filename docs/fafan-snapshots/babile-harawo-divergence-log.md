@@ -5,3 +5,4 @@ Tracks whether Babile's and Harawo's rainfall anomalies keep diverging from the 
 | Pentad | Babile anomaly | Harawo anomaly | Rest-of-zone mean | Still diverging? |
 |---|---|---|---|---|
 | 2026-08-11 | -36% | -67% | +87% | YES |
+| 2026-08-16 | -94% | -79% | -89% | no |
