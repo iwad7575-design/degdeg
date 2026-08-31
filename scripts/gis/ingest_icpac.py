@@ -307,14 +307,17 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001 -- top-level job entrypoint, must always log before failing
         print(f"ERROR: {exc}", file=sys.stderr)
         if not dry_run:
-            log_run(
-                supabase,
-                checked_at,
-                outcome="error",
-                resource_filename=resolved_resource,
-                period_start=resolved_period_start,
-                error=str(exc),
-            )
+            try:
+                log_run(
+                    supabase,
+                    checked_at,
+                    outcome="error",
+                    resource_filename=resolved_resource,
+                    period_start=resolved_period_start,
+                    error=str(exc),
+                )
+            except Exception as log_exc:  # noqa: BLE001 -- a failure writing the error row (e.g. the same Supabase problem that caused exc) must never mask exc or crash with a different, confusing traceback
+                print(f"ERROR: also failed to write the error row to eo_ingestion_runs: {log_exc}", file=sys.stderr)
         raise
 
 
