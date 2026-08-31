@@ -44,6 +44,12 @@ CDI_DATASET_PREFIX = "igad-region-dekadal-combined-drought-indicator-cdi-"
 USER_AGENT = "Degdeg/1.0 (climate-health early warning; +https://www.degdegai.com)"
 SOURCE_ID = "icpac-cdi"
 
+# Same class of exposure as ingest_chirps.py's HTTP calls (both hit an
+# external HTTPS file host with no retry) -- see that script's
+# HTTP_RETRY_DELAYS_S comment for the real production failure that
+# motivated adding this.
+HTTP_RETRY_DELAYS_S = [3, 6]
+
 CdiClass = str  # "none" | "watch" | "warning" | "alert" | "partial_recovery" | "full_recovery"
 
 
@@ -93,11 +99,22 @@ def parse_dekad_from_filename(filename: str) -> Dekad | None:
 
 
 def fetch_hdx_package(year: int) -> list[dict] | None:
-    resp = requests.get(
-        f"{HDX_DATASET_BASE}?id={CDI_DATASET_PREFIX}{year}",
-        headers={"User-Agent": USER_AGENT},
-        timeout=30,
-    )
+    url = f"{HDX_DATASET_BASE}?id={CDI_DATASET_PREFIX}{year}"
+    last_error: Exception | None = None
+    resp = None
+    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
+        if delay:
+            import time
+
+            time.sleep(delay)
+        try:
+            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
+            break
+        except requests.exceptions.RequestException as exc:
+            last_error = exc
+            print(f"  GET {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
+    if resp is None:
+        raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
     if not resp.ok:
         raise RuntimeError(f"HDX package_show failed ({resp.status_code}) for year {year}")
     body = resp.json()
@@ -122,12 +139,23 @@ def find_latest_resource() -> dict | None:
 
 
 def download_to_temp(url: str) -> str:
-    resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=300)
-    resp.raise_for_status()
-    fd, path = tempfile.mkstemp(suffix=".tif")
-    with os.fdopen(fd, "wb") as f:
-        f.write(resp.content)
-    return path
+    last_error: Exception | None = None
+    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
+        if delay:
+            import time
+
+            time.sleep(delay)
+        try:
+            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=300)
+            resp.raise_for_status()
+            fd, path = tempfile.mkstemp(suffix=".tif")
+            with os.fdopen(fd, "wb") as f:
+                f.write(resp.content)
+            return path
+        except requests.exceptions.RequestException as exc:
+            last_error = exc
+            print(f"  GET {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
+    raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
 
 
 def load_woreda_geodataframe(supabase: Client) -> gpd.GeoDataFrame:

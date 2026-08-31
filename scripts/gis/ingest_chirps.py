@@ -60,6 +60,16 @@ VARIABLE_RAINFALL_MONTHLY_CLIMATOLOGY = "chirps_rainfall_monthly"
 # to CHIRPS's much shorter/more predictable publish lag).
 MAX_PENTAD_LOOKBACK = 4
 
+# A single real production failure (2026-08-26, run 32954396472) was a
+# TLS-handshake read timeout hitting data.chc.ucsb.edu -- confirmed via the
+# actual GitHub Actions log, a genuine transient external network blip (the
+# very next scheduled run the following day succeeded normally), not a code
+# or data-availability bug. Short retry on the two network calls, matching
+# the pattern ingest_ndvi.py's download_zip_tif() already uses for the same
+# class of problem, so a repeat of this exact blip doesn't cost a failed CI
+# run and an email over one bad connection attempt.
+HTTP_RETRY_DELAYS_S = [3, 6]
+
 
 @dataclass
 class Pentad:
@@ -97,6 +107,21 @@ def previous_pentad(p: Pentad) -> Pentad:
     return pentad_containing(prior_day)
 
 
+def _head_with_retry(url: str, timeout: int) -> requests.Response:
+    last_error: Exception | None = None
+    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
+        if delay:
+            import time
+
+            time.sleep(delay)
+        try:
+            return requests.head(url, timeout=timeout)
+        except requests.exceptions.RequestException as exc:
+            last_error = exc
+            print(f"  HEAD {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
+    raise RuntimeError(f"HEAD {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
+
+
 def find_latest_published_pentad() -> tuple[Pentad, str] | None:
     """Probes backwards from today's pentad for the newest one that's
     actually published -- mirrors icpac.ts's findLatestResource() dynamic
@@ -106,7 +131,7 @@ def find_latest_published_pentad() -> tuple[Pentad, str] | None:
     happens to fetch it)."""
     candidate = pentad_containing(date.today())
     for _ in range(MAX_PENTAD_LOOKBACK):
-        resp = requests.head(candidate.url, timeout=30)
+        resp = _head_with_retry(candidate.url, timeout=30)
         if resp.status_code == 200:
             published_at = resp.headers.get("Last-Modified")
             return candidate, published_at
@@ -115,12 +140,23 @@ def find_latest_published_pentad() -> tuple[Pentad, str] | None:
 
 
 def download_to_temp(url: str, suffix: str = ".tif") -> str:
-    resp = requests.get(url, timeout=300)
-    resp.raise_for_status()
-    fd, path = tempfile.mkstemp(suffix=suffix)
-    with os.fdopen(fd, "wb") as f:
-        f.write(resp.content)
-    return path
+    last_error: Exception | None = None
+    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
+        if delay:
+            import time
+
+            time.sleep(delay)
+        try:
+            resp = requests.get(url, timeout=300)
+            resp.raise_for_status()
+            fd, path = tempfile.mkstemp(suffix=suffix)
+            with os.fdopen(fd, "wb") as f:
+                f.write(resp.content)
+            return path
+        except requests.exceptions.RequestException as exc:
+            last_error = exc
+            print(f"  GET {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
+    raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
 
 
 def load_woreda_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
