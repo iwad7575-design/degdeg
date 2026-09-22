@@ -265,12 +265,26 @@ export function HazardMap({
       map.addSource("woredas", { type: "geojson", data });
 
       const initialCountryFilter = countryFilterExpr(countryRef.current);
+      // addLayer's style-spec validation requires the `filter` key, if
+      // present AT ALL, to be a valid array -- an ABSENT key is fine (no
+      // filter applied), but a PRESENT key with value `undefined` is not.
+      // `filter: initialCountryFilter ?? undefined` (the bug this replaces)
+      // always sets the key, so whenever initialCountryFilter is null (any
+      // mount with country "all" -- confirmed live via a production stack
+      // trace: LandingPage.tsx's decorative HazardMap preview never passes
+      // a `country` prop, defaulting to "all" on every load) MapLibre threw
+      // "array expected, undefined found" and never added the layer at
+      // all -- silently painting nothing, no visible error to a user. Spread
+      // this instead: contributes {filter: [...]} when there's a real
+      // filter, or nothing when there isn't, so the key is never present-
+      // but-undefined.
+      const countryFilterProp = initialCountryFilter ? { filter: initialCountryFilter } : {};
 
       map.addLayer({
         id: "woreda-fill",
         type: "fill",
         source: "woredas",
-        filter: initialCountryFilter ?? undefined,
+        ...countryFilterProp,
         paint: {
           "fill-color": buildFillColorExpression(activeLayerRef.current),
           "fill-opacity": buildFillOpacityExpression(activeLayerRef.current),
@@ -286,7 +300,7 @@ export function HazardMap({
         id: "woreda-line",
         type: "line",
         source: "woredas",
-        filter: initialCountryFilter ?? undefined,
+        ...countryFilterProp,
         paint: {
           "line-color": ["case", ["==", ["get", "rulesStatus"], "pending_codesign"], PENDING_STROKE_COLOR, "#3f3f46"],
           "line-width": ["case", ["==", ["get", "rulesStatus"], "pending_codesign"], PENDING_STROKE_WIDTH, 1],
@@ -300,7 +314,7 @@ export function HazardMap({
         id: "woreda-hover-outline",
         type: "line",
         source: "woredas",
-        filter: initialCountryFilter ?? undefined,
+        ...countryFilterProp,
         paint: {
           "line-color": "#1c7293",
           "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 0],
