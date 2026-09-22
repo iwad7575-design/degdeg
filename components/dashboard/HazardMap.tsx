@@ -210,121 +210,6 @@ function createHatchPattern(): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
-/**
- * TEMPORARY -- remove once the "the six non-ETH districts don't render"
- * report is confirmed fixed. Three rounds of headless-browser checks have
- * reported these districts rendering while the actual user sees nothing on
- * screen, so the headless browser is not a trustworthy source of truth
- * here. This prints the ground truth from the user's OWN browser (active
- * country filter, which woreda/pending layers actually made it into the
- * style, what the source really holds, and whether each non-ETH district
- * is genuinely in the rendered frame) for him to read off and paste back.
- */
-function logMapDiagnostics(
-  map: MapLibreMap,
-  country: CountryFilter,
-  data: WoredaFeatureCollection,
-  phase: "load" | "country-change",
-): void {
-  try {
-    const layerIds = (map.getStyle()?.layers ?? [])
-      .map((layer) => layer.id)
-      .filter((id) => id.includes("woreda") || id.includes("pending"));
-
-    const featuresByCountry: Record<string, number> = {};
-    for (const feature of data.features) {
-      const iso3 = feature.properties.countryIso3;
-      featuresByCountry[iso3] = (featuresByCountry[iso3] ?? 0) + 1;
-    }
-
-    // One query across every woreda/pending layer, then match by
-    // region_id -- cheaper and less error-prone than a per-region query,
-    // and it also tells us WHICH layer a feature came back from.
-    const renderedLayersByRegion = new Map<string, string[]>();
-    let queryError: string | null = null;
-    try {
-      for (const feature of map.queryRenderedFeatures({ layers: layerIds })) {
-        const regionId = feature.properties?.region_id as string | undefined;
-        if (!regionId) continue;
-        const layers = renderedLayersByRegion.get(regionId) ?? [];
-        if (feature.layer?.id && !layers.includes(feature.layer.id)) layers.push(feature.layer.id);
-        renderedLayersByRegion.set(regionId, layers);
-      }
-    } catch (error) {
-      queryError = error instanceof Error ? error.message : String(error);
-    }
-
-    const viewport = map.getBounds();
-    const nonEthRegions = data.features
-      .filter((feature) => feature.properties.countryIso3 !== "ETH")
-      .map((feature) => {
-        const rings =
-          feature.geometry.type === "Polygon"
-            ? feature.geometry.coordinates
-            : feature.geometry.coordinates.flat(1);
-        let west = Infinity;
-        let south = Infinity;
-        let east = -Infinity;
-        let north = -Infinity;
-        for (const ring of rings) {
-          for (const [lng, lat] of ring as [number, number][]) {
-            if (lng < west) west = lng;
-            if (lng > east) east = lng;
-            if (lat < south) south = lat;
-            if (lat > north) north = lat;
-          }
-        }
-        const renderedIn = renderedLayersByRegion.get(feature.properties.region_id) ?? [];
-        return {
-          name: feature.properties.name_en,
-          country: feature.properties.countryIso3,
-          rulesStatus: feature.properties.rulesStatus,
-          queryRenderedFeatures: renderedIn.length > 0,
-          renderedInLayers: renderedIn,
-          // Separates "the layer isn't painting it" from the far more
-          // mundane "it's simply off-screen at this camera position."
-          bboxIntersectsViewport:
-            east >= viewport.getWest() &&
-            west <= viewport.getEast() &&
-            north >= viewport.getSouth() &&
-            south <= viewport.getNorth(),
-          bbox: [
-            Number(west.toFixed(3)),
-            Number(south.toFixed(3)),
-            Number(east.toFixed(3)),
-            Number(north.toFixed(3)),
-          ],
-        };
-      });
-
-    console.info(
-      "[degdeg-map-diagnostics] " +
-        JSON.stringify(
-          {
-            phase,
-            country,
-            countryFilter: countryFilterExpr(country),
-            layerIds,
-            featuresInSourceByCountry: featuresByCountry,
-            totalFeaturesInSource: data.features.length,
-            zoom: Number(map.getZoom().toFixed(2)),
-            viewport: [
-              Number(viewport.getWest().toFixed(3)),
-              Number(viewport.getSouth().toFixed(3)),
-              Number(viewport.getEast().toFixed(3)),
-              Number(viewport.getNorth().toFixed(3)),
-            ],
-            queryError,
-            nonEthRegions,
-          },
-          null,
-          2,
-        ),
-    );
-  } catch (error) {
-    console.info("[degdeg-map-diagnostics] failed: " + String(error));
-  }
-}
 
 export function HazardMap({
   data,
@@ -535,11 +420,6 @@ export function HazardMap({
       // is the initial view, not a user-driven change.
       map.fitBounds(boundsForCountry(countryRef.current), { padding: FIT_BOUNDS_PADDING, duration: 0 });
 
-      // TEMPORARY diagnostics -- see logMapDiagnostics. Logged on "idle"
-      // rather than inline so queryRenderedFeatures reflects a settled
-      // camera and finished tiles, not a mid-fit frame.
-      map.once("idle", () => logMapDiagnostics(map, countryRef.current, data, "load"));
-
       // Decorative preview (landing hero): the choropleth fill/line layers
       // above already render, but no hover tooltip and no click-to-select --
       // `interactive: false` on the Map itself (above) already strips
@@ -710,10 +590,7 @@ export function HazardMap({
     map.setFilter("woreda-hover-outline", filter);
 
     map.fitBounds(boundsForCountry(country), { padding: FIT_BOUNDS_PADDING });
-
-    // TEMPORARY diagnostics -- see logMapDiagnostics.
-    map.once("idle", () => logMapDiagnostics(map, country, data, "country-change"));
-  }, [country, data]);
+  }, [country]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full" aria-hidden={!interactive}>

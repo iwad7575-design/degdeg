@@ -27,7 +27,7 @@ export type Dictionary = {
     riskVintageNote: string;
     /** Static description for the drought layer specifically -- Open-Meteo forecast plus CDI/CHIRPS/NDVI observed evidence. */
     droughtVintageNote: string;
-    /** Static description for the flood layer specifically -- Open-Meteo forecast plus GloFAS river discharge for riverine woredas. Kept distinct from droughtVintageNote since flood's actual source mix is different (no CDI/CHIRPS/NDVI; GloFAS instead). */
+    /** Static description for the flood layer specifically -- Open-Meteo forecast plus GloFAS river discharge for riverine woredas. Kept distinct from droughtVintageNote since flood's actual source mix is different (no CDI/CHIRPS/NDVI; GloFAS instead). States "Ethiopia only" outright: HydroRIVERS riverine tagging (scripts/gis/tag_riverine_woredas.py) has only ever been run over Ethiopia's woredas, so GloFAS structurally contributes nothing for the partner-country regions, and on a four-country map that limit has to be visible rather than inferred. */
     floodVintageNote: string;
     /** "{start}"/"{end}" -> formatted pentad dates. */
     chirpsVintageTemplate: string;
@@ -568,7 +568,7 @@ const so: Dictionary = {
     forecastBadge: "La saadaaliyay",
     riskVintageNote: "Qiimaynta AI — waxay isku daraysaa qiimaynta abaarta iyo daadka",
     droughtVintageNote: "Qiimaynta AI — saadaasha 14-ka maalmood ee Open-Meteo oo lala tashaday CDI/CHIRPS/NDVI marka la heli karo",
-    floodVintageNote: "Qiimaynta AI — saadaasha roobka ee Open-Meteo, degmooyinka webiga ku yaal waxaa lagu daraa qulqulka webiga GloFAS",
+    floodVintageNote: "Qiimaynta AI — saadaasha roobka ee Open-Meteo, degmooyinka webiga ku yaal (Itoobiya kaliya) waxaa lagu daraa qulqulka webiga GloFAS",
     chirpsVintageTemplate: "CHIRPS oo la arkay, pentad {start}–{end}",
     ndviVintageTemplate: "FEWS NET eVIIRS oo la arkay, dekad {start}–{end} ({status})",
     interimLabel: "ku meel gaar ah",
@@ -1090,7 +1090,7 @@ const en: Dictionary = {
     forecastBadge: "Forecast",
     riskVintageNote: "AI assessment — combines the drought and flood assessments below",
     droughtVintageNote: "AI assessment — 14-day Open-Meteo forecast combined with CDI/CHIRPS/NDVI observed evidence where available",
-    floodVintageNote: "AI assessment — Open-Meteo rainfall forecast, combined with GloFAS river discharge for riverine woredas",
+    floodVintageNote: "AI assessment — Open-Meteo rainfall forecast, combined with GloFAS river discharge for riverine woredas (Ethiopia only)",
     chirpsVintageTemplate: "CHIRPS observed, pentad {start}–{end}",
     ndviVintageTemplate: "FEWS NET eVIIRS observed, dekad {start}–{end} ({status})",
     interimLabel: "provisional",
