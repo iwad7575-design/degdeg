@@ -15,14 +15,13 @@ import { LEVEL_COLORS, LEVEL_ICONS, type HazardLevel } from "@/lib/hazard-levels
 import {
   buildFillColorExpression,
   buildFillOpacityExpression,
+  buildLineColorExpression,
+  buildLineWidthExpression,
   formatCdiReading,
   formatGlofasReading,
   formatPercentOfMean,
   formatSignedPercent,
-  PENDING_FILL_COLOR,
-  PENDING_FILL_OPACITY,
-  PENDING_STROKE_COLOR,
-  PENDING_STROKE_WIDTH,
+  isRuleDrivenLayer,
   type CdiClass,
   type MapLayerId,
 } from "@/lib/map-layers";
@@ -160,6 +159,33 @@ const FIT_BOUNDS_PADDING = 48;
 function countryFilterExpr(country: CountryFilter): ExpressionSpecification | null {
   return country === "all" ? null : (["==", ["get", "countryIso3"], country] as ExpressionSpecification);
 }
+
+/**
+ * The two layer groups are deliberately DISJOINT: the woreda-* layers draw
+ * every operational region (country-filtered), the pending-* layers draw
+ * every pending_codesign region (never country-filtered). Without the
+ * !=pending half, a pending region inside the active country filter would be
+ * painted twice with the same expression -- two stacked fills at 0.65
+ * opacity compose to ~0.88, so on the measurement layers, where the whole
+ * point is that these districts look IDENTICAL to an Ethiopian woreda, they
+ * would instead read as a visibly deeper shade of the correct color. A
+ * no-op for Ethiopia (all 100 woredas are operational), and it keeps
+ * exactly one layer group owning each feature, which is also what makes
+ * binding the hover/click handlers to both fills unambiguous.
+ */
+const OPERATIONAL_ONLY: ExpressionSpecification = ["!=", ["get", "rulesStatus"], "pending_codesign"];
+const PENDING_ONLY: ExpressionSpecification = ["==", ["get", "rulesStatus"], "pending_codesign"];
+
+/** Filter for the country-filtered woreda-* layers -- always a real array, never null/undefined (see the addLayer note below). */
+function woredaLayerFilter(country: CountryFilter): ExpressionSpecification {
+  const countryExpr = countryFilterExpr(country);
+  return countryExpr
+    ? (["all", OPERATIONAL_ONLY, countryExpr] as ExpressionSpecification)
+    : OPERATIONAL_ONLY;
+}
+
+/** The fill layers that accept hover/click -- one per layer group, so every region is interactive on every view. */
+const INTERACTIVE_FILL_LAYERS = ["woreda-fill", "pending-fill"] as const;
 
 /**
  * 8x8 diagonal-stripe pattern, generated at runtime (no static asset
@@ -382,46 +408,39 @@ export function HazardMap({
     map.on("load", () => {
       map.addSource("woredas", { type: "geojson", data });
 
-      const initialCountryFilter = countryFilterExpr(countryRef.current);
-      // addLayer's style-spec validation requires the `filter` key, if
-      // present AT ALL, to be a valid array -- an ABSENT key is fine (no
-      // filter applied), but a PRESENT key with value `undefined` is not.
-      // `filter: initialCountryFilter ?? undefined` (the bug this replaces)
-      // always sets the key, so whenever initialCountryFilter is null (any
-      // mount with country "all" -- confirmed live via a production stack
-      // trace: LandingPage.tsx's decorative HazardMap preview never passes
-      // a `country` prop, defaulting to "all" on every load) MapLibre threw
-      // "array expected, undefined found" and never added the layer at
-      // all -- silently painting nothing, no visible error to a user. Spread
-      // this instead: contributes {filter: [...]} when there's a real
-      // filter, or nothing when there isn't, so the key is never present-
-      // but-undefined.
-      const countryFilterProp = initialCountryFilter ? { filter: initialCountryFilter } : {};
+      const initialLayer = activeLayerRef.current;
 
+      // Both groups' `filter` is always a real array. addLayer's style-spec
+      // validation requires the `filter` key, if present AT ALL, to be a
+      // valid array -- an ABSENT key is fine, but a PRESENT key holding
+      // `undefined` is not. `filter: countryFilterExpr(...) ?? undefined`
+      // (a bug this has already shipped once) always sets the key, so on any
+      // mount with country "all" -- e.g. LandingPage.tsx's decorative
+      // preview, which passes no `country` prop -- MapLibre threw "array
+      // expected, undefined found" and never added the layer at all,
+      // silently painting nothing with no visible error. woredaLayerFilter
+      // and PENDING_ONLY both return arrays unconditionally, so that
+      // failure mode is now structurally impossible rather than guarded
+      // against.
       map.addLayer({
         id: "woreda-fill",
         type: "fill",
         source: "woredas",
-        ...countryFilterProp,
+        filter: woredaLayerFilter(countryRef.current),
         paint: {
-          "fill-color": buildFillColorExpression(activeLayerRef.current),
-          "fill-opacity": buildFillOpacityExpression(activeLayerRef.current),
+          "fill-color": buildFillColorExpression(initialLayer),
+          "fill-opacity": buildFillOpacityExpression(initialLayer),
         },
       });
 
-      // pending_codesign regions get a distinct solid stroke
-      // (PENDING_STROKE_COLOR/WIDTH) -- the outline is what makes a small
-      // district read as a deliberate state rather than a rendering gap,
-      // independent of activeLayer (the boundary itself isn't tied to any
-      // one choropleth layer).
       map.addLayer({
         id: "woreda-line",
         type: "line",
         source: "woredas",
-        ...countryFilterProp,
+        filter: woredaLayerFilter(countryRef.current),
         paint: {
-          "line-color": ["case", ["==", ["get", "rulesStatus"], "pending_codesign"], PENDING_STROKE_COLOR, "#3f3f46"],
-          "line-width": ["case", ["==", ["get", "rulesStatus"], "pending_codesign"], PENDING_STROKE_WIDTH, 1],
+          "line-color": buildLineColorExpression(initialLayer),
+          "line-width": buildLineWidthExpression(initialLayer),
         },
       });
 
@@ -432,50 +451,82 @@ export function HazardMap({
         id: "woreda-hover-outline",
         type: "line",
         source: "woredas",
-        ...countryFilterProp,
+        filter: woredaLayerFilter(countryRef.current),
         paint: {
           "line-color": "#1c7293",
           "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 0],
         },
       });
 
-      // Regions pending national co-design get their OWN fill/line/hatch
-      // layers, carrying NO country filter -- only the rulesStatus match.
-      // They therefore render on every view, including when Ethiopia is
-      // selected, so the four-country footprint is always visible and
+      // Regions pending national co-design get their OWN fill/line/hover/
+      // hatch layers, carrying NO country filter -- only the rulesStatus
+      // match. They therefore render on every view, including when Ethiopia
+      // is selected, so the four-country footprint is always visible and
       // their render path cannot be broken by a country-filter bug again
-      // (it has been, twice). Six polygons cost nothing. The woreda-*
-      // layers above are untouched and still carry the country filter for
-      // Ethiopia's operational regions.
-      const pendingOnlyFilter: ExpressionSpecification = ["==", ["get", "rulesStatus"], "pending_codesign"];
-
+      // (it has been, twice). Six polygons cost nothing.
+      //
+      // pending-fill uses the SAME buildFillColorExpression/
+      // buildFillOpacityExpression as woreda-fill, which is what makes
+      // these districts identical to an Ethiopian woreda on the
+      // measurement layers (CHIRPS/NDVI/CDI/GloFAS -- same source, same
+      // scale, same palette, same legend) while still rendering slate at
+      // PENDING_FILL_OPACITY on the three rule-driven layers, where they
+      // genuinely have no hazard level. That split lives entirely in
+      // lib/map-layers.ts (see isRuleDrivenLayer) -- this file just applies
+      // the same expressions to both groups.
       map.addLayer({
         id: "pending-fill",
         type: "fill",
         source: "woredas",
-        filter: pendingOnlyFilter,
-        paint: { "fill-color": PENDING_FILL_COLOR, "fill-opacity": PENDING_FILL_OPACITY },
+        filter: PENDING_ONLY,
+        paint: {
+          "fill-color": buildFillColorExpression(initialLayer),
+          "fill-opacity": buildFillOpacityExpression(initialLayer),
+        },
       });
 
-      // 0.7 and a near-white stripe (createHatchPattern) so the pattern
-      // stays legible over PENDING_FILL_COLOR's medium-toned slate.
+      // Hatch: part of the "no hazard level here" treatment, so it is
+      // visible ONLY on the rule-driven layers. On a measurement layer it
+      // would actively lie -- these districts have a real reading there, and
+      // hatching it would mark real data as absent. 0.7 with a near-white
+      // stripe (createHatchPattern) so the pattern stays legible over
+      // PENDING_FILL_COLOR's medium-toned slate.
       map.addImage("pending-hatch", createHatchPattern());
       map.addLayer({
         id: "pending-hatch-overlay",
         type: "fill",
         source: "woredas",
-        filter: pendingOnlyFilter,
+        filter: PENDING_ONLY,
+        layout: { visibility: isRuleDrivenLayer(initialLayer) ? "visible" : "none" },
         paint: { "fill-pattern": "pending-hatch", "fill-opacity": 0.7 },
       });
 
-      // Stroke last so the outline sits above both fills -- the outline is
-      // what makes a small district read as deliberate at low zoom.
+      // Stroke above both fills -- the outline is what makes a small
+      // district read as deliberate at low zoom.
       map.addLayer({
         id: "pending-line",
         type: "line",
         source: "woredas",
-        filter: pendingOnlyFilter,
-        paint: { "line-color": PENDING_STROKE_COLOR, "line-width": PENDING_STROKE_WIDTH },
+        filter: PENDING_ONLY,
+        paint: {
+          "line-color": buildLineColorExpression(initialLayer),
+          "line-width": buildLineWidthExpression(initialLayer),
+        },
+      });
+
+      // The pending group's own hover ring. woreda-hover-outline can't
+      // serve these -- it's country-filtered, so on the Ethiopia view it
+      // holds none of them, and hover highlight would silently stop working
+      // exactly where these districts are most visible.
+      map.addLayer({
+        id: "pending-hover-outline",
+        type: "line",
+        source: "woredas",
+        filter: PENDING_ONLY,
+        paint: {
+          "line-color": "#1c7293",
+          "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 0],
+        },
       });
 
       // Redundant with the constructor's own `bounds` option above in the
@@ -503,7 +554,14 @@ export function HazardMap({
       // and MapLibre's mouse events simply never fire from touch taps, so
       // this degrades to "no tooltip, click still works" automatically on
       // touch devices rather than needing a separate code path.
-      map.on("mousemove", "woreda-fill", (e: MapLayerMouseEvent) => {
+      //
+      // Registered once per INTERACTIVE_FILL_LAYERS entry (woreda-fill AND
+      // pending-fill) rather than on woreda-fill alone: the two layer groups
+      // are disjoint, so a region belongs to exactly one of them and every
+      // region -- including the six pending districts, on every country
+      // view -- gets identical hover and click behavior. Binding only
+      // woreda-fill is why the pending districts were inert.
+      const onMouseMove = (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0];
         if (!feature) return;
 
@@ -531,18 +589,23 @@ export function HazardMap({
         }
         setHover({ props, x, y });
         map.getCanvas().style.cursor = "pointer";
-      });
+      };
 
-      map.on("mouseleave", "woreda-fill", () => {
+      const onMouseLeave = () => {
         if (hoveredId !== undefined) {
           map.setFeatureState({ source: "woredas", id: hoveredId }, { hover: false });
         }
         hoveredId = undefined;
         setHover(null);
         map.getCanvas().style.cursor = "";
-      });
+      };
 
-      map.on("click", "woreda-fill", (e: MapLayerMouseEvent) => {
+      // Identical payload for both groups -- these values all live on the
+      // feature's own properties, so a pending district opens RegionPanel's
+      // pending branch (the note, the persisted Open-Meteo forecast with its
+      // "as of" timestamp, and the raw CHIRPS/NDVI/CDI/GloFAS readings) with
+      // no special-casing here and no extra fetch.
+      const onClick = (e: MapLayerMouseEvent) => {
         const feature = e.features?.[0];
         if (!feature) return;
         const props = feature.properties as WoredaProperties;
@@ -569,7 +632,13 @@ export function HazardMap({
           glofasDischargeCms: props.glofasDischargeCms,
           glofasRatio: props.glofasRatio,
         });
-      });
+      };
+
+      for (const layerId of INTERACTIVE_FILL_LAYERS) {
+        map.on("mousemove", layerId, onMouseMove);
+        map.on("mouseleave", layerId, onMouseLeave);
+        map.on("click", layerId, onClick);
+      }
 
       mapLoadedRef.current = true;
     });
@@ -598,8 +667,28 @@ export function HazardMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
-    map.setPaintProperty("woreda-fill", "fill-color", buildFillColorExpression(activeLayer));
-    map.setPaintProperty("woreda-fill", "fill-opacity", buildFillOpacityExpression(activeLayer));
+
+    // Both fill layers take the SAME expressions -- that identity is what
+    // guarantees a pending district and an Ethiopian woreda are painted
+    // alike on the measurement layers.
+    for (const layerId of INTERACTIVE_FILL_LAYERS) {
+      map.setPaintProperty(layerId, "fill-color", buildFillColorExpression(activeLayer));
+      map.setPaintProperty(layerId, "fill-opacity", buildFillOpacityExpression(activeLayer));
+    }
+
+    // The slate stroke and the hatch are the "pending, no hazard level"
+    // treatment, so they follow the layer: present on risk/drought/flood,
+    // gone on rainfall/greenness/CDI/GloFAS, where hatching real readings
+    // would misrepresent them as missing.
+    for (const layerId of ["woreda-line", "pending-line"] as const) {
+      map.setPaintProperty(layerId, "line-color", buildLineColorExpression(activeLayer));
+      map.setPaintProperty(layerId, "line-width", buildLineWidthExpression(activeLayer));
+    }
+    map.setLayoutProperty(
+      "pending-hatch-overlay",
+      "visibility",
+      isRuleDrivenLayer(activeLayer) ? "visible" : "none",
+    );
   }, [activeLayer]);
 
   // Country selector: filters the already-loaded source/layers in place
@@ -612,10 +701,10 @@ export function HazardMap({
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
 
-    const filter = countryFilterExpr(country);
     // Only the woreda-* layers are country-filtered. The pending-* layers
-    // are deliberately never filtered by country -- see their addLayer
-    // calls above.
+    // are deliberately never filtered by country -- see their addLayer calls
+    // above -- so nothing here touches them.
+    const filter = woredaLayerFilter(country);
     map.setFilter("woreda-fill", filter);
     map.setFilter("woreda-line", filter);
     map.setFilter("woreda-hover-outline", filter);

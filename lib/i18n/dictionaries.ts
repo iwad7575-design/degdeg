@@ -132,6 +132,8 @@ export type Dictionary = {
     glofasInterimRatioTemplate: string;
     /** Shown instead of the current-levels/AI-reasoning/health-impact-cards sections for a region whose rules_status is 'pending_codesign' -- see regions.rules_status. Data layers are still shown below this note. */
     pendingCodesignNote: string;
+    /** Short status line rendered where an operational woreda's health-impact alert card sits -- states plainly that there is no hazard level here, rather than leaving a gap. */
+    hazardRulesPendingLine: string;
     /** Heading for the raw-data-layers section shown for a pending_codesign region. */
     dataLayersTitle: string;
     /** "{time}" -> formatDateTime. Shown next to the rainfall sparkline for a pending_codesign region only -- these are fed by a single designated cron invocation (see app/api/ingest/forecast/route.ts's includeInternational param), so a failed run leaves them showing an older forecast; this makes that visible rather than silent. */
@@ -655,6 +657,7 @@ const so: Dictionary = {
     glofasInterimTemplate: "Qulqulka webiga: {cms} m³/s{ratio} (heerarka soo noqnoqoshada wali lama xisaabin)",
     glofasInterimRatioTemplate: " ({ratio}x celceliska muddada dheer)",
     pendingCodesignNote: "Xeerarka halista degmadan weli lama heshiin dowladda dhexe — heerar khatar iyo ogeysiisyo lama soo saarin. Xogta hoose waa tusaale kaliya.",
+    hazardRulesPendingLine: "Xeerarka halista: weli lama heshiin dowladda dhexe",
     dataLayersTitle: "Xogta Ceyriinta",
     forecastAsOfTemplate: "Saadaasha waxay ilaa {time}",
   },
@@ -1171,6 +1174,7 @@ const en: Dictionary = {
     glofasInterimTemplate: "River discharge: {cms} m³/s{ratio} (return-period thresholds not yet computed)",
     glofasInterimRatioTemplate: " ({ratio}x long-term average)",
     pendingCodesignNote: "Hazard rules for this region are pending national co-design — no hazard levels or advisories are issued yet. Data layers below are shown for reference only.",
+    hazardRulesPendingLine: "Hazard rules: pending national co-design",
     dataLayersTitle: "Data Layers",
     forecastAsOfTemplate: "Forecast as of {time}",
   },

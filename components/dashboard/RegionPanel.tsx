@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BrainCircuit, CircleAlert, Square } from "lucide-react";
+import { BrainCircuit, CircleAlert, Info, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { formatLongDate, formatDateTime } from "@/lib/i18n/formatDate";
@@ -574,6 +574,19 @@ export function RegionPanel({
 
           {isPendingCodesign && region && (
             <section>
+              {/* Occupies the slot the health-impact alert card fills for an
+                  operational Ethiopian woreda. That card can never appear
+                  here -- health_risks never gets a row for a pending region,
+                  by design (the server-side gate in
+                  app/api/ingest/forecast/route.ts) -- so the slot states the
+                  reason outright instead of rendering an empty section a
+                  reviewer would read as a data failure. */}
+              <div className="mb-3 flex items-center gap-2 rounded-md border border-dashed border-muted-foreground/40 bg-muted/30 px-3 py-2">
+                <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="text-sm font-medium text-foreground">
+                  {t.panel.hazardRulesPendingLine}
+                </span>
+              </div>
               <h3 className="mb-2 text-sm font-medium text-muted-foreground">
                 {t.panel.dataLayersTitle}
               </h3>

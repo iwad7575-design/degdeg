@@ -174,6 +174,61 @@ function levelExpression(prop: string): ExpressionSpecification {
 const HAZARD_RAMP_LAYERS: ReadonlySet<MapLayerId> = new Set(["risk", "drought", "flood"]);
 
 /**
+ * Whether a layer's color comes from the RULE PIPELINE (hazard_states /
+ * health_risks, via interpret/anticipate) rather than from a measured
+ * reading. This is the one distinction that decides how a pending_codesign
+ * region is drawn anywhere in the app:
+ *
+ *   - Rule-driven layer (risk/drought/flood): the region genuinely has no
+ *     value, because rules are deliberately never evaluated outside
+ *     Ethiopia (see regions.rules_status and the server-side gate in
+ *     app/api/ingest/forecast/route.ts). It gets the slate fill, the hatch
+ *     overlay and the slate stroke, and the legend carries the matching
+ *     "rules pending" entry.
+ *   - Measurement-driven layer (rainfall_anomaly/ndvi/cdi/glofas): the
+ *     exact same satellite/model reading exists for it as for any Ethiopian
+ *     woreda -- same source, same product, same zonal-statistics pipeline in
+ *     scripts/gis -- so it is painted on the identical scale and palette and
+ *     must be visually INDISTINGUISHABLE from an Ethiopian woreda. No slate,
+ *     no hatch, no legend entry. Where a source structurally doesn't reach a
+ *     region (ICPAC/CDI over South Africa), the existing
+ *     NOT_APPLICABLE_COLOR coverage guard in buildFillColorExpression
+ *     handles it -- that stays, and is not a "pending" treatment.
+ */
+export function isRuleDrivenLayer(layer: MapLayerId): boolean {
+  return HAZARD_RAMP_LAYERS.has(layer);
+}
+
+/** The ordinary region boundary, unchanged from before the multi-country layer. */
+const BOUNDARY_LINE_COLOR = "#3f3f46"; // zinc-700
+const BOUNDARY_LINE_WIDTH = 1;
+
+/**
+ * Boundary stroke, layer-aware for the same reason buildFillColorExpression
+ * is (see isRuleDrivenLayer): the heavier slate stroke is part of the
+ * "pending, no hazard level here" treatment, so it applies only on the
+ * rule-driven layers. On a measurement layer a pending region's boundary is
+ * drawn exactly like every other region's.
+ */
+export function buildLineColorExpression(layer: MapLayerId): ExpressionSpecification {
+  return [
+    "case",
+    ["==", ["get", "rulesStatus"], "pending_codesign"],
+    isRuleDrivenLayer(layer) ? PENDING_STROKE_COLOR : BOUNDARY_LINE_COLOR,
+    BOUNDARY_LINE_COLOR,
+  ] as ExpressionSpecification;
+}
+
+export function buildLineWidthExpression(layer: MapLayerId): ExpressionSpecification {
+  return [
+    "case",
+    ["==", ["get", "rulesStatus"], "pending_codesign"],
+    isRuleDrivenLayer(layer) ? PENDING_STROKE_WIDTH : BOUNDARY_LINE_WIDTH,
+    BOUNDARY_LINE_WIDTH,
+  ] as ExpressionSpecification;
+}
+
+/**
  * fill-opacity companion to buildFillColorExpression -- only the three
  * hazard-ramp layers dim a pending_codesign region to PENDING_FILL_OPACITY
  * (matching levelExpression's color override above). The EO layers
@@ -271,7 +326,11 @@ export function formatCdiReading(
   if (!isRealNumber(value) || typeof cdiClass !== "string" || !(CDI_CLASSES as readonly string[]).includes(cdiClass)) {
     return { kind: "no_data" };
   }
-  return { kind: "value", cdiClass: cdiClass as CdiClass, text: `${value}/14` };
+  // Rounded, not raw: the stored value is a zonal MEAN over the region's
+  // pixels, so it arrives as a long float (a live reading of
+  // 1.7123667492193388 rendered verbatim in the region panel before this).
+  // One decimal is well inside the underlying 0-14 index's real precision.
+  return { kind: "value", cdiClass: cdiClass as CdiClass, text: `${value.toFixed(1)}/14` };
 }
 
 /** GloFAS discharge: riverine-gated (non-riverine is structurally "not applicable", checked first), then null-guarded. */

@@ -115,7 +115,7 @@ export function Legend({ activeLayer, vintages }: { activeLayer: MapLayerId; vin
 
           <LegendBody activeLayer={activeLayer} />
 
-          <PendingCodesignLegendEntry />
+          {isHazardLayer && <PendingCodesignLegendEntry />}
 
           {/* WHO-compatible alert levels describes the four hazard levels
               specifically (low/watch/warning/emergency) -- it doesn't apply
@@ -263,10 +263,14 @@ function HatchSwatch() {
 }
 
 /**
- * Always shown, regardless of activeLayer -- the pending-co-design hatch
- * overlay (HazardMap.tsx's "woreda-pending-overlay" layer) renders on top of
- * every choropleth layer identically, so its legend entry doesn't change
- * with LayerControl's selection either. See regions.rules_status.
+ * Shown only on the three rule-driven layers (risk/drought/flood), matching
+ * where the slate fill + hatch actually render -- see
+ * lib/map-layers.ts's isRuleDrivenLayer. On the measurement layers
+ * (rainfall/greenness/CDI/GloFAS) a pending_codesign region is painted on
+ * the ordinary scale for that layer, from the same source as every
+ * Ethiopian woreda, so there is no distinct swatch to explain and an entry
+ * here would wrongly imply its reading is somehow different.
+ * See regions.rules_status.
  */
 function PendingCodesignLegendEntry() {
   const { t } = useLanguage();

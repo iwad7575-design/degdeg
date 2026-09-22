@@ -62,7 +62,15 @@ describe("map layer reading formatters", () => {
       expect(formatCdiReading(8, "not-a-real-class")).toEqual({ kind: "no_data" });
     });
     it("formats a real reading", () => {
-      expect(formatCdiReading(8, "warning")).toEqual({ kind: "value", cdiClass: "warning", text: "8/14" });
+      expect(formatCdiReading(8, "warning")).toEqual({ kind: "value", cdiClass: "warning", text: "8.0/14" });
+    });
+
+    it("rounds a zonal-mean float to one decimal rather than printing it raw", () => {
+      expect(formatCdiReading(1.7123667492193388, "watch")).toEqual({
+        kind: "value",
+        cdiClass: "watch",
+        text: "1.7/14",
+      });
     });
   });
 
