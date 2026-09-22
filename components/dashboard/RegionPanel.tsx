@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BrainCircuit, CircleAlert, Info, Square } from "lucide-react";
+import { BrainCircuit, CircleAlert, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { formatLongDate, formatDateTime } from "@/lib/i18n/formatDate";
@@ -292,6 +292,13 @@ export function RegionPanel({
   );
 
   const zoneName = region ? (lang === "so" ? region.zone_so : region.zone_en) : null;
+  // Each country's own term for what these regions are -- a Kenyan county and
+  // a South African district municipality are not woredas. Driven by
+  // country_iso3 (see panel.titleByCountry for why not regions.level), with a
+  // generic fallback for any country not yet listed.
+  const unitTitle = region
+    ? (t.panel.titleByCountry[region.countryIso3] ?? t.panel.titleFallback)
+    : t.panel.titleFallback;
   const hasReasoning = hazardStates.some((h) => h.confidence || h.reasoning);
   const isPendingCodesign = region?.rulesStatus === "pending_codesign";
 
@@ -311,7 +318,7 @@ export function RegionPanel({
             {region ? (lang === "so" ? region.name_so : region.name_en) : ""}
           </SheetTitle>
           <SheetDescription>
-            {zoneName ? `${zoneName} · ${t.panel.title}` : t.panel.title}
+            {zoneName ? `${zoneName} · ${unitTitle}` : unitTitle}
           </SheetDescription>
         </SheetHeader>
 
@@ -574,19 +581,13 @@ export function RegionPanel({
 
           {isPendingCodesign && region && (
             <section>
-              {/* Occupies the slot the health-impact alert card fills for an
-                  operational Ethiopian woreda. That card can never appear
-                  here -- health_risks never gets a row for a pending region,
-                  by design (the server-side gate in
-                  app/api/ingest/forecast/route.ts) -- so the slot states the
-                  reason outright instead of rendering an empty section a
-                  reviewer would read as a data failure. */}
-              <div className="mb-3 flex items-center gap-2 rounded-md border border-dashed border-muted-foreground/40 bg-muted/30 px-3 py-2">
-                <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="text-sm font-medium text-foreground">
-                  {t.panel.hazardRulesPendingLine}
-                </span>
-              </div>
+              {/* No second "rules pending" line here: the banner at the top of
+                  the panel (pendingCodesignNote) already states it, and this
+                  section sits where an operational woreda's health-impact
+                  alert card would be -- a card that can never appear for a
+                  pending region, since health_risks never gets a row for one
+                  (the server-side gate in
+                  app/api/ingest/forecast/route.ts). */}
               <h3 className="mb-2 text-sm font-medium text-muted-foreground">
                 {t.panel.dataLayersTitle}
               </h3>

@@ -88,7 +88,23 @@ export type Dictionary = {
     none: string;
   };
   panel: {
-    title: string;
+    /**
+     * Panel subtitle, keyed by regions.country_iso3 -- each consortium
+     * country's own term for the administrative unit these regions actually
+     * are (Ethiopia woreda, Kenya county, Uganda district, South Africa
+     * district municipality), rather than calling every one of them a
+     * woreda.
+     *
+     * Keyed on the COUNTRY, not on regions.level, because level can't decide
+     * it on its own: 'admin2' is a District in Uganda and a District
+     * Municipality in South Africa. A country holding regions at two
+     * different tiers at once would need admin_level as a second key; none
+     * does today, and titleFallback covers any country not listed here
+     * rather than silently mislabelling its regions.
+     */
+    titleByCountry: Record<string, string>;
+    /** Used for any country_iso3 with no entry in titleByCountry -- deliberately generic, never "Woreda". */
+    titleFallback: string;
     currentLevels: string;
     rainfallTitle: string;
     rainfallUnit: string;
@@ -132,8 +148,6 @@ export type Dictionary = {
     glofasInterimRatioTemplate: string;
     /** Shown instead of the current-levels/AI-reasoning/health-impact-cards sections for a region whose rules_status is 'pending_codesign' -- see regions.rules_status. Data layers are still shown below this note. */
     pendingCodesignNote: string;
-    /** Short status line rendered where an operational woreda's health-impact alert card sits -- states plainly that there is no hazard level here, rather than leaving a gap. */
-    hazardRulesPendingLine: string;
     /** Heading for the raw-data-layers section shown for a pending_codesign region. */
     dataLayersTitle: string;
     /** "{time}" -> formatDateTime. Shown next to the rainfall sparkline for a pending_codesign region only -- these are fed by a single designated cron invocation (see app/api/ingest/forecast/route.ts's includeInternational param), so a failed run leaves them showing an older forecast; this makes that visible rather than silent. */
@@ -626,7 +640,13 @@ const so: Dictionary = {
     none: "Xog la isticmaali karo lama helin",
   },
   panel: {
-    title: "Faahfaahinta Degmada",
+    titleByCountry: {
+      ETH: "Faahfaahinta Degmada",
+      KEN: "Faahfaahinta Gobolka",
+      UGA: "Faahfaahinta Degmada",
+      ZAF: "Faahfaahinta Degmada Maamulka",
+    },
+    titleFallback: "Faahfaahinta Deegaanka",
     currentLevels: "Heerarka Khatarta Hadda",
     rainfallTitle: "Roobka 14 Maalmood ee Soo Socda",
     rainfallUnit: "mm",
@@ -657,7 +677,6 @@ const so: Dictionary = {
     glofasInterimTemplate: "Qulqulka webiga: {cms} m³/s{ratio} (heerarka soo noqnoqoshada wali lama xisaabin)",
     glofasInterimRatioTemplate: " ({ratio}x celceliska muddada dheer)",
     pendingCodesignNote: "Xeerarka halista degmadan weli lama heshiin dowladda dhexe — heerar khatar iyo ogeysiisyo lama soo saarin. Xogta hoose waa tusaale kaliya.",
-    hazardRulesPendingLine: "Xeerarka halista: weli lama heshiin dowladda dhexe",
     dataLayersTitle: "Xogta Ceyriinta",
     forecastAsOfTemplate: "Saadaasha waxay ilaa {time}",
   },
@@ -1143,7 +1162,13 @@ const en: Dictionary = {
     none: "No usable data",
   },
   panel: {
-    title: "Woreda Detail",
+    titleByCountry: {
+      ETH: "Woreda Detail",
+      KEN: "County Detail",
+      UGA: "District Detail",
+      ZAF: "District Municipality Detail",
+    },
+    titleFallback: "Region Detail",
     currentLevels: "Current Hazard Levels",
     rainfallTitle: "Next 14-Day Rainfall",
     rainfallUnit: "mm",
@@ -1174,7 +1199,6 @@ const en: Dictionary = {
     glofasInterimTemplate: "River discharge: {cms} m³/s{ratio} (return-period thresholds not yet computed)",
     glofasInterimRatioTemplate: " ({ratio}x long-term average)",
     pendingCodesignNote: "Hazard rules for this region are pending national co-design — no hazard levels or advisories are issued yet. Data layers below are shown for reference only.",
-    hazardRulesPendingLine: "Hazard rules: pending national co-design",
     dataLayersTitle: "Data Layers",
     forecastAsOfTemplate: "Forecast as of {time}",
   },
