@@ -94,35 +94,36 @@ type HoverInfo = {
 
 // Per-country bounding boxes -- ETH is the real Somali Region extent
 // (st_extent over regions where level='region' in the production DB,
-// unchanged from before the multi-country demo layer). KEN/UGA/ZAF are
-// rough approximate extents (not computed from the actual supplied boundary
-// files, which weren't available when this was written -- recompute from
-// the real ingested geometries before treating these as authoritative).
-// Used both for the map's initial view and the country selector's
-// fitBounds -- unlike the Python ingest scripts' per-district bboxes (which
-// must never combine ZAF's two districts into one box, since that would
-// clip a raster/API request), a single wide box here is the CORRECT
-// behavior for a map camera: ZAF's two demo districts (Vhembe District
-// Municipality, Limpopo, on the Zimbabwe border; West Coast District
-// Municipality, Western Cape, north of Cape Town) are at opposite ends of
-// the country, so "ZAF" in the selector correctly zooms out to fit both
-// rather than picking one.
+// unchanged from before the multi-country demo layer). KEN/UGA/ZAF
+// recomputed 2026-09-22 from the actual ingested boundary geometry
+// (min/max lon/lat across every ring's coordinates, +0.5deg margin --
+// same margin convention as scripts/gis's DISTRICT_BBOX_MARGIN_DEG/
+// AREA_MARGIN_DEG) -- no longer the earlier rough guesses. Used both for
+// the map's initial view and the country selector's fitBounds -- unlike
+// the Python ingest scripts' per-district bboxes (which must never combine
+// ZAF's two districts into one box, since that would clip a raster/API
+// request), a single wide box here is the CORRECT behavior for a map
+// camera: ZAF's two demo districts (Vhembe District Municipality, Limpopo,
+// on the Zimbabwe border; West Coast District Municipality, Western Cape,
+// north of Cape Town) are at opposite ends of the country, so "ZAF" in the
+// selector correctly zooms out to fit both rather than picking one -- a
+// wide fit there is expected, not a bug, and not special-cased.
 const COUNTRY_BOUNDS: Record<CountryIso3, [[number, number], [number, number]]> = {
   ETH: [
     [39.09, 3.41],
     [47.99, 11.10],
   ],
   KEN: [
-    [39.35, -2.75],
-    [41.20, 0.65],
+    [37.93, -3.57],
+    [42.06, 1.49],
   ],
   UGA: [
-    [33.95, 0.75],
-    [34.55, 1.30],
+    [33.57, 0.26],
+    [34.84, 1.67],
   ],
   ZAF: [
-    [17.20, -33.80],
-    [31.80, -21.80],
+    [17.26, -34.19],
+    [32.06, -21.63],
   ],
 };
 
@@ -142,42 +143,17 @@ function unionBounds(
 
 const ALL_COUNTRIES_BOUNDS = unionBounds(Object.values(COUNTRY_BOUNDS));
 
+/** Bounds to fit the map camera to for a given country-selector value -- the ONE source of truth both the initial mount and every selector change fit to (see the load handler and the country-switch effect below). */
+function boundsForCountry(country: CountryFilter): [[number, number], [number, number]] {
+  return country === "all" ? ALL_COUNTRIES_BOUNDS : COUNTRY_BOUNDS[country];
+}
+
+/** Comfortable margin so a fitted country/district pair reads as filling the frame rather than touching its edges -- one consistent value everywhere (including "All"'s wide four-country footprint), not tuned per country. */
+const FIT_BOUNDS_PADDING = 48;
+
 /** MapLibre filter expression for a country selector value -- null (no filter) for "all". */
 function countryFilterExpr(country: CountryFilter): ExpressionSpecification | null {
   return country === "all" ? null : (["==", ["get", "countryIso3"], country] as ExpressionSpecification);
-}
-
-function filterFeaturesByCountry(
-  features: WoredaFeatureCollection["features"],
-  country: CountryFilter,
-): WoredaFeatureCollection["features"] {
-  if (country === "all") return features;
-  return features.filter((f) => f.properties.countryIso3 === country);
-}
-
-function flattenCoords(
-  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
-): [number, number][] {
-  if (geometry.type === "Polygon") {
-    return geometry.coordinates.flat(1) as [number, number][];
-  }
-  return geometry.coordinates.flat(2) as [number, number][];
-}
-
-/** Fits `map` to the union bbox of every feature's coordinates -- shared by the initial-load fit and the country-switch effect below. */
-function fitToFeatures(map: MapLibreMap, features: WoredaFeatureCollection["features"]) {
-  const bounds = new LngLatBounds();
-  let hasCoords = false;
-  for (const feature of features) {
-    if (!feature.geometry) continue;
-    for (const coord of flattenCoords(feature.geometry)) {
-      bounds.extend(coord);
-      hasCoords = true;
-    }
-  }
-  if (hasCoords) {
-    map.fitBounds(bounds, { padding: 24, duration: 0 });
-  }
 }
 
 /** 8x8 diagonal-stripe pattern, generated at runtime (no static asset needed) for the pending-co-design hatch overlay. */
@@ -258,8 +234,14 @@ export function HazardMap({
         },
         layers: [{ id: "osm", type: "raster", source: "osm" }],
       },
-      bounds: ALL_COUNTRIES_BOUNDS,
-      fitBoundsOptions: { padding: 24 },
+      // Framed on the initial `country` value (not always ALL_COUNTRIES_BOUNDS)
+      // so the very first paint, before "load" fires, already matches the
+      // default view -- no flash of the wrong bounds. countryRef, not the
+      // `country` prop directly, for the same reason activeLayerRef is used
+      // below: this effect intentionally runs once, reading the value as of
+      // mount.
+      bounds: boundsForCountry(countryRef.current),
+      fitBoundsOptions: { padding: FIT_BOUNDS_PADDING },
       attributionControl: { compact: true },
       interactive,
     });
@@ -326,7 +308,11 @@ export function HazardMap({
         paint: { "fill-pattern": "pending-hatch", "fill-opacity": 0.55 },
       });
 
-      fitToFeatures(map, filterFeaturesByCountry(data.features, countryRef.current));
+      // Redundant with the constructor's own `bounds` option above in the
+      // common case, but this is the actual source of truth for "the map is
+      // correctly framed on load" -- instant (no fly-animation) since this
+      // is the initial view, not a user-driven change.
+      map.fitBounds(boundsForCountry(countryRef.current), { padding: FIT_BOUNDS_PADDING, duration: 0 });
 
       // Decorative preview (landing hero): the choropleth fill/line layers
       // above already render, but no hover tooltip and no click-to-select --
@@ -437,9 +423,11 @@ export function HazardMap({
   }, [activeLayer]);
 
   // Country selector: filters the already-loaded source/layers in place
-  // (setFilter, no re-fetch -- see filterFeaturesByCountry/countryFilterExpr
-  // above) and refits bounds to either the precomputed COUNTRY_BOUNDS or,
-  // for "all", the union bbox of every loaded feature.
+  // (setFilter, no re-fetch -- see countryFilterExpr above) and refits
+  // bounds via the same boundsForCountry the initial-load fit above uses --
+  // one source of truth, not two. Animated (default duration, no `duration:
+  // 0`) since this is a deliberate user-driven change, unlike the instant
+  // initial-load fit -- flying between countries reads as a real transition.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
@@ -451,11 +439,7 @@ export function HazardMap({
     map.setFilter("woreda-hover-outline", filter);
     map.setFilter("woreda-pending-overlay", filter ? (["all", filter, pendingFilter] as ExpressionSpecification) : pendingFilter);
 
-    if (country === "all") {
-      map.fitBounds(ALL_COUNTRIES_BOUNDS, { padding: 24 });
-    } else {
-      map.fitBounds(COUNTRY_BOUNDS[country], { padding: 24 });
-    }
+    map.fitBounds(boundsForCountry(country), { padding: FIT_BOUNDS_PADDING });
   }, [country]);
 
   return (
