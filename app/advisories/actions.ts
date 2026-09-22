@@ -30,6 +30,7 @@ export type GenerateResult =
   | { status: "ok"; rows: AdvisoryRow[] }
   | { status: "no_data" }
   | { status: "escalated" }
+  | { status: "rules_pending_codesign" }
   | { status: "error"; message: string };
 
 const FORMATS: AdvisoryFormat[] = ["whatsapp", "radio", "memo"];
@@ -51,6 +52,21 @@ export async function generateAdvisoryForRegion(
   regionNameEn: string,
 ): Promise<GenerateResult> {
   const supabase = await createClient();
+
+  // Server-side enforcement (not just a hidden button) of the multi-country
+  // demo layer's constraint: a region pending national co-design must never
+  // get an advisory generated for it, even by a human clicking "Generate"
+  // against stale confirmed rows from before it was marked pending. See
+  // regions.rules_status.
+  const { data: region, error: regionError } = await supabase
+    .from("regions")
+    .select("rules_status")
+    .eq("id", regionId)
+    .single();
+  if (regionError) return { status: "error", message: regionError.message };
+  if (region?.rules_status === "pending_codesign") {
+    return { status: "rules_pending_codesign" };
+  }
 
   const [hazardRes, riskRes] = await Promise.all([
     supabase

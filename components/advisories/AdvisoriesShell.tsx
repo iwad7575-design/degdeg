@@ -83,6 +83,8 @@ function AdvisoriesContent({ woredas, user }: { woredas: Woreda[]; user: Current
       setMessage({ kind: "error", text: t.advisories.noData });
     } else if (result.status === "escalated") {
       setMessage({ kind: "error", text: t.advisories.escalated });
+    } else if (result.status === "rules_pending_codesign") {
+      setMessage({ kind: "error", text: t.advisories.rulesPendingCodesign });
     } else {
       setMessage({ kind: "error", text: result.message });
     }

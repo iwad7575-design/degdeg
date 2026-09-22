@@ -5,7 +5,7 @@ import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels
 import type { CdiClass } from "@/lib/map-layers";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotConfigured } from "@/components/NotConfigured";
-import type { WoredaProperties } from "@/components/dashboard/HazardMap";
+import type { WoredaProperties, CountryIso3 } from "@/components/dashboard/HazardMap";
 import type { LayerVintages } from "@/components/dashboard/Legend";
 
 type RegionGeoJsonRow = {
@@ -13,7 +13,16 @@ type RegionGeoJsonRow = {
   name_so: string;
   name_en: string;
   parent_id: string | null;
+  country_iso3: CountryIso3;
+  admin_level: string | null;
+  rules_status: "operational" | "pending_codesign";
   geom: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
+};
+
+type SourceCoverageRow = {
+  region_id: string;
+  source_id: string;
+  status: "source_not_available";
 };
 
 type ZoneRow = {
@@ -99,11 +108,16 @@ export default async function DashboardPage() {
     { data: ndvi },
     { data: cdi },
     { data: glofas },
+    { data: sourceCoverage },
   ] = await Promise.all([
+    // level is the ETH-only 'woreda' tier plus the multi-country demo
+    // layer's generic 'admin1'/'admin2' leaf tiers (Kenya/Uganda/South
+    // Africa demo districts) -- see regions.level's check constraint in
+    // supabase/migrations/20260922090000_multi_country_regions.sql.
     supabase
       .from("regions_geojson")
-      .select("id, name_so, name_en, parent_id, geom")
-      .eq("level", "woreda"),
+      .select("id, name_so, name_en, parent_id, country_iso3, admin_level, rules_status, geom")
+      .in("level", ["woreda", "admin1", "admin2"]),
     supabase.from("regions").select("id, name_so, name_en").eq("level", "zone"),
     supabase.from("regions").select("id, is_riverine, river_max_discharge_cms").eq("level", "woreda"),
     supabase.from("latest_hazard_states").select("region_id, hazard, level"),
@@ -135,10 +149,28 @@ export default async function DashboardPage() {
       .select("region_id, forecast_issued_at, valid_date, discharge_dominant_reach_cms, plausibility_flag")
       .order("forecast_issued_at", { ascending: false })
       .limit(200),
+    // Explicit "not covered by this source" marker (e.g. ICPAC doesn't
+    // cover South Africa) -- distinct from just no icpac_cdi_readings row.
+    // See supabase/migrations/20260922090000_multi_country_regions.sql.
+    // 'covered' rows exist in the DB too (see supabase/migrations/20260922100000_source_coverage_status_values.sql)
+    // but carry no UI-actionable information -- only the 'source_not_available'
+    // rows change how a layer renders, so that's all this fetches.
+    supabase
+      .from("source_coverage")
+      .select("region_id, source_id, status")
+      .eq("status", "source_not_available")
+      .in("source_id", ["icpac-cdi", "ndvi-eviirs"]),
   ]);
 
   const zoneById = new Map(((zones ?? []) as ZoneRow[]).map((z) => [z.id, z]));
   const riverineById = new Map(((riverine ?? []) as RiverineRow[]).map((r) => [r.id, r]));
+  const coverageRows = (sourceCoverage ?? []) as SourceCoverageRow[];
+  const cdiCoverageByRegion = new Map(
+    coverageRows.filter((r) => r.source_id === "icpac-cdi").map((r) => [r.region_id, r.status]),
+  );
+  const ndviCoverageByRegion = new Map(
+    coverageRows.filter((r) => r.source_id === "ndvi-eviirs").map((r) => [r.region_id, r.status]),
+  );
   const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at ?? null;
 
   const hazardLevelsByRegion = new Map<string, Partial<Record<HazardType, HazardLevel>>>();
@@ -223,6 +255,9 @@ export default async function DashboardPage() {
           name_en: region.name_en,
           zone_so: zone?.name_so ?? null,
           zone_en: zone?.name_en ?? null,
+          countryIso3: region.country_iso3,
+          rulesStatus: region.rules_status,
+          cdiCoverage: cdiCoverageByRegion.get(region.id) ?? null,
           level: maxLevel(Object.values(byHazard)),
           droughtLevel: byHazard.drought ?? null,
           floodLevel: byHazard.flood ?? null,
@@ -234,6 +269,7 @@ export default async function DashboardPage() {
           ndviPeriodStart: ndviRow?.period_start ?? null,
           ndviPeriodEnd: ndviRow?.period_end ?? null,
           ndviStatus: ndviRow?.status ?? null,
+          ndviCoverage: ndviCoverageByRegion.get(region.id) ?? null,
           cdiValue: cdiRow?.cdi_value ?? null,
           cdiClass: cdiRow?.cdi_class ?? null,
           cdiDekadStart: cdiRow?.dekad_start ?? null,

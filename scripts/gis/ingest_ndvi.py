@@ -48,9 +48,35 @@ import requests
 from rasterstats import zonal_stats
 from supabase import Client, create_client
 
-FEWSNET_BASE = "https://edcintl.cr.usgs.gov/downloads/sciweb1/shared/fews/web/africa/east/dekadal/evmodis/ndvi"
-NDVI_PATH = f"{FEWSNET_BASE}/temporallysmoothedndvi/downloads/dekadal"
-PCTMEAN_PATH = f"{FEWSNET_BASE}/percentofmean/downloads/dekadal"
+# Region tree -> country mapping (multi-country demo layer, see
+# supabase/migrations/20260922090000_multi_country_regions.sql). FEWS NET
+# distributes this same eVIIRS product (same sensor, same 10-day
+# compositing, same "percent of 2012-2021 mean" methodology -- confirmed via
+# USGS EROS's product page, which describes the product generically as
+# covering "major food insecure areas of the world" with no region-specific
+# baseline carve-out, and is the SAME page reached via both the East Africa
+# and Southern Africa FEWS NET portals -- not two independently-baselined
+# products) as separate regional file trees, each with its own two-letter
+# filename prefix. ETH/KEN/UGA stay on the "east" tree (ea{year}{seq}),
+# byte-identical to before this mapping existed. ZAF needs "southern"
+# (sa{year}{seq}) -- confirmed empirically that "east" does not reach South
+# Africa (see the coverage-marking block in main() below).
+NDVI_REGION_TREE = {"ETH": "east", "KEN": "east", "UGA": "east", "ZAF": "southern"}
+TREE_FILENAME_PREFIX = {"east": "ea", "southern": "sa"}
+
+
+def fewsnet_base(tree: str) -> str:
+    return f"https://edcintl.cr.usgs.gov/downloads/sciweb1/shared/fews/web/africa/{tree}/dekadal/evmodis/ndvi"
+
+
+def ndvi_path(tree: str) -> str:
+    return f"{fewsnet_base(tree)}/temporallysmoothedndvi/downloads/dekadal"
+
+
+def pctmean_path(tree: str) -> str:
+    return f"{fewsnet_base(tree)}/percentofmean/downloads/dekadal"
+
+
 SOURCE_ID = "ndvi-eviirs"
 CHECK_LAST_N_DEKADS = 4
 
@@ -72,10 +98,12 @@ class Dekad:
 
     @property
     def sequence_in_year(self) -> int:
-        """eVIIRS files are named ea{year}{seq}.zip where seq is 1-36,
+        """eVIIRS files are named {prefix}{year}{seq}.zip where seq is 1-36,
         sequential across the year (3 per month) -- confirmed by direct
         observation: dekad 22 of 2026 = Aug 1-10, published as
-        ea202622.zip."""
+        ea202622.zip on the east tree. The dekad calendar (and so this
+        sequence number) is the same across every regional tree -- only the
+        two-letter prefix (filename_stem below) differs by tree."""
         month_index = self.period_start.month - 1
         if self.period_start.day == 1:
             dekad_in_month = 1
@@ -85,9 +113,8 @@ class Dekad:
             dekad_in_month = 3
         return month_index * 3 + dekad_in_month
 
-    @property
-    def filename_stem(self) -> str:
-        return f"ea{self.period_start.year}{self.sequence_in_year:02d}"
+    def filename_stem(self, prefix: str) -> str:
+        return f"{prefix}{self.period_start.year}{self.sequence_in_year:02d}"
 
 
 def dekad_containing(d: date) -> Dekad:
@@ -168,16 +195,108 @@ def download_zip_tif(url: str) -> str:
     raise RuntimeError(f"Failed to download {url} after {len(DOWNLOAD_RETRY_DELAYS_S) + 1} attempts") from last_error
 
 
-def load_woreda_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
-    result = supabase.table("regions_geojson").select("id,name_en,geom").eq("level", "woreda").execute()
-    rows = [r for r in result.data if r.get("geom") is not None]
-    if not rows:
-        raise RuntimeError("No woreda polygons returned from regions_geojson -- refusing to proceed with zero regions")
+# Multi-country demo layer (see supabase/migrations/20260922090000_multi_country_regions.sql).
+# Each enabled country is routed to its own FEWS NET region tree via
+# NDVI_REGION_TREE above -- ETH/KEN/UGA on "east" (unchanged), ZAF on
+# "southern" (confirmed empirically that "east" does not reach South
+# Africa; "southern" does).
+ENABLED_COUNTRIES = ["ETH", "KEN", "UGA", "ZAF"]
+LEAF_LEVEL = {"ETH": "woreda", "KEN": "admin1", "UGA": "admin2", "ZAF": "admin2"}
+DISTRICT_BBOX_MARGIN_DEG = 0.25
+
+
+def compute_district_bboxes(supabase: Client, country: str) -> list[tuple[str, list[float]]]:
+    """One buffered bbox per district in `country`, derived from its actual
+    ingested boundary geometry -- a LIST, not one box per country (e.g.
+    ZAF's two demo districts, Vhembe and West Coast, are at opposite ends of
+    South Africa; a single combined box would clip most of the country).
+    Diagnostic only here -- this raster's own coverage is already East-
+    Africa-wide, see the caveat above -- mirrors
+    scripts/gis/ingest_glofas.py's identical helper, where the derived boxes
+    are the real (if currently unused) per-request extent."""
+    result = (
+        supabase.table("regions_geojson")
+        .select("name_en,geom")
+        .eq("country_iso3", country)
+        .eq("level", LEAF_LEVEL[country])
+        .execute()
+    )
+    boxes: list[tuple[str, list[float]]] = []
+    for row in result.data:
+        if row.get("geom") is None:
+            continue
+        district_gdf = gpd.GeoDataFrame.from_features(
+            [{"type": "Feature", "geometry": row["geom"], "properties": {}}], crs="EPSG:4326"
+        )
+        west, south, east, north = district_gdf.total_bounds
+        boxes.append(
+            (
+                row["name_en"],
+                [
+                    north + DISTRICT_BBOX_MARGIN_DEG,
+                    west - DISTRICT_BBOX_MARGIN_DEG,
+                    south - DISTRICT_BBOX_MARGIN_DEG,
+                    east + DISTRICT_BBOX_MARGIN_DEG,
+                ],
+            )
+        )
+    return boxes
+
+
+def load_region_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
+    all_rows: list[dict] = []
+    for country in ENABLED_COUNTRIES:
+        result = (
+            supabase.table("regions_geojson")
+            .select("id,name_en,geom")
+            .eq("country_iso3", country)
+            .eq("level", LEAF_LEVEL[country])
+            .execute()
+        )
+        rows = [r for r in result.data if r.get("geom") is not None]
+        print(f"  {country}: {len(rows)} region(s)")
+        for r in rows:
+            r["country_iso3"] = country
+        all_rows.extend(rows)
+
+    if not all_rows:
+        raise RuntimeError("No region polygons returned from regions_geojson -- refusing to proceed with zero regions")
     features = [
-        {"type": "Feature", "geometry": r["geom"], "properties": {"id": r["id"], "name_en": r["name_en"]}}
-        for r in rows
+        {
+            "type": "Feature",
+            "geometry": r["geom"],
+            # country_iso3 carried through so main() can split this combined
+            # geodataframe by NDVI_REGION_TREE -- not used by zonal_stats
+            # itself (only .geometry and ["id"] are), so it changes nothing
+            # about ETH/KEN/UGA's actual per-region computation.
+            "properties": {"id": r["id"], "name_en": r["name_en"], "country_iso3": r["country_iso3"]},
+        }
+        for r in all_rows
     ]
     return gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
+
+
+def mark_source_coverage(supabase: Client, country: str, status: str) -> None:
+    """Writes an explicit source_coverage row (status: 'covered' or
+    'source_not_available') for every region in `country`, distinct from a
+    merely-absent/present ndvi_readings row -- a real stored determination,
+    not something the UI infers from whether a reading happens to exist yet.
+    See supabase/migrations/20260922100000_source_coverage_status_values.sql.
+    Idempotent (upsert on region_id,source_id); safe to call every run."""
+    regions = (
+        supabase.table("regions_geojson")
+        .select("id")
+        .eq("country_iso3", country)
+        .execute()
+        .data
+    )
+    if not regions:
+        return
+    supabase.table("source_coverage").upsert(
+        [{"region_id": r["id"], "source_id": SOURCE_ID, "status": status} for r in regions],
+        on_conflict="region_id,source_id",
+    ).execute()
+    print(f"  marked {len(regions)} {country} region(s) as {status} for {SOURCE_ID}")
 
 
 def compute_zonal_means_raw(gdf: gpd.GeoDataFrame, raster_path: str) -> dict[str, float]:
@@ -242,11 +361,18 @@ def log_run(
     ).execute()
 
 
-def process_dekad(supabase: Client, gdf: gpd.GeoDataFrame, dk: Dekad, checked_at: str) -> tuple[str, int]:
-    """Returns (outcome, rows_written) for this one dekad -- 'ingested' with
-    a row count, or 'skipped_unchanged'/'no_data_available' with 0."""
-    ndvi_url = f"{NDVI_PATH}/{dk.filename_stem}.zip"
-    pct_url = f"{PCTMEAN_PATH}/{dk.filename_stem}pct.zip"
+def process_dekad(supabase: Client, gdf: gpd.GeoDataFrame, dk: Dekad, checked_at: str, tree: str) -> tuple[str, int]:
+    """Returns (outcome, rows_written) for this one dekad, for the given
+    FEWS NET region tree ('east' or 'southern' -- see NDVI_REGION_TREE) --
+    'ingested' with a row count, or 'skipped_unchanged'/'no_data_available'
+    with 0. `gdf` must already be filtered to just this tree's regions
+    (main() does this) -- the idempotency check below compares the existing
+    row count against len(gdf), which would be wrong against a
+    multi-tree-combined geodataframe."""
+    prefix = TREE_FILENAME_PREFIX[tree]
+    stem = dk.filename_stem(prefix)
+    ndvi_url = f"{ndvi_path(tree)}/{stem}.zip"
+    pct_url = f"{pctmean_path(tree)}/{stem}pct.zip"
 
     ndvi_last_modified = head_last_modified(ndvi_url)
     if ndvi_last_modified is None:
@@ -307,7 +433,7 @@ def process_dekad(supabase: Client, gdf: gpd.GeoDataFrame, dk: Dekad, checked_at
                 "ndvi_value": ndvi_by_region.get(region_id),
                 "pct_of_mean": pct_by_region.get(region_id),
                 "status": status,
-                "source_file": f"{dk.filename_stem}.zip",
+                "source_file": f"{stem}.zip",
                 "source_last_modified": ndvi_last_modified,
                 "fetched_at": checked_at,
                 "last_checked_at": checked_at,
@@ -328,21 +454,52 @@ def main() -> int:
     checked_at = datetime.now(timezone.utc).isoformat()
 
     try:
-        gdf = load_woreda_geodataframe(supabase)
+        gdf = load_region_geodataframe(supabase)
+
+        # Diagnostic only -- see compute_district_bboxes' docstring; this
+        # ingest never clips its own raster by these.
+        for country in ENABLED_COUNTRIES:
+            if country == "ETH":
+                continue
+            for name, bbox in compute_district_bboxes(supabase, country):
+                print(f"  {country}/{name} district bbox (unused today): {bbox}")
+
+        # Explicit, stored coverage determination for every new demo region
+        # -- every enabled country now has a real region tree assigned
+        # (NDVI_REGION_TREE), so all of them are 'covered'. ETH's existing
+        # 100 woredas are left alone (never ambiguous, no need to backfill).
+        for country in ENABLED_COUNTRIES:
+            if country != "ETH":
+                mark_source_coverage(supabase, country, "covered")
+
         dekads = recent_dekads(CHECK_LAST_N_DEKADS)
+
+        # Grouped by region tree, not processed as one combined geodataframe
+        # -- each tree is a physically different raster file (different URL,
+        # different filename prefix), so a dekad has to be fetched and
+        # zonal-stat'd once per tree, against only that tree's regions.
+        # ETH/KEN/UGA all resolve to "east" here, same as before this
+        # mapping existed -- same regions, same URLs, same per-region
+        # results (see NDVI_REGION_TREE's comment for why "east" is
+        # untouched).
+        gdf["tree"] = gdf["country_iso3"].map(NDVI_REGION_TREE)
+        trees_present = sorted(gdf["tree"].unique())
 
         any_ingested = False
         total_rows = 0
         last_resource = None
         last_period = None
-        for dk in dekads:
-            outcome, rows_written = process_dekad(supabase, gdf, dk, checked_at)
-            print(f"dekad {dk.period_start} to {dk.period_end}: {outcome} ({rows_written} rows)")
-            last_resource = f"{dk.filename_stem}.zip"
-            last_period = dk.period_start.isoformat()
-            if outcome == "ingested":
-                any_ingested = True
-                total_rows += rows_written
+        for tree in trees_present:
+            tree_gdf = gdf[gdf["tree"] == tree]
+            print(f"tree {tree}: {len(tree_gdf)} region(s)")
+            for dk in dekads:
+                outcome, rows_written = process_dekad(supabase, tree_gdf, dk, checked_at, tree)
+                print(f"  dekad {dk.period_start} to {dk.period_end}: {outcome} ({rows_written} rows)")
+                last_resource = f"{dk.filename_stem(TREE_FILENAME_PREFIX[tree])}.zip"
+                last_period = dk.period_start.isoformat()
+                if outcome == "ingested":
+                    any_ingested = True
+                    total_rows += rows_written
 
         outcome = "ingested" if any_ingested else "skipped_unchanged"
         log_run(

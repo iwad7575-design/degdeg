@@ -180,14 +180,35 @@ export function formatSignedPercent(pct: unknown): LayerReadingStatus {
   return { kind: "value", text: `${sign}${pct.toFixed(0)}` };
 }
 
-/** NDVI percent-of-mean. */
-export function formatPercentOfMean(pct: unknown): LayerReadingStatus {
+/**
+ * NDVI percent-of-mean. `coverage` is checked first, same ordering as
+ * formatCdiReading below -- FEWS NET's current africa/EAST eVIIRS product
+ * (scripts/gis/ingest_ndvi.py) does not reach South Africa (verified
+ * empirically, see that script's NDVI_EAST_COVERED_COUNTRIES comment),
+ * which is a different fact than "no reading yet."
+ */
+export function formatPercentOfMean(
+  pct: unknown,
+  coverage?: "source_not_available" | null,
+): LayerReadingStatus | { kind: "not_applicable" } {
+  if (coverage === "source_not_available") return { kind: "not_applicable" };
   if (!isRealNumber(pct)) return { kind: "no_data" };
   return { kind: "value", text: pct.toFixed(0) };
 }
 
-/** ICPAC CDI: needs both a numeric value and a known class to be usable. */
-export function formatCdiReading(value: unknown, cdiClass: unknown): { kind: "value"; cdiClass: CdiClass; text: string } | { kind: "no_data" } {
+/**
+ * ICPAC CDI: needs both a numeric value and a known class to be usable.
+ * `coverage` is checked first, same "structural exclusion beats missing
+ * value" ordering as formatGlofasReading's isRiverine check below -- ICPAC
+ * doesn't cover South Africa at all (see regions.rules_status migration's
+ * source_coverage table), which is a different fact than "no reading yet."
+ */
+export function formatCdiReading(
+  value: unknown,
+  cdiClass: unknown,
+  coverage?: "source_not_available" | null,
+): { kind: "value"; cdiClass: CdiClass; text: string } | { kind: "no_data" } | { kind: "not_applicable" } {
+  if (coverage === "source_not_available") return { kind: "not_applicable" };
   if (!isRealNumber(value) || typeof cdiClass !== "string" || !(CDI_CLASSES as readonly string[]).includes(cdiClass)) {
     return { kind: "no_data" };
   }
@@ -211,7 +232,9 @@ export function formatGlofasReading(
  * "risk"/"drought"/"flood" reuse the existing four hazard-level colors
  * unchanged, per explicit instruction. Every EO layer null-guards to
  * NO_DATA_COLOR before bucketing; glofas additionally guards non-riverine
- * woredas to NOT_APPLICABLE_COLOR first.
+ * woredas to NOT_APPLICABLE_COLOR first, and ndvi/cdi guard a source's
+ * structural non-coverage of a region (source_coverage table) to
+ * NOT_APPLICABLE_COLOR first, same idea, different gate.
  */
 export function buildFillColorExpression(layer: MapLayerId): ExpressionSpecification {
   switch (layer) {
@@ -224,10 +247,20 @@ export function buildFillColorExpression(layer: MapLayerId): ExpressionSpecifica
     case "rainfall_anomaly":
       return nullGuarded("chirpsAnomalyPct", CHIRPS_BUCKETS);
     case "ndvi":
-      return nullGuarded("ndviPctOfMean", NDVI_BUCKETS);
+      return [
+        "case",
+        ["==", ["get", "ndviCoverage"], "source_not_available"],
+        NOT_APPLICABLE_COLOR,
+        nullGuarded("ndviPctOfMean", NDVI_BUCKETS),
+      ] as ExpressionSpecification;
     case "cdi": {
       const pairs = Object.entries(CDI_CLASS_COLORS).flat();
-      return ["match", ["get", "cdiClass"], ...pairs, NO_DATA_COLOR] as unknown as ExpressionSpecification;
+      return [
+        "case",
+        ["==", ["get", "cdiCoverage"], "source_not_available"],
+        NOT_APPLICABLE_COLOR,
+        ["match", ["get", "cdiClass"], ...pairs, NO_DATA_COLOR] as unknown as ExpressionSpecification,
+      ] as ExpressionSpecification;
     }
     case "glofas":
       return [
