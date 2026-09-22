@@ -14,6 +14,8 @@ import {
   NDVI_BUCKETS,
   NOT_APPLICABLE_COLOR,
   NO_DATA_COLOR,
+  PENDING_FILL_COLOR,
+  PENDING_STROKE_COLOR,
   type MapLayerId,
 } from "@/lib/map-layers";
 
@@ -237,15 +239,23 @@ function LegendBody({ activeLayer }: { activeLayer: MapLayerId }) {
   );
 }
 
-/** Diagonal-hatch swatch, CSS-only -- distinct from the map's own canvas-generated
- * fill-pattern image (HazardMap.tsx), but reads as the same neutral hatch. */
+/**
+ * Diagonal-hatch swatch, CSS-only -- distinct from the map's own
+ * canvas-generated fill-pattern image (HazardMap.tsx's createHatchPattern),
+ * but built from the exact same constants (PENDING_FILL_COLOR,
+ * PENDING_STROKE_COLOR) plus a white stripe, so this swatch actually matches
+ * what a pending_codesign region looks like on the map -- not a
+ * stand-alone approximation that can silently drift from it.
+ */
 function HatchSwatch() {
   return (
     <span
-      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-zinc-400"
+      className="h-2.5 w-2.5 shrink-0 rounded-sm border-2"
       style={{
+        backgroundColor: PENDING_FILL_COLOR,
+        borderColor: PENDING_STROKE_COLOR,
         backgroundImage:
-          "repeating-linear-gradient(45deg, rgb(161 161 170 / 0.8) 0, rgb(161 161 170 / 0.8) 1px, transparent 1px, transparent 3px)",
+          "repeating-linear-gradient(45deg, rgb(255 255 255 / 0.95) 0, rgb(255 255 255 / 0.95) 1px, transparent 1px, transparent 3px)",
       }}
       aria-hidden
     />

@@ -53,6 +53,23 @@ export type CdiClass = (typeof CDI_CLASSES)[number];
 export const NO_DATA_COLOR = "#a1a1aa"; // zinc-400 -- cool gray, "present but withheld"
 export const NOT_APPLICABLE_COLOR = "#78716c"; // stone-500 -- warm gray, deliberately darker and a different hue family than NO_DATA and every blue bucket
 
+/**
+ * pending_codesign regions on the risk/drought/flood layers -- deliberately
+ * NOT LEVEL_COLORS.none (that pale zinc reads as "assessed, no active
+ * hazard," a real and different state from "never assessed because rules
+ * aren't live here yet," and against the OSM basemap at normal opacity it
+ * was confirmed to be functionally invisible -- see the pixel-sampled
+ * incident this replaces: rgb(223,221,222) fill on rgb(242,239,233)
+ * basemap, indistinguishable at a glance). Slate, a hue family LEVEL_COLORS
+ * never uses (teal/gold/orange/red), so it can never be misread as a point
+ * on the hazard ramp. Paired with PENDING_STROKE_COLOR and a raised-contrast
+ * hatch overlay -- see HazardMap.tsx.
+ */
+export const PENDING_FILL_COLOR = "#64748b"; // slate-500
+export const PENDING_FILL_OPACITY = 0.45;
+export const PENDING_STROKE_COLOR = "#334155"; // slate-700
+export const PENDING_STROKE_WIDTH = 2;
+
 type Bucket = { upTo: number; color: string };
 
 /**
@@ -125,19 +142,61 @@ function nullGuarded(prop: string, buckets: readonly Bucket[]): ExpressionSpecif
   return ["case", ["==", ["get", prop], null], NO_DATA_COLOR, stepExpression(["get", prop], buckets)] as ExpressionSpecification;
 }
 
+/**
+ * pending_codesign is checked FIRST, before the level match -- a
+ * pending_codesign region's `level` is always "none" (it never gets a
+ * hazard_states row), and that would otherwise fall into
+ * LEVEL_COLORS.none, indistinguishable from an operational region that
+ * genuinely has no active hazard right now. Those are different states and
+ * must never share a color.
+ */
 function levelExpression(prop: string): ExpressionSpecification {
   return [
-    "match",
-    ["get", prop],
-    "low",
-    LEVEL_COLORS.low,
-    "watch",
-    LEVEL_COLORS.watch,
-    "warning",
-    LEVEL_COLORS.warning,
-    "emergency",
-    LEVEL_COLORS.emergency,
-    LEVEL_COLORS.none,
+    "case",
+    ["==", ["get", "rulesStatus"], "pending_codesign"],
+    PENDING_FILL_COLOR,
+    [
+      "match",
+      ["get", prop],
+      "low",
+      LEVEL_COLORS.low,
+      "watch",
+      LEVEL_COLORS.watch,
+      "warning",
+      LEVEL_COLORS.warning,
+      "emergency",
+      LEVEL_COLORS.emergency,
+      LEVEL_COLORS.none,
+    ],
+  ] as ExpressionSpecification;
+}
+
+const HAZARD_RAMP_LAYERS: ReadonlySet<MapLayerId> = new Set(["risk", "drought", "flood"]);
+
+/**
+ * fill-opacity companion to buildFillColorExpression -- only the three
+ * hazard-ramp layers dim a pending_codesign region to PENDING_FILL_OPACITY
+ * (matching levelExpression's color override above). The EO layers
+ * (rainfall_anomaly/ndvi/cdi/glofas) show these regions' real ingested
+ * readings -- e.g. CHIRPS/NDVI genuinely have data for every demo
+ * region -- at the same opacity as everyone else; only the hazard-level
+ * colors are ever ambiguous with "pending," so only those get dimmed.
+ */
+export function buildFillOpacityExpression(layer: MapLayerId): ExpressionSpecification {
+  const hoverCase: ExpressionSpecification = [
+    "case",
+    ["boolean", ["feature-state", "hover"], false],
+    0.8,
+    0.65,
+  ];
+  if (!HAZARD_RAMP_LAYERS.has(layer)) return hoverCase;
+  return [
+    "case",
+    ["==", ["get", "rulesStatus"], "pending_codesign"],
+    PENDING_FILL_OPACITY,
+    ["boolean", ["feature-state", "hover"], false],
+    0.8,
+    0.65,
   ] as ExpressionSpecification;
 }
 

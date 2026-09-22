@@ -14,10 +14,13 @@ import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LEVEL_COLORS, LEVEL_ICONS, type HazardLevel } from "@/lib/hazard-levels";
 import {
   buildFillColorExpression,
+  buildFillOpacityExpression,
   formatCdiReading,
   formatGlofasReading,
   formatPercentOfMean,
   formatSignedPercent,
+  PENDING_STROKE_COLOR,
+  PENDING_STROKE_WIDTH,
   type CdiClass,
   type MapLayerId,
 } from "@/lib/map-layers";
@@ -156,14 +159,21 @@ function countryFilterExpr(country: CountryFilter): ExpressionSpecification | nu
   return country === "all" ? null : (["==", ["get", "countryIso3"], country] as ExpressionSpecification);
 }
 
-/** 8x8 diagonal-stripe pattern, generated at runtime (no static asset needed) for the pending-co-design hatch overlay. */
+/**
+ * 8x8 diagonal-stripe pattern, generated at runtime (no static asset
+ * needed) for the pending-co-design hatch overlay. Near-white, not the
+ * original dark zinc-700 -- against the fill this now sits on
+ * (PENDING_FILL_COLOR, a medium-toned slate), a light stripe reads clearly;
+ * a dark-on-medium-dark stripe (the original color, tuned for the old pale
+ * LEVEL_COLORS.none fill) would not have.
+ */
 function createHatchPattern(): ImageData {
   const size = 8;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d")!;
-  ctx.strokeStyle = "rgba(63, 63, 70, 0.9)"; // zinc-700, matches the boundary line color
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, size);
@@ -263,21 +273,24 @@ export function HazardMap({
         filter: initialCountryFilter ?? undefined,
         paint: {
           "fill-color": buildFillColorExpression(activeLayerRef.current),
-          "fill-opacity": [
-            "case",
-            ["boolean", ["feature-state", "hover"], false],
-            0.8,
-            0.65,
-          ],
+          "fill-opacity": buildFillOpacityExpression(activeLayerRef.current),
         },
       });
 
+      // pending_codesign regions get a distinct solid stroke
+      // (PENDING_STROKE_COLOR/WIDTH) -- the outline is what makes a small
+      // district read as a deliberate state rather than a rendering gap,
+      // independent of activeLayer (the boundary itself isn't tied to any
+      // one choropleth layer).
       map.addLayer({
         id: "woreda-line",
         type: "line",
         source: "woredas",
         filter: initialCountryFilter ?? undefined,
-        paint: { "line-color": "#3f3f46", "line-width": 1 },
+        paint: {
+          "line-color": ["case", ["==", ["get", "rulesStatus"], "pending_codesign"], PENDING_STROKE_COLOR, "#3f3f46"],
+          "line-width": ["case", ["==", ["get", "rulesStatus"], "pending_codesign"], PENDING_STROKE_WIDTH, 1],
+        },
       });
 
       // Hover-only highlight ring, driven by feature-state -- kept as a
@@ -305,7 +318,11 @@ export function HazardMap({
         type: "fill",
         source: "woredas",
         filter: initialCountryFilter ? (["all", initialCountryFilter, pendingFilter] as ExpressionSpecification) : pendingFilter,
-        paint: { "fill-pattern": "pending-hatch", "fill-opacity": 0.55 },
+        // 0.7, up from an earlier 0.55 -- raised alongside the now-white
+        // (was dark) stripe color so the pattern stays clearly visible over
+        // PENDING_FILL_COLOR's medium-toned slate rather than the old pale
+        // LEVEL_COLORS.none fill it was originally tuned against.
+        paint: { "fill-pattern": "pending-hatch", "fill-opacity": 0.7 },
       });
 
       // Redundant with the constructor's own `bounds` option above in the
@@ -413,13 +430,18 @@ export function HazardMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Swaps the choropleth's fill-color paint property in place when the
-  // active layer changes -- no source/layer re-add, since every layer's
-  // data already lives on each feature's properties from initial load.
+  // Swaps the choropleth's fill-color/fill-opacity paint properties in
+  // place when the active layer changes -- no source/layer re-add, since
+  // every layer's data already lives on each feature's properties from
+  // initial load. fill-opacity now varies by layer too (buildFillOpacityExpression):
+  // pending_codesign regions dim on the three hazard-ramp layers, same
+  // opacity as everyone else on the EO layers -- see that function's doc
+  // comment.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
     map.setPaintProperty("woreda-fill", "fill-color", buildFillColorExpression(activeLayer));
+    map.setPaintProperty("woreda-fill", "fill-opacity", buildFillOpacityExpression(activeLayer));
   }, [activeLayer]);
 
   // Country selector: filters the already-loaded source/layers in place
