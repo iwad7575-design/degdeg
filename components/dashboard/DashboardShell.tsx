@@ -166,7 +166,11 @@ export function DashboardShell({
 }) {
   const [selectedRegion, setSelectedRegion] = useState<SelectedRegion | null>(null);
   const [activeLayer, setActiveLayer] = useState<MapLayerId>("risk");
-  const [country, setCountry] = useState<CountryFilter>("all");
+  // Default to ETH, not "all" -- "all" fits bounds across ~50deg of
+  // latitude (Ethiopia to South Africa), rendering as a near-empty map of
+  // Africa on first load. ETH is the only fully operational country today;
+  // "All" (and every other country) stays one click away in CountrySelector.
+  const [country, setCountry] = useState<CountryFilter>("ETH");
 
   return (
     <LanguageProvider>
