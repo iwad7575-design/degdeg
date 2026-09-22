@@ -19,6 +19,8 @@ import {
   formatGlofasReading,
   formatPercentOfMean,
   formatSignedPercent,
+  PENDING_FILL_COLOR,
+  PENDING_FILL_OPACITY,
   PENDING_STROKE_COLOR,
   PENDING_STROKE_WIDTH,
   type CdiClass,
@@ -182,6 +184,122 @@ function createHatchPattern(): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
+/**
+ * TEMPORARY -- remove once the "the six non-ETH districts don't render"
+ * report is confirmed fixed. Three rounds of headless-browser checks have
+ * reported these districts rendering while the actual user sees nothing on
+ * screen, so the headless browser is not a trustworthy source of truth
+ * here. This prints the ground truth from the user's OWN browser (active
+ * country filter, which woreda/pending layers actually made it into the
+ * style, what the source really holds, and whether each non-ETH district
+ * is genuinely in the rendered frame) for him to read off and paste back.
+ */
+function logMapDiagnostics(
+  map: MapLibreMap,
+  country: CountryFilter,
+  data: WoredaFeatureCollection,
+  phase: "load" | "country-change",
+): void {
+  try {
+    const layerIds = (map.getStyle()?.layers ?? [])
+      .map((layer) => layer.id)
+      .filter((id) => id.includes("woreda") || id.includes("pending"));
+
+    const featuresByCountry: Record<string, number> = {};
+    for (const feature of data.features) {
+      const iso3 = feature.properties.countryIso3;
+      featuresByCountry[iso3] = (featuresByCountry[iso3] ?? 0) + 1;
+    }
+
+    // One query across every woreda/pending layer, then match by
+    // region_id -- cheaper and less error-prone than a per-region query,
+    // and it also tells us WHICH layer a feature came back from.
+    const renderedLayersByRegion = new Map<string, string[]>();
+    let queryError: string | null = null;
+    try {
+      for (const feature of map.queryRenderedFeatures({ layers: layerIds })) {
+        const regionId = feature.properties?.region_id as string | undefined;
+        if (!regionId) continue;
+        const layers = renderedLayersByRegion.get(regionId) ?? [];
+        if (feature.layer?.id && !layers.includes(feature.layer.id)) layers.push(feature.layer.id);
+        renderedLayersByRegion.set(regionId, layers);
+      }
+    } catch (error) {
+      queryError = error instanceof Error ? error.message : String(error);
+    }
+
+    const viewport = map.getBounds();
+    const nonEthRegions = data.features
+      .filter((feature) => feature.properties.countryIso3 !== "ETH")
+      .map((feature) => {
+        const rings =
+          feature.geometry.type === "Polygon"
+            ? feature.geometry.coordinates
+            : feature.geometry.coordinates.flat(1);
+        let west = Infinity;
+        let south = Infinity;
+        let east = -Infinity;
+        let north = -Infinity;
+        for (const ring of rings) {
+          for (const [lng, lat] of ring as [number, number][]) {
+            if (lng < west) west = lng;
+            if (lng > east) east = lng;
+            if (lat < south) south = lat;
+            if (lat > north) north = lat;
+          }
+        }
+        const renderedIn = renderedLayersByRegion.get(feature.properties.region_id) ?? [];
+        return {
+          name: feature.properties.name_en,
+          country: feature.properties.countryIso3,
+          rulesStatus: feature.properties.rulesStatus,
+          queryRenderedFeatures: renderedIn.length > 0,
+          renderedInLayers: renderedIn,
+          // Separates "the layer isn't painting it" from the far more
+          // mundane "it's simply off-screen at this camera position."
+          bboxIntersectsViewport:
+            east >= viewport.getWest() &&
+            west <= viewport.getEast() &&
+            north >= viewport.getSouth() &&
+            south <= viewport.getNorth(),
+          bbox: [
+            Number(west.toFixed(3)),
+            Number(south.toFixed(3)),
+            Number(east.toFixed(3)),
+            Number(north.toFixed(3)),
+          ],
+        };
+      });
+
+    console.info(
+      "[degdeg-map-diagnostics] " +
+        JSON.stringify(
+          {
+            phase,
+            country,
+            countryFilter: countryFilterExpr(country),
+            layerIds,
+            featuresInSourceByCountry: featuresByCountry,
+            totalFeaturesInSource: data.features.length,
+            zoom: Number(map.getZoom().toFixed(2)),
+            viewport: [
+              Number(viewport.getWest().toFixed(3)),
+              Number(viewport.getSouth().toFixed(3)),
+              Number(viewport.getEast().toFixed(3)),
+              Number(viewport.getNorth().toFixed(3)),
+            ],
+            queryError,
+            nonEthRegions,
+          },
+          null,
+          2,
+        ),
+    );
+  } catch (error) {
+    console.info("[degdeg-map-diagnostics] failed: " + String(error));
+  }
+}
+
 export function HazardMap({
   data,
   onSelectRegion,
@@ -321,22 +439,43 @@ export function HazardMap({
         },
       });
 
-      // Neutral hatched overlay for regions pending national co-design --
-      // deliberately independent of activeLayer (never references it), so
-      // it reads the same regardless of which choropleth is on screen. See
-      // regions.rules_status and Legend.tsx's PendingCodesignLegendEntry.
-      map.addImage("pending-hatch", createHatchPattern());
-      const pendingFilter: ExpressionSpecification = ["==", ["get", "rulesStatus"], "pending_codesign"];
+      // Regions pending national co-design get their OWN fill/line/hatch
+      // layers, carrying NO country filter -- only the rulesStatus match.
+      // They therefore render on every view, including when Ethiopia is
+      // selected, so the four-country footprint is always visible and
+      // their render path cannot be broken by a country-filter bug again
+      // (it has been, twice). Six polygons cost nothing. The woreda-*
+      // layers above are untouched and still carry the country filter for
+      // Ethiopia's operational regions.
+      const pendingOnlyFilter: ExpressionSpecification = ["==", ["get", "rulesStatus"], "pending_codesign"];
+
       map.addLayer({
-        id: "woreda-pending-overlay",
+        id: "pending-fill",
         type: "fill",
         source: "woredas",
-        filter: initialCountryFilter ? (["all", initialCountryFilter, pendingFilter] as ExpressionSpecification) : pendingFilter,
-        // 0.7, up from an earlier 0.55 -- raised alongside the now-white
-        // (was dark) stripe color so the pattern stays clearly visible over
-        // PENDING_FILL_COLOR's medium-toned slate rather than the old pale
-        // LEVEL_COLORS.none fill it was originally tuned against.
+        filter: pendingOnlyFilter,
+        paint: { "fill-color": PENDING_FILL_COLOR, "fill-opacity": PENDING_FILL_OPACITY },
+      });
+
+      // 0.7 and a near-white stripe (createHatchPattern) so the pattern
+      // stays legible over PENDING_FILL_COLOR's medium-toned slate.
+      map.addImage("pending-hatch", createHatchPattern());
+      map.addLayer({
+        id: "pending-hatch-overlay",
+        type: "fill",
+        source: "woredas",
+        filter: pendingOnlyFilter,
         paint: { "fill-pattern": "pending-hatch", "fill-opacity": 0.7 },
+      });
+
+      // Stroke last so the outline sits above both fills -- the outline is
+      // what makes a small district read as deliberate at low zoom.
+      map.addLayer({
+        id: "pending-line",
+        type: "line",
+        source: "woredas",
+        filter: pendingOnlyFilter,
+        paint: { "line-color": PENDING_STROKE_COLOR, "line-width": PENDING_STROKE_WIDTH },
       });
 
       // Redundant with the constructor's own `bounds` option above in the
@@ -344,6 +483,11 @@ export function HazardMap({
       // correctly framed on load" -- instant (no fly-animation) since this
       // is the initial view, not a user-driven change.
       map.fitBounds(boundsForCountry(countryRef.current), { padding: FIT_BOUNDS_PADDING, duration: 0 });
+
+      // TEMPORARY diagnostics -- see logMapDiagnostics. Logged on "idle"
+      // rather than inline so queryRenderedFeatures reflects a settled
+      // camera and finished tiles, not a mid-fit frame.
+      map.once("idle", () => logMapDiagnostics(map, countryRef.current, data, "load"));
 
       // Decorative preview (landing hero): the choropleth fill/line layers
       // above already render, but no hover tooltip and no click-to-select --
@@ -469,14 +613,18 @@ export function HazardMap({
     if (!map || !mapLoadedRef.current) return;
 
     const filter = countryFilterExpr(country);
-    const pendingFilter: ExpressionSpecification = ["==", ["get", "rulesStatus"], "pending_codesign"];
+    // Only the woreda-* layers are country-filtered. The pending-* layers
+    // are deliberately never filtered by country -- see their addLayer
+    // calls above.
     map.setFilter("woreda-fill", filter);
     map.setFilter("woreda-line", filter);
     map.setFilter("woreda-hover-outline", filter);
-    map.setFilter("woreda-pending-overlay", filter ? (["all", filter, pendingFilter] as ExpressionSpecification) : pendingFilter);
 
     map.fitBounds(boundsForCountry(country), { padding: FIT_BOUNDS_PADDING });
-  }, [country]);
+
+    // TEMPORARY diagnostics -- see logMapDiagnostics.
+    map.once("idle", () => logMapDiagnostics(map, country, data, "country-change"));
+  }, [country, data]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full" aria-hidden={!interactive}>
