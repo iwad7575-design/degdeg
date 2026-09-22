@@ -205,7 +205,11 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
   }
 
   const [{ data: regions }, { data: zones }, { data: currentHazards }, { data: currentRisks }] = await Promise.all([
-    supabase.from("regions").select("id, name_so, name_en, parent_id").eq("level", "woreda"),
+    // rules_status = 'operational' excludes the multi-country demo layer's
+    // pending-co-design regions from every count/denominator here -- they
+    // never get an outlook entry, enforced server-side (see
+    // regions.rules_status), not just left out by having no hazard data.
+    supabase.from("regions").select("id, name_so, name_en, parent_id").eq("level", "woreda").eq("rules_status", "operational"),
     supabase.from("regions").select("id, name_en").eq("level", "zone"),
     supabase.from("latest_hazard_states").select("region_id, hazard, level, confidence").eq("needs_review", false),
     supabase

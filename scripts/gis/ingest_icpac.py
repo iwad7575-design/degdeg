@@ -44,6 +44,18 @@ CDI_DATASET_PREFIX = "igad-region-dekadal-combined-drought-indicator-cdi-"
 USER_AGENT = "Degdeg/1.0 (climate-health early warning; +https://www.degdegai.com)"
 SOURCE_ID = "icpac-cdi"
 
+# Multi-country demo layer (see supabase/migrations/20260922090000_multi_country_regions.sql).
+# ICPAC is IGAD's own regional climate centre -- its coverage is East
+# Africa/IGAD member states (ETH/KEN/UGA), NOT South Africa. ZAF is
+# deliberately excluded from the zonal-stats loop and instead gets an
+# explicit source_coverage row of 'source_not_available' (KEN/UGA get an
+# explicit 'covered' row the same way -- see mark_source_coverage below), so
+# the UI can show "not covered by this source" rather than a blank/no-data
+# cell indistinguishable from "not ingested yet."
+ENABLED_COUNTRIES = ["ETH", "KEN", "UGA", "ZAF"]
+ICPAC_COVERED_COUNTRIES = [c for c in ENABLED_COUNTRIES if c != "ZAF"]
+LEAF_LEVEL = {"ETH": "woreda", "KEN": "admin1", "UGA": "admin2", "ZAF": "admin2"}
+
 # Same class of exposure as ingest_chirps.py's HTTP calls (both hit an
 # external HTTPS file host with no retry) -- see that script's
 # HTTP_RETRY_DELAYS_S comment for the real production failure that
@@ -158,16 +170,50 @@ def download_to_temp(url: str) -> str:
     raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
 
 
-def load_woreda_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
-    result = supabase.table("regions_geojson").select("id,name_en,geom").eq("level", "woreda").execute()
-    rows = [r for r in result.data if r.get("geom") is not None]
-    if not rows:
-        raise RuntimeError("No woreda polygons returned from regions_geojson -- refusing to proceed with zero regions")
+def load_region_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
+    all_rows: list[dict] = []
+    for country in ICPAC_COVERED_COUNTRIES:
+        result = (
+            supabase.table("regions_geojson")
+            .select("id,name_en,geom")
+            .eq("country_iso3", country)
+            .eq("level", LEAF_LEVEL[country])
+            .execute()
+        )
+        rows = [r for r in result.data if r.get("geom") is not None]
+        print(f"  {country}: {len(rows)} region(s)")
+        all_rows.extend(rows)
+
+    if not all_rows:
+        raise RuntimeError("No region polygons returned from regions_geojson -- refusing to proceed with zero regions")
     features = [
         {"type": "Feature", "geometry": r["geom"], "properties": {"id": r["id"], "name_en": r["name_en"]}}
-        for r in rows
+        for r in all_rows
     ]
     return gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
+
+
+def mark_source_coverage(supabase: Client, country: str, status: str) -> None:
+    """Writes an explicit source_coverage row (status: 'covered' or
+    'source_not_available') for every region in `country`, distinct from a
+    merely-absent/present icpac_cdi_readings row -- a real stored
+    determination, not something the UI infers from whether a reading
+    happens to exist yet. See supabase/migrations/20260922100000_source_coverage_status_values.sql.
+    Idempotent (upsert on region_id,source_id); safe to call every run."""
+    regions = (
+        supabase.table("regions_geojson")
+        .select("id")
+        .eq("country_iso3", country)
+        .execute()
+        .data
+    )
+    if not regions:
+        return
+    supabase.table("source_coverage").upsert(
+        [{"region_id": r["id"], "source_id": SOURCE_ID, "status": status} for r in regions],
+        on_conflict="region_id,source_id",
+    ).execute()
+    print(f"  marked {len(regions)} {country} region(s) as {status} for {SOURCE_ID}")
 
 
 def compute_zonal_means(gdf: gpd.GeoDataFrame, raster_path: str) -> dict[str, float]:
@@ -232,6 +278,16 @@ def main() -> int:
     resolved_period_start: str | None = None
 
     try:
+        if not dry_run:
+            # Explicit, stored coverage determination for every new demo
+            # region -- ETH's existing 100 woredas are left alone (never
+            # ambiguous, no need to backfill). See mark_source_coverage.
+            for country in ENABLED_COUNTRIES:
+                if country == "ETH":
+                    continue
+                status = "covered" if country in ICPAC_COVERED_COUNTRIES else "source_not_available"
+                mark_source_coverage(supabase, country, status)
+
         resource = find_latest_resource()
         if resource is None:
             print("No ICPAC CDI resource found.")
@@ -245,7 +301,7 @@ def main() -> int:
             raise RuntimeError(f"Could not parse dekad from ICPAC resource filename: {resource['name']}")
         resolved_period_start = dekad.dekad_start.isoformat()
 
-        gdf = load_woreda_geodataframe(supabase)
+        gdf = load_region_geodataframe(supabase)
 
         if not dry_run:
             existing = (

@@ -113,6 +113,8 @@ export function Legend({ activeLayer, vintages }: { activeLayer: MapLayerId; vin
 
           <LegendBody activeLayer={activeLayer} />
 
+          <PendingCodesignLegendEntry />
+
           {/* WHO-compatible alert levels describes the four hazard levels
               specifically (low/watch/warning/emergency) -- it doesn't apply
               to a percent-of-normal or multiples-of-average reading, so it
@@ -200,7 +202,7 @@ function LegendBody({ activeLayer }: { activeLayer: MapLayerId }) {
             <Swatch color={NO_DATA_COLOR} />
             <span className="text-foreground">{t.mapLayers.noUsableData}</span>
           </li>
-          {activeLayer === "glofas" && (
+          {(activeLayer === "glofas" || activeLayer === "ndvi") && (
             <li className="flex items-center gap-2">
               <Swatch color={NOT_APPLICABLE_COLOR} />
               <span className="text-foreground">{t.mapLayers.notApplicable}</span>
@@ -226,7 +228,42 @@ function LegendBody({ activeLayer }: { activeLayer: MapLayerId }) {
           <Swatch color={NO_DATA_COLOR} />
           <span className="text-foreground">{t.mapLayers.noUsableData}</span>
         </li>
+        <li className="flex items-center gap-2">
+          <Swatch color={NOT_APPLICABLE_COLOR} />
+          <span className="text-foreground">{t.mapLayers.notApplicable}</span>
+        </li>
       </ul>
     </>
+  );
+}
+
+/** Diagonal-hatch swatch, CSS-only -- distinct from the map's own canvas-generated
+ * fill-pattern image (HazardMap.tsx), but reads as the same neutral hatch. */
+function HatchSwatch() {
+  return (
+    <span
+      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-zinc-400"
+      style={{
+        backgroundImage:
+          "repeating-linear-gradient(45deg, rgb(161 161 170 / 0.8) 0, rgb(161 161 170 / 0.8) 1px, transparent 1px, transparent 3px)",
+      }}
+      aria-hidden
+    />
+  );
+}
+
+/**
+ * Always shown, regardless of activeLayer -- the pending-co-design hatch
+ * overlay (HazardMap.tsx's "woreda-pending-overlay" layer) renders on top of
+ * every choropleth layer identically, so its legend entry doesn't change
+ * with LayerControl's selection either. See regions.rules_status.
+ */
+function PendingCodesignLegendEntry() {
+  const { t } = useLanguage();
+  return (
+    <div className="flex items-center gap-2 border-t border-border pt-2 text-xs">
+      <HatchSwatch />
+      <span className="text-foreground">{t.mapLayers.pendingCodesignLabel}</span>
+    </div>
   );
 }

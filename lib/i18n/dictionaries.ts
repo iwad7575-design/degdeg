@@ -54,8 +54,10 @@ export type Dictionary = {
     };
     /** The ONE shared term for "measured but unusable or missing" everywhere on the map (hazard layers' "none" state, an EO reading that's missing or plausibility-excluded) -- never a layer-specific variant. */
     noUsableData: string;
-    /** The ONE shared term for "this layer structurally does not apply to this woreda" (e.g. GloFAS on a non-riverine woreda) -- never a layer-specific variant. */
+    /** The ONE shared term for "this layer structurally does not apply to this woreda" (e.g. GloFAS on a non-riverine woreda) -- never a layer-specific variant. Reused for "this source doesn't cover this country" (e.g. ICPAC/South Africa). */
     notApplicable: string;
+    /** Legend entry label for the hatched overlay on regions with rules_status = 'pending_codesign' -- shown regardless of activeLayer. */
+    pendingCodesignLabel: string;
     cdiClassLabels: Record<
       "none" | "watch" | "warning" | "alert" | "partial_recovery" | "full_recovery",
       string
@@ -64,6 +66,15 @@ export type Dictionary = {
     chirpsBucketLabels: [string, string, string, string, string];
     ndviBucketLabels: [string, string, string, string, string];
     glofasBucketLabels: [string, string, string, string, string];
+  };
+  /** Multi-country demo layer's map country selector (All/Ethiopia/Kenya/Uganda/South Africa). See regions.country_iso3. */
+  countrySelector: {
+    controlLabel: string;
+    all: string;
+    ETH: string;
+    KEN: string;
+    UGA: string;
+    ZAF: string;
   };
   hazard: {
     drought: string;
@@ -119,6 +130,12 @@ export type Dictionary = {
     glofasInterimTemplate: string;
     /** "{ratio}" is a decimal multiple, e.g. "1.9". */
     glofasInterimRatioTemplate: string;
+    /** Shown instead of the current-levels/AI-reasoning/health-impact-cards sections for a region whose rules_status is 'pending_codesign' -- see regions.rules_status. Data layers are still shown below this note. */
+    pendingCodesignNote: string;
+    /** Heading for the raw-data-layers section shown for a pending_codesign region. */
+    dataLayersTitle: string;
+    /** "{time}" -> formatDateTime. Shown next to the rainfall sparkline for a pending_codesign region only -- these are fed by a single designated cron invocation (see app/api/ingest/forecast/route.ts's includeInternational param), so a failed run leaves them showing an older forecast; this makes that visible rather than silent. */
+    forecastAsOfTemplate: string;
   };
   admin: {
     title: string;
@@ -372,6 +389,8 @@ export type Dictionary = {
     regenerate: string;
     noData: string;
     escalated: string;
+    /** Shown when Generate is attempted for a region whose rules_status is 'pending_codesign' -- the server refuses, this is the message explaining why. */
+    rulesPendingCodesign: string;
     errorMessage: string;
     formatWhatsapp: string;
     formatRadio: string;
@@ -554,6 +573,7 @@ const so: Dictionary = {
     },
     noUsableData: "Xog la isticmaali karo lama helin",
     notApplicable: "Ma khusayso",
+    pendingCodesignLabel: "Xeerar oo weli lama heshiin dowladda dhexe",
     cdiClassLabels: {
       none: "Wax abaar ah lama arkin",
       watch: "La socod",
@@ -583,6 +603,14 @@ const so: Dictionary = {
       "Kor u kacay (2–5×)",
       "Aad u sarreeya (≥5×)",
     ],
+  },
+  countrySelector: {
+    controlLabel: "Dooro dal",
+    all: "Dhammaan",
+    ETH: "Itoobiya",
+    KEN: "Kenya",
+    UGA: "Uganda",
+    ZAF: "Koonfur Afrika",
   },
   hazard: {
     drought: "Abaar",
@@ -626,6 +654,9 @@ const so: Dictionary = {
     glofasClassAbove20yr: "ka sarreeya heerka soo noqnoqoshada 20-sano (aad u sarreeya)",
     glofasInterimTemplate: "Qulqulka webiga: {cms} m³/s{ratio} (heerarka soo noqnoqoshada wali lama xisaabin)",
     glofasInterimRatioTemplate: " ({ratio}x celceliska muddada dheer)",
+    pendingCodesignNote: "Xeerarka halista degmadan weli lama heshiin dowladda dhexe — heerar khatar iyo ogeysiisyo lama soo saarin. Xogta hoose waa tusaale kaliya.",
+    dataLayersTitle: "Xogta Ceyriinta",
+    forecastAsOfTemplate: "Saadaasha waxay ilaa {time}",
   },
   admin: {
     title: "Maamulka Khatarta",
@@ -881,6 +912,7 @@ const so: Dictionary = {
     regenerate: "Dib u samee",
     noData: "Xaalad khatar oo la xaqiijiyay lagama helin degmadan — ogeysiis lama samayn karo.",
     escalated: "Soo saarista way fashilantay oo waxay u gudbisay dib-u-eegis. Fadlan mar kale isku day.",
+    rulesPendingCodesign: "Xeerarka halista degmadan weli lama heshiin dowladda dhexe — ogeysiis lama samayn karo.",
     errorMessage: "Wax baa qaldamay. Fadlan mar kale isku day.",
     formatWhatsapp: "WhatsApp",
     formatRadio: "Raadiyaha",
@@ -1057,6 +1089,7 @@ const en: Dictionary = {
     },
     noUsableData: "No usable data",
     notApplicable: "Not applicable",
+    pendingCodesignLabel: "Rules pending national co-design",
     cdiClassLabels: {
       none: "No drought signal",
       watch: "Watch",
@@ -1086,6 +1119,14 @@ const en: Dictionary = {
       "Elevated (2–5×)",
       "Extreme (≥5×)",
     ],
+  },
+  countrySelector: {
+    controlLabel: "Country",
+    all: "All",
+    ETH: "Ethiopia",
+    KEN: "Kenya",
+    UGA: "Uganda",
+    ZAF: "South Africa",
   },
   hazard: {
     drought: "Drought",
@@ -1129,6 +1170,9 @@ const en: Dictionary = {
     glofasClassAbove20yr: "above the 20-year return-period threshold (extreme)",
     glofasInterimTemplate: "River discharge: {cms} m³/s{ratio} (return-period thresholds not yet computed)",
     glofasInterimRatioTemplate: " ({ratio}x long-term average)",
+    pendingCodesignNote: "Hazard rules for this region are pending national co-design — no hazard levels or advisories are issued yet. Data layers below are shown for reference only.",
+    dataLayersTitle: "Data Layers",
+    forecastAsOfTemplate: "Forecast as of {time}",
   },
   admin: {
     title: "Hazard Admin",
@@ -1384,6 +1428,7 @@ const en: Dictionary = {
     regenerate: "Regenerate",
     noData: "No confirmed hazard/health data for this woreda yet — nothing to generate an advisory from.",
     escalated: "Generation failed validation and was escalated for review. Please try again.",
+    rulesPendingCodesign: "Hazard rules for this region are pending national co-design — advisories can't be generated yet.",
     errorMessage: "Something went wrong. Please try again.",
     formatWhatsapp: "WhatsApp",
     formatRadio: "Radio Script",

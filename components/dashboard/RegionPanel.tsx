@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrainCircuit, CircleAlert, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { formatLongDate } from "@/lib/i18n/formatDate";
+import { formatLongDate, formatDateTime } from "@/lib/i18n/formatDate";
 import { classifyOutcome } from "@/lib/ai/validators";
 import { hasRole, type CurrentUser } from "@/lib/auth/types";
 import { createAlertFromHealthRisk } from "@/app/alerts/actions";
@@ -19,6 +19,13 @@ import {
   type HazardLevel,
   type HazardType,
 } from "@/lib/hazard-levels";
+import {
+  formatCdiReading,
+  formatGlofasReading,
+  formatPercentOfMean,
+  formatSignedPercent,
+  type CdiClass,
+} from "@/lib/map-layers";
 import {
   Sheet,
   SheetContent,
@@ -39,6 +46,19 @@ export type SelectedRegion = {
   name_en: string;
   zone_so: string | null;
   zone_en: string | null;
+  countryIso3: string;
+  /** 'pending_codesign' swaps the current-levels/AI-reasoning/health-impact sections below for a neutral note + raw data layers -- see regions.rules_status. */
+  rulesStatus: "operational" | "pending_codesign";
+  /** Raw layer values, already computed server-side (app/dashboard/page.tsx) and carried on the clicked map feature -- only rendered for a pending_codesign region (see the "Data layers" section below); an operational region's own hazard_states-derived AI reasoning already cites these. */
+  chirpsAnomalyPct: number | null;
+  ndviPctOfMean: number | null;
+  ndviCoverage: "source_not_available" | null;
+  cdiValue: number | null;
+  cdiClass: CdiClass | null;
+  cdiCoverage: "source_not_available" | null;
+  isRiverine: boolean;
+  glofasDischargeCms: number | null;
+  glofasRatio: number | null;
 };
 
 /**
@@ -59,6 +79,13 @@ function useIsDesktop(): boolean {
     () => false,
   );
 }
+
+/** latest_openmeteo_forecast row -- same raw_data.daily shape as HazardStateRow.raw_data (both ultimately come from lib/data-sources/openMeteo.ts's OpenMeteoForecast), just without the hazard-assessment fields around it. See supabase/migrations/20260922110000_open_meteo_decouple.sql. */
+type OpenMeteoForecastRow = {
+  raw_data: { daily?: { time?: string[]; precipitation_sum?: number[] } };
+  /** When this reading was fetched -- these regions are fed by a single designated cron invocation (app/api/ingest/forecast/route.ts's includeInternational param), so a failed run leaves an older row as "latest" here. Shown explicitly (forecastAsOfTemplate) rather than left silent. */
+  fetched_at: string;
+};
 
 type HazardStateRow = {
   id: string;
@@ -205,6 +232,8 @@ export function RegionPanel({
   const [hazardStates, setHazardStates] = useState<HazardStateRow[]>([]);
   const [healthRisks, setHealthRisks] = useState<HealthRiskRow[]>([]);
   const [recommendedActions, setRecommendedActions] = useState<RecommendedActionRow[]>([]);
+  /** Only ever populated for a pending_codesign region (see the fetch below) -- an operational region's rainfall sparkline keeps reading rainfallSource (hazard_states-derived) exactly as before. */
+  const [pendingForecast, setPendingForecast] = useState<OpenMeteoForecastRow | null>(null);
 
   useEffect(() => {
     if (!region) return;
@@ -219,6 +248,12 @@ export function RegionPanel({
     // of actions each) -- fetched unconditionally rather than deriving the
     // rule_code filter from healthRisks first, which would force a second
     // sequential round-trip.
+    //
+    // The 4th query (latest_openmeteo_forecast) only ever fires for a
+    // pending_codesign region -- an operational region has no reason to
+    // hit a table it never reads from, and must keep reading exactly what
+    // it reads today (rainfallSource, derived from hazardStates below).
+    // See supabase/migrations/20260922110000_open_meteo_decouple.sql.
     Promise.all([
       supabase
         .from("latest_hazard_states")
@@ -231,7 +266,10 @@ export function RegionPanel({
       supabase
         .from("recommended_actions")
         .select("id, rule_code, action_text, responsible_actor, timeframe, min_level"),
-    ]).then(([hazardRes, riskRes, actionsRes]) => {
+      region.rulesStatus === "pending_codesign"
+        ? supabase.from("latest_openmeteo_forecast").select("raw_data, fetched_at").eq("region_id", region.id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]).then(([hazardRes, riskRes, actionsRes, forecastRes]) => {
       if (cancelled) return;
       setHazardStates((hazardRes.data as HazardStateRow[] | null) ?? []);
       setHealthRisks(
@@ -240,6 +278,7 @@ export function RegionPanel({
         ),
       );
       setRecommendedActions((actionsRes.data as RecommendedActionRow[] | null) ?? []);
+      setPendingForecast((forecastRes.data as OpenMeteoForecastRow | null) ?? null);
       setLoading(false);
     });
 
@@ -254,6 +293,7 @@ export function RegionPanel({
 
   const zoneName = region ? (lang === "so" ? region.zone_so : region.zone_en) : null;
   const hasReasoning = hazardStates.some((h) => h.confidence || h.reasoning);
+  const isPendingCodesign = region?.rulesStatus === "pending_codesign";
 
   return (
     <Sheet open={region !== null} onOpenChange={(open) => !open && onClose()}>
@@ -276,6 +316,15 @@ export function RegionPanel({
         </SheetHeader>
 
         <div className="flex flex-col gap-5 px-4 pb-6">
+          {isPendingCodesign && (
+            <Card className="border-l-4 border-l-muted-foreground/40 bg-muted/40 py-3">
+              <CardContent className="px-3 text-sm text-muted-foreground">
+                {t.panel.pendingCodesignNote}
+              </CardContent>
+            </Card>
+          )}
+
+          {!isPendingCodesign && (
           <section>
             <h3 className="mb-2 text-sm font-medium text-muted-foreground">
               {t.panel.currentLevels}
@@ -321,11 +370,15 @@ export function RegionPanel({
               </div>
             )}
           </section>
+          )}
 
           {/* AI reasoning: supporting evidence, deliberately quieter than the
               badges above -- a muted disclosure block, not part of the
-              primary hierarchy. */}
-          {!loading && hasReasoning && (
+              primary hierarchy. Never shown for a pending_codesign region --
+              no hazard_states rows exist for one to reason about (see
+              regions.rules_status), and the note card above already covers
+              it. */}
+          {!isPendingCodesign && !loading && hasReasoning && (
             <div className="flex flex-col gap-1.5 rounded-lg bg-muted/60 p-3">
               <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                 <BrainCircuit className="h-3.5 w-3.5" aria-hidden />
@@ -482,6 +535,30 @@ export function RegionPanel({
             </h3>
             {loading ? (
               <Skeleton className="h-16 w-full" />
+            ) : isPendingCodesign ? (
+              // pending_codesign path: hazard_states never gets a row for
+              // this region, so rainfallSource is always empty -- read the
+              // independently-persisted forecast instead (see
+              // pendingForecast's fetch above). Operational regions never
+              // reach this branch. These regions are fed by a single
+              // designated cron invocation (route.ts's includeInternational
+              // param), not one-per-zone like ETH -- a failed run leaves an
+              // older row as "latest", so the fetch timestamp is always
+              // shown alongside the reading, not just on request.
+              pendingForecast?.raw_data?.daily?.precipitation_sum ? (
+                <>
+                  <Sparkline
+                    values={pendingForecast.raw_data.daily.precipitation_sum}
+                    labels={pendingForecast.raw_data.daily.time ?? []}
+                    unit={t.panel.rainfallUnit}
+                  />
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    {formatDateTime(pendingForecast.fetched_at, lang, t.panel.forecastAsOfTemplate)}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t.map.noData}</p>
+              )
             ) : rainfallSource?.raw_data?.daily?.precipitation_sum ? (
               <Sparkline
                 values={rainfallSource.raw_data.daily.precipitation_sum}
@@ -495,6 +572,16 @@ export function RegionPanel({
 
           <Separator />
 
+          {isPendingCodesign && region && (
+            <section>
+              <h3 className="mb-2 text-sm font-medium text-muted-foreground">
+                {t.panel.dataLayersTitle}
+              </h3>
+              <DataLayersList region={region} />
+            </section>
+          )}
+
+          {!isPendingCodesign && (
           <section>
             <h3 className="mb-2 text-sm font-medium text-muted-foreground">
               {t.panel.healthImpactsTitle}
@@ -604,8 +691,57 @@ export function RegionPanel({
               </div>
             )}
           </section>
+          )}
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * Raw NDVI/CDI/GloFAS readings for a pending_codesign region, reusing the
+ * same formatters HazardMap.tsx's hover tooltip uses -- no separate fetch,
+ * the values are already on `region` (threaded through from the clicked
+ * map feature's WoredaProperties, see HazardMap.tsx's click handler).
+ * Rainfall has its own sparkline section above already; CHIRPS's anomaly
+ * number is included here too since that section only shows the raw daily
+ * forecast, not the observed-rainfall anomaly.
+ */
+function DataLayersList({ region }: { region: SelectedRegion }) {
+  const { t } = useLanguage();
+
+  const rainfall = formatSignedPercent(region.chirpsAnomalyPct);
+  const ndvi = formatPercentOfMean(region.ndviPctOfMean, region.ndviCoverage);
+  const cdi = formatCdiReading(region.cdiValue, region.cdiClass, region.cdiCoverage);
+  const glofas = formatGlofasReading(region.isRiverine, region.glofasDischargeCms, region.glofasRatio);
+
+  function renderRow(
+    label: string,
+    status: ReturnType<typeof formatGlofasReading> | ReturnType<typeof formatCdiReading> | ReturnType<typeof formatPercentOfMean>,
+    valueText?: string,
+  ) {
+    let text: string;
+    if (status.kind === "not_applicable") text = t.mapLayers.notApplicable;
+    else if (status.kind === "no_data") text = t.mapLayers.noUsableData;
+    else text = valueText ?? "";
+    return (
+      <li className="flex items-center justify-between gap-2 text-sm">
+        <span className="text-muted-foreground">{label}</span>
+        <span className={status.kind === "value" ? "text-foreground" : "text-muted-foreground italic"}>{text}</span>
+      </li>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {renderRow(t.mapLayers.layerNames.rainfall_anomaly, rainfall, rainfall.kind === "value" ? `${rainfall.text}${t.mapLayers.unitsShort.rainfallAnomaly}` : undefined)}
+      {renderRow(t.mapLayers.layerNames.ndvi, ndvi, ndvi.kind === "value" ? `${ndvi.text}${t.mapLayers.unitsShort.ndvi}` : undefined)}
+      {renderRow(
+        t.mapLayers.layerNames.cdi,
+        cdi,
+        cdi.kind === "value" ? `${t.mapLayers.cdiClassLabels[cdi.cdiClass]} (${cdi.text})` : undefined,
+      )}
+      {renderRow(t.mapLayers.layerNames.glofas, glofas, glofas.kind === "value" ? glofas.text : undefined)}
+    </ul>
   );
 }

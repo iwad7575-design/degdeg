@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getWoredaCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
+import { getWoredaCentroids, getRegionCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
 import type { NormalizedSignal } from "@/lib/data-sources/types";
 import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput, type RiverContext, type GlofasDischargeInput } from "@/lib/ai/interpret";
@@ -35,6 +35,7 @@ const BATCH_SIZE = 10;
 type IngestResult =
   | { region_id: string; status: "ok"; hazard_state_ids: string[]; health_risks_inserted: number; escalated_health_risks: number }
   | { region_id: string; status: "escalated_interpret" }
+  | { region_id: string; status: "skipped_pending_codesign" }
   | { region_id: string; status: "hazard_state_insert_failed" | "health_risks_insert_failed"; error: string }
   | { region_id: string; status: "error"; error: string };
 
@@ -176,6 +177,35 @@ async function processWoreda(
     const openMeteoSignal = openMeteoOutcome.signals[0];
     const raw = openMeteoSignal.raw as OpenMeteoForecast;
     const summary = openMeteoSignal.value as ForecastSummary;
+
+    // Persisted independently of rule evaluation below -- every region gets
+    // its forecast data layer stored, including one pending national
+    // co-design, which the gate immediately after this stops from ever
+    // reaching interpretHazard/hazard_states. See
+    // supabase/migrations/20260922110000_open_meteo_decouple.sql.
+    const { error: forecastInsertError } = await supabase.from("openmeteo_forecast_readings").insert({
+      region_id: woreda.region_id,
+      period_start: openMeteoSignal.periodStart,
+      period_end: openMeteoSignal.periodEnd,
+      raw_data: raw,
+      fetched_at: openMeteoSignal.fetchedAt,
+    });
+    if (forecastInsertError) {
+      throw new Error(`openmeteo_forecast_readings insert: ${forecastInsertError.message}`);
+    }
+
+    // Server-side enforcement (not a UI-only filter) of the multi-country
+    // demo layer's core constraint: a region pending national co-design
+    // gets its data layers ingested and displayed (the forecast insert
+    // just above already happened), but must never reach
+    // interpretHazard/anticipateHealthRisks or get a hazard_states/
+    // health_risks row -- see regions.rules_status and
+    // supabase/migrations/20260922090000_multi_country_regions.sql. Moved
+    // here (was: before any fetch at all) specifically so the forecast
+    // insert above always runs first for every region, gated region or not.
+    if (woreda.rules_status === "pending_codesign") {
+      return { region_id: woreda.region_id, status: "skipped_pending_codesign" };
+    }
 
     // icpac-cdi is optional -- absent whenever the daily ICPAC cron hasn't
     // warmed this region's cache yet (see lib/data-sources/icpac.ts). A
@@ -362,7 +392,18 @@ export async function GET(request: Request) {
   // Scopes the run to one zone's ~9-14 woredas instead of all 100 -- see
   // vercel.json, which registers 11 staggered cron entries (one per zone)
   // instead of one run against every woreda.
-  const zone = new URL(request.url).searchParams.get("zone") ?? undefined;
+  const requestUrl = new URL(request.url);
+  const zone = requestUrl.searchParams.get("zone") ?? undefined;
+  // Multi-country demo layer (see supabase/migrations/20260922110000_open_meteo_decouple.sql):
+  // the 6 non-ETH regions have no zone of their own, so without a guard
+  // every one of the 11 daily zone crons would fetch+insert them again --
+  // 11x the Open-Meteo calls and 11 duplicate openmeteo_forecast_readings
+  // rows per region per cycle, since that table is append-only. Tied to
+  // one designated cron invocation (vercel.json's Afder entry, the first
+  // in the list, carries &includeInternational=1) rather than a zone name,
+  // so the coupling is self-documenting in the URL instead of an
+  // unexplained "why does Afder's cron also touch Kenya" surprise.
+  const includeInternational = requestUrl.searchParams.get("includeInternational") === "1";
 
   const supabase = createAdminClient();
   const startedAt = new Date();
@@ -380,6 +421,15 @@ export async function GET(request: Request) {
       { error: zone ? `No woredas found for zone "${zone}"` : "No woredas found" },
       { status: 400 },
     );
+  }
+
+  // Appended exactly once per cycle -- only on the designated
+  // includeInternational=1 invocation (see the comment above) -- not
+  // zone-scoped, since region_centroids has no zone concept and these 6
+  // regions don't belong to any ETH zone anyway.
+  if (includeInternational) {
+    const internationalRegions = (await getRegionCentroids(supabase)).filter((r) => r.country_iso3 !== "ETH");
+    woredas.push(...internationalRegions);
   }
 
   const { data: run, error: runError } = await supabase

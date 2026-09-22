@@ -49,6 +49,59 @@ CHPCLIM_BASE = "https://data.chc.ucsb.edu/products/CHPclim/v2/monthly_9090"
 # this, rasterstats silently falls back to its own default of -999, which
 # does NOT match -9999 and would leave real nodata pixels unmasked.
 CHIRPS_NODATA = -9999.0
+
+# Multi-country demo layer (see supabase/migrations/20260922090000_multi_country_regions.sql):
+# CHIRPS's own raster already covers the whole of Africa (see the pentad URL
+# above), so no per-country bbox clip is needed here -- KEN/UGA/ZAF's
+# polygons fall inside the same downloaded raster ETH's do. Verified
+# empirically (not assumed): a real 2026-09 pentad tif's own bounds are
+# lon -20..55, lat -40..40 (rasterio inspection of a live download), which
+# comfortably covers South Africa (as far south as -34.8) as well as Kenya/
+# Uganda. The loop below exists so one country's region rows can't block
+# another's, and so the per-country counts are visible in the run log.
+ENABLED_COUNTRIES = ["ETH", "KEN", "UGA", "ZAF"]
+LEAF_LEVEL = {"ETH": "woreda", "KEN": "admin1", "UGA": "admin2", "ZAF": "admin2"}
+DISTRICT_BBOX_MARGIN_DEG = 0.25
+
+
+def compute_district_bboxes(supabase: Client, country: str) -> list[tuple[str, list[float]]]:
+    """One buffered bbox per district in `country`, derived from its actual
+    ingested boundary geometry -- a LIST, not one box per country (e.g.
+    ZAF's two demo districts, Vhembe and West Coast, are at opposite ends of
+    South Africa; a single combined box would clip most of the country).
+    Diagnostic only here -- this raster's own coverage is already
+    continent-wide, see the comment above -- mirrors
+    scripts/gis/ingest_glofas.py's identical helper, where the derived boxes
+    are the real (if currently unused) per-request extent."""
+    result = (
+        supabase.table("regions_geojson")
+        .select("name_en,geom")
+        .eq("country_iso3", country)
+        .eq("level", LEAF_LEVEL[country])
+        .execute()
+    )
+    boxes: list[tuple[str, list[float]]] = []
+    for row in result.data:
+        if row.get("geom") is None:
+            continue
+        district_gdf = gpd.GeoDataFrame.from_features(
+            [{"type": "Feature", "geometry": row["geom"], "properties": {}}], crs="EPSG:4326"
+        )
+        west, south, east, north = district_gdf.total_bounds
+        boxes.append(
+            (
+                row["name_en"],
+                [
+                    north + DISTRICT_BBOX_MARGIN_DEG,
+                    west - DISTRICT_BBOX_MARGIN_DEG,
+                    south - DISTRICT_BBOX_MARGIN_DEG,
+                    east + DISTRICT_BBOX_MARGIN_DEG,
+                ],
+            )
+        )
+    return boxes
+
+
 CLIMATOLOGY_BASELINE_START = date(1991, 1, 1)
 CLIMATOLOGY_BASELINE_END = date(2020, 12, 31)
 CLIMATOLOGY_SOURCE_ARCHIVE = "CHPclim2 v2 monthly climatology, data.chc.ucsb.edu/products/CHPclim/v2/"
@@ -159,23 +212,52 @@ def download_to_temp(url: str, suffix: str = ".tif") -> str:
     raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
 
 
-def load_woreda_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
-    result = (
-        supabase.table("regions_geojson")
-        .select("id,name_en,geom")
-        .eq("level", "woreda")
-        .execute()
-    )
-    rows = [r for r in result.data if r.get("geom") is not None]
-    if not rows:
-        raise RuntimeError("No woreda polygons returned from regions_geojson -- refusing to proceed with zero regions")
+def load_region_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
+    all_rows: list[dict] = []
+    for country in ENABLED_COUNTRIES:
+        result = (
+            supabase.table("regions_geojson")
+            .select("id,name_en,geom")
+            .eq("country_iso3", country)
+            .eq("level", LEAF_LEVEL[country])
+            .execute()
+        )
+        rows = [r for r in result.data if r.get("geom") is not None]
+        print(f"  {country}: {len(rows)} region(s)")
+        all_rows.extend(rows)
+
+    if not all_rows:
+        raise RuntimeError("No region polygons returned from regions_geojson -- refusing to proceed with zero regions")
 
     features = [
         {"type": "Feature", "geometry": r["geom"], "properties": {"id": r["id"], "name_en": r["name_en"]}}
-        for r in rows
+        for r in all_rows
     ]
     gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     return gdf
+
+
+def mark_source_coverage(supabase: Client, country: str, status: str) -> None:
+    """Writes an explicit source_coverage row (status: 'covered' or
+    'source_not_available') for every region in `country`, distinct from a
+    merely-absent/present chirps_rainfall_readings row -- a real stored
+    determination, not something the UI infers from whether a reading
+    happens to exist yet. See supabase/migrations/20260922100000_source_coverage_status_values.sql.
+    Idempotent (upsert on region_id,source_id); safe to call every run."""
+    regions = (
+        supabase.table("regions_geojson")
+        .select("id")
+        .eq("country_iso3", country)
+        .execute()
+        .data
+    )
+    if not regions:
+        return
+    supabase.table("source_coverage").upsert(
+        [{"region_id": r["id"], "source_id": SOURCE_ID, "status": status} for r in regions],
+        on_conflict="region_id,source_id",
+    ).execute()
+    print(f"  marked {len(regions)} {country} region(s) as {status} for {SOURCE_ID}")
 
 
 def compute_zonal_means(gdf: gpd.GeoDataFrame, raster_path: str) -> dict[str, float]:
@@ -310,7 +392,23 @@ def main() -> int:
         resolved_resource = pentad.filename
         resolved_period_start = pentad.period_start.isoformat()
 
-        gdf = load_woreda_geodataframe(supabase)
+        gdf = load_region_geodataframe(supabase)
+
+        # Diagnostic only -- see compute_district_bboxes' docstring; CHIRPS
+        # never clips its own raster by these.
+        for country in ENABLED_COUNTRIES:
+            if country == "ETH":
+                continue
+            for name, bbox in compute_district_bboxes(supabase, country):
+                print(f"  {country}/{name} district bbox (unused today): {bbox}")
+
+        # Explicit, stored coverage determination for every new demo region
+        # -- verified empirically (see ENABLED_COUNTRIES comment above) that
+        # CHIRPS's Africa raster covers all three. ETH's existing 100
+        # woredas are left alone (never ambiguous, no need to backfill).
+        for country in ENABLED_COUNTRIES:
+            if country != "ETH":
+                mark_source_coverage(supabase, country, "covered")
 
         existing = (
             supabase.table("chirps_rainfall_readings")

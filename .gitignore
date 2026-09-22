@@ -59,3 +59,9 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# local DB export backups (may contain production data, never commit)
+/backups/
+
+# large boundary GeoJSON downloads, never commit
+/data/boundaries/

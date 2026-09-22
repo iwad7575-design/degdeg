@@ -95,6 +95,69 @@ SNAP_RADIUS_CELLS = 2
 # no woreda's neighborhood search can fall outside the downloaded raster.
 AREA_MARGIN_DEG = 0.5
 
+# Multi-country demo layer (see supabase/migrations/20260922090000_multi_country_regions.sql).
+# ETH keeps its existing dynamic bbox, computed above from whatever riverine
+# woredas load_riverine_woredas() actually finds -- unchanged.
+#
+# KEN/UGA/ZAF's per-district bboxes are a LIST, one box per district, NOT one
+# combined box per country -- ZAF's two demo districts (Vhembe, on the
+# Limpopo/Zimbabwe border, and West Coast, north of Cape Town) are at
+# opposite ends of South Africa, so a single bbox spanning both would clip
+# most of the country on every run. Each district's box is derived from its
+# own ingested boundary geometry (compute_district_bboxes below), not
+# hardcoded -- computed fresh each run from whatever
+# scripts/gis/ingest_admin_boundaries.py has actually loaded for that
+# country, so it can never silently drift from the real polygon extent the
+# way a hand-typed constant could.
+#
+# Reserved for when a HydroRIVERS riverine-tagging pass (mirroring
+# scripts/gis/tag_riverine_woredas.py, which today only covers ETH) is run
+# for KEN/UGA/ZAF's demo regions. Until then these regions are never marked
+# is_riverine, so load_riverine_woredas() structurally finds zero rows for
+# them and compute_district_bboxes' output goes unused for any live GloFAS
+# request -- GloFAS shows no flood data for the 6 new regions today. Not a
+# bug: see the module docstring and this codebase's plausibility-check
+# philosophy of never fabricating a signal rather than showing "no data."
+ENABLED_COUNTRIES = ["ETH", "KEN", "UGA", "ZAF"]
+LEAF_LEVEL = {"ETH": "woreda", "KEN": "admin1", "UGA": "admin2", "ZAF": "admin2"}
+DISTRICT_BBOX_MARGIN_DEG = 0.25
+
+
+def compute_district_bboxes(supabase: Client, country: str) -> list[tuple[str, list[float]]]:
+    """Derives one buffered bbox per district in `country` from its actual
+    ingested boundary geometry (computed fresh each run, not cached in the
+    DB -- cheap enough against a handful of small district polygons that a
+    persistent cache would be premature). Returns [] if the country's
+    regions haven't been ingested yet (scripts/gis/ingest_admin_boundaries.py
+    hasn't been run for it), never a guessed fallback box."""
+    result = (
+        supabase.table("regions_geojson")
+        .select("name_en,geom")
+        .eq("country_iso3", country)
+        .eq("level", LEAF_LEVEL[country])
+        .execute()
+    )
+    boxes: list[tuple[str, list[float]]] = []
+    for row in result.data:
+        if row.get("geom") is None:
+            continue
+        gdf = gpd.GeoDataFrame.from_features(
+            [{"type": "Feature", "geometry": row["geom"], "properties": {}}], crs="EPSG:4326"
+        )
+        west, south, east, north = gdf.total_bounds
+        boxes.append(
+            (
+                row["name_en"],
+                [
+                    north + DISTRICT_BBOX_MARGIN_DEG,
+                    west - DISTRICT_BBOX_MARGIN_DEG,
+                    south - DISTRICT_BBOX_MARGIN_DEG,
+                    east + DISTRICT_BBOX_MARGIN_DEG,
+                ],
+            )
+        )
+    return boxes
+
 # A river's forecast discharge is flagged as implausible relative to its own
 # HydroRIVERS long-term average (river_max_discharge_cms) outside this
 # range. Bounds are deliberately generous, not tight around 1x:
@@ -163,33 +226,44 @@ def check_plausibility(discharge_cms: float, river_max_discharge_cms: float | No
 
 
 def load_riverine_woredas(supabase: Client) -> list[dict]:
-    result = (
-        supabase.table("regions")
-        .select(
-            "id,name_en,river_dominant_reach_lon,river_dominant_reach_lat,river_max_discharge_cms,river_max_stream_order"
+    all_rows: list[dict] = []
+    for country in ENABLED_COUNTRIES:
+        result = (
+            supabase.table("regions")
+            .select(
+                "id,name_en,river_dominant_reach_lon,river_dominant_reach_lat,river_max_discharge_cms,river_max_stream_order"
+            )
+            .eq("country_iso3", country)
+            .eq("level", LEAF_LEVEL[country])
+            .eq("is_riverine", True)
+            .execute()
         )
-        .eq("level", "woreda")
-        .eq("is_riverine", True)
-        .execute()
-    )
-    rows = [
-        r
-        for r in result.data
-        if r.get("river_dominant_reach_lon") is not None and r.get("river_dominant_reach_lat") is not None
-    ]
-    if not rows:
+        rows = [
+            r
+            for r in result.data
+            if r.get("river_dominant_reach_lon") is not None and r.get("river_dominant_reach_lat") is not None
+        ]
+        print(f"  {country}: {len(rows)} riverine region(s)")
+        all_rows.extend(rows)
+
+    if not all_rows:
         raise RuntimeError(
             "No riverine woredas with a dominant-reach point found -- has scripts/gis/tag_riverine_woredas.py "
-            "(post-20260819100000 migration) been run?"
+            "(post-20260819100000 migration) been run? Note: KEN/UGA/ZAF's demo regions are never riverine-tagged "
+            "by that script (it only covers ETH's HydroRIVERS join) -- see compute_district_bboxes above."
         )
-    return rows
+    return all_rows
 
 
 def load_riverine_geodataframe(supabase: Client, region_ids: list[str]) -> gpd.GeoDataFrame:
+    # No .eq("level", ...) filter here (unlike the other ingest scripts'
+    # geodataframe loaders) -- region_ids already come from
+    # load_riverine_woredas' own per-country, per-leaf-level query above, so
+    # this just needs to fetch geometry for exactly those ids, whichever
+    # country/level they belong to.
     result = (
         supabase.table("regions_geojson")
         .select("id,geom")
-        .eq("level", "woreda")
         .in_("id", region_ids)
         .execute()
     )
@@ -341,6 +415,18 @@ def main() -> int:
     resolved_period_start: str | None = None
 
     try:
+        # Diagnostic only, not wired into the live GloFAS request below --
+        # see compute_district_bboxes' docstring and the ENABLED_COUNTRIES
+        # comment above for why (no riverine tagging exists yet for these
+        # countries' demo districts, so there's nothing for these boxes to
+        # gate). Printed every run so the derived extent is visible in CI
+        # logs before it's ever load-bearing.
+        for country in ENABLED_COUNTRIES:
+            if country == "ETH":
+                continue
+            for name, bbox in compute_district_bboxes(supabase, country):
+                print(f"  {country}/{name} district bbox (unused today): {bbox}")
+
         woredas = load_riverine_woredas(supabase)
         region_ids = [w["id"] for w in woredas]
         print(f"{len(woredas)} riverine woredas with a dominant-reach point.")

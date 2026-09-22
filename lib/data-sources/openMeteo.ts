@@ -15,6 +15,8 @@ export type WoredaCentroid = {
   river_basin: RiverBasin | null;
   river_max_stream_order: number | null;
   river_max_discharge_cms: number | null;
+  /** 'pending_codesign' regions must never reach interpretHazard/anticipateHealthRisks -- gated in app/api/ingest/forecast/route.ts's processWoreda. See supabase/migrations/20260922090000_multi_country_regions.sql. */
+  rules_status: "operational" | "pending_codesign";
 };
 
 /**
@@ -36,6 +38,68 @@ export async function getWoredaCentroids(
     throw new Error(`Failed to load woreda centroids: ${error.message}`);
   }
   return (data ?? []) as WoredaCentroid[];
+}
+
+export type RegionCentroid = WoredaCentroid & {
+  country_iso3: string;
+};
+
+type RegionCentroidRow = {
+  id: string;
+  name: string;
+  country_iso3: string;
+  lat: number;
+  lon: number;
+  name_so: string;
+  is_riverine: boolean | null;
+  river_max_stream_order: number | null;
+  river_max_discharge_cms: number | null;
+  rules_status: "operational" | "pending_codesign";
+};
+
+/**
+ * Fetches every leaf-reporting-tier region's centroid across all enabled
+ * countries via the region_centroids() RPC (service-role only -- see
+ * supabase/migrations/20260922110000_open_meteo_decouple.sql), optionally
+ * scoped to one countryIso3. Unlike getWoredaCentroids/woreda_centroids
+ * (left in place, unused by this call site as of this function's
+ * introduction), this has no zone filter and no ETH-only level/parent-join
+ * restriction -- app/api/ingest/forecast/route.ts's per-zone Vercel crons
+ * still each call this once per invocation and get every leaf region back
+ * regardless of zone (the "do not widen the zone-split crons" instruction
+ * this was written against -- six extra regions is negligible).
+ *
+ * Returned shape matches WoredaCentroid (region_id/name_en, not the RPC's
+ * raw id/name) so app/api/ingest/forecast/route.ts's processWoreda needed
+ * no changes to its field accesses, only to its region-source call site.
+ * river_basin is always null here -- region_centroids doesn't return it,
+ * same pre-existing gap woreda_centroids already has (that RPC has no
+ * river_basin column either; RiverBasin classification is ETH-only and not
+ * wired into either RPC yet).
+ */
+export async function getRegionCentroids(
+  supabase: SupabaseClient,
+  countryIso3?: string,
+): Promise<RegionCentroid[]> {
+  const { data, error } = await supabase.rpc("region_centroids", {
+    p_country_iso3: countryIso3 ?? null,
+  });
+  if (error) {
+    throw new Error(`Failed to load region centroids: ${error.message}`);
+  }
+  return ((data ?? []) as RegionCentroidRow[]).map((row) => ({
+    region_id: row.id,
+    name_en: row.name,
+    name_so: row.name_so,
+    lon: row.lon,
+    lat: row.lat,
+    country_iso3: row.country_iso3,
+    is_riverine: row.is_riverine,
+    river_basin: null,
+    river_max_stream_order: row.river_max_stream_order,
+    river_max_discharge_cms: row.river_max_discharge_cms,
+    rules_status: row.rules_status,
+  }));
 }
 
 export type OpenMeteoDaily = {

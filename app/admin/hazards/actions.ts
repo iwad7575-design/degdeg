@@ -51,6 +51,26 @@ export async function createManualHazardState(
   }
 
   const supabase = await createClient();
+
+  // Server-side enforcement of the multi-country demo layer's constraint:
+  // a pending-co-design region gets no hazard level at all, including a
+  // hand-entered one -- "no hazard level" is meant as an actual invariant,
+  // not just "no automated one." See regions.rules_status.
+  const { data: region, error: regionError } = await supabase
+    .from("regions")
+    .select("rules_status")
+    .eq("id", parsed.data.region_id)
+    .single();
+  if (regionError) {
+    return { status: "error", message: regionError.message };
+  }
+  if (region?.rules_status === "pending_codesign") {
+    return {
+      status: "error",
+      message: "Hazard rules for this region are pending national co-design — a hazard level can't be recorded yet.",
+    };
+  }
+
   const { error } = await supabase.from("hazard_states").insert({
     region_id: parsed.data.region_id,
     hazard: parsed.data.hazard,

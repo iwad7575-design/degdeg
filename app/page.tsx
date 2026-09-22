@@ -118,6 +118,12 @@ export default async function HomePage() {
               // opens a detail panel, so there's nowhere to show a zone name.
               zone_so: null,
               zone_en: null,
+              // level='woreda' here is always ETH's existing 100 -- see the
+              // regions_geojson query below, unchanged from before the
+              // multi-country demo layer.
+              countryIso3: "ETH" as const,
+              rulesStatus: "operational" as const,
+              cdiCoverage: null,
               level: maxLevel(Object.values(byHazard)),
               droughtLevel: byHazard.drought ?? null,
               floodLevel: byHazard.flood ?? null,
@@ -133,6 +139,7 @@ export default async function HomePage() {
               ndviPeriodStart: null,
               ndviPeriodEnd: null,
               ndviStatus: null,
+              ndviCoverage: null,
               cdiValue: null,
               cdiClass: null,
               cdiDekadStart: null,

@@ -6,6 +6,7 @@ import {
   NavigationControl,
   LngLatBounds,
   setWorkerUrl,
+  type ExpressionSpecification,
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -37,6 +38,11 @@ import type { SelectedRegion } from "./RegionPanel";
 // sync with the installed maplibre-gl version if it's ever upgraded.
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
+/** Multi-country demo layer (see supabase/migrations/20260922090000_multi_country_regions.sql). */
+export const COUNTRY_IDS = ["ETH", "KEN", "UGA", "ZAF"] as const;
+export type CountryIso3 = (typeof COUNTRY_IDS)[number];
+export type CountryFilter = "all" | CountryIso3;
+
 export type WoredaProperties = {
   region_id: string;
   name_so: string;
@@ -44,6 +50,11 @@ export type WoredaProperties = {
   /** Parent zone name, for the detail panel's "Woreda, Zone" subtitle. Not shown in the hover tooltip (unchanged: name + hazard levels only). */
   zone_so: string | null;
   zone_en: string | null;
+  countryIso3: CountryIso3;
+  /** 'pending_codesign' regions get the neutral hatch overlay + a raw-data-only RegionPanel, never a hazard-level/advisory display. See regions.rules_status. */
+  rulesStatus: "operational" | "pending_codesign";
+  /** Explicit "ICPAC doesn't cover this region" marker (e.g. South Africa) -- distinct from cdiValue/cdiClass simply being null (no reading yet). See public.source_coverage. */
+  cdiCoverage: "source_not_available" | null;
   level: keyof typeof LEVEL_COLORS;
   droughtLevel: HazardLevel | null;
   floodLevel: HazardLevel | null;
@@ -56,6 +67,8 @@ export type WoredaProperties = {
   ndviPeriodStart: string | null;
   ndviPeriodEnd: string | null;
   ndviStatus: "interim" | "revised" | null;
+  /** Explicit "this NDVI product doesn't reach this region" marker (e.g. South Africa -- FEWS NET's current africa/EAST product, see scripts/gis/ingest_ndvi.py) -- distinct from ndviPctOfMean simply being null (no reading yet). See public.source_coverage. */
+  ndviCoverage: "source_not_available" | null;
   cdiValue: number | null;
   cdiClass: CdiClass | null;
   cdiDekadStart: string | null;
@@ -79,14 +92,68 @@ type HoverInfo = {
   y: number;
 };
 
-// Real Somali Region bounding box (st_extent over regions where level='region'
-// in the production DB) -- used as the initial view so the map opens on the
-// region even before the woreda-geometry-driven fitBounds below runs, rather
-// than a generic Ethiopia-wide center/zoom guess.
-const SOMALI_REGION_BOUNDS: [[number, number], [number, number]] = [
-  [39.09, 3.41],
-  [47.99, 11.10],
-];
+// Per-country bounding boxes -- ETH is the real Somali Region extent
+// (st_extent over regions where level='region' in the production DB,
+// unchanged from before the multi-country demo layer). KEN/UGA/ZAF are
+// rough approximate extents (not computed from the actual supplied boundary
+// files, which weren't available when this was written -- recompute from
+// the real ingested geometries before treating these as authoritative).
+// Used both for the map's initial view and the country selector's
+// fitBounds -- unlike the Python ingest scripts' per-district bboxes (which
+// must never combine ZAF's two districts into one box, since that would
+// clip a raster/API request), a single wide box here is the CORRECT
+// behavior for a map camera: ZAF's two demo districts (Vhembe District
+// Municipality, Limpopo, on the Zimbabwe border; West Coast District
+// Municipality, Western Cape, north of Cape Town) are at opposite ends of
+// the country, so "ZAF" in the selector correctly zooms out to fit both
+// rather than picking one.
+const COUNTRY_BOUNDS: Record<CountryIso3, [[number, number], [number, number]]> = {
+  ETH: [
+    [39.09, 3.41],
+    [47.99, 11.10],
+  ],
+  KEN: [
+    [39.35, -2.75],
+    [41.20, 0.65],
+  ],
+  UGA: [
+    [33.95, 0.75],
+    [34.55, 1.30],
+  ],
+  ZAF: [
+    [17.20, -33.80],
+    [31.80, -21.80],
+  ],
+};
+
+function unionBounds(
+  boxes: readonly [[number, number], [number, number]][],
+): [[number, number], [number, number]] {
+  const bounds = new LngLatBounds();
+  for (const [sw, ne] of boxes) {
+    bounds.extend(sw);
+    bounds.extend(ne);
+  }
+  return [bounds.getSouthWest().toArray(), bounds.getNorthEast().toArray()] as [
+    [number, number],
+    [number, number],
+  ];
+}
+
+const ALL_COUNTRIES_BOUNDS = unionBounds(Object.values(COUNTRY_BOUNDS));
+
+/** MapLibre filter expression for a country selector value -- null (no filter) for "all". */
+function countryFilterExpr(country: CountryFilter): ExpressionSpecification | null {
+  return country === "all" ? null : (["==", ["get", "countryIso3"], country] as ExpressionSpecification);
+}
+
+function filterFeaturesByCountry(
+  features: WoredaFeatureCollection["features"],
+  country: CountryFilter,
+): WoredaFeatureCollection["features"] {
+  if (country === "all") return features;
+  return features.filter((f) => f.properties.countryIso3 === country);
+}
 
 function flattenCoords(
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
@@ -97,11 +164,44 @@ function flattenCoords(
   return geometry.coordinates.flat(2) as [number, number][];
 }
 
+/** Fits `map` to the union bbox of every feature's coordinates -- shared by the initial-load fit and the country-switch effect below. */
+function fitToFeatures(map: MapLibreMap, features: WoredaFeatureCollection["features"]) {
+  const bounds = new LngLatBounds();
+  let hasCoords = false;
+  for (const feature of features) {
+    if (!feature.geometry) continue;
+    for (const coord of flattenCoords(feature.geometry)) {
+      bounds.extend(coord);
+      hasCoords = true;
+    }
+  }
+  if (hasCoords) {
+    map.fitBounds(bounds, { padding: 24, duration: 0 });
+  }
+}
+
+/** 8x8 diagonal-stripe pattern, generated at runtime (no static asset needed) for the pending-co-design hatch overlay. */
+function createHatchPattern(): ImageData {
+  const size = 8;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.strokeStyle = "rgba(63, 63, 70, 0.9)"; // zinc-700, matches the boundary line color
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, size);
+  ctx.lineTo(size, 0);
+  ctx.stroke();
+  return ctx.getImageData(0, 0, size, size);
+}
+
 export function HazardMap({
   data,
   onSelectRegion,
   interactive = true,
   activeLayer = "risk",
+  country = "all",
 }: {
   data: WoredaFeatureCollection;
   onSelectRegion?: (region: SelectedRegion) => void;
@@ -116,6 +216,8 @@ export function HazardMap({
   interactive?: boolean;
   /** Which of the seven choropleth layers is currently selected (LayerControl). Defaults to "risk" for the landing-page preview, which never renders a LayerControl. */
   activeLayer?: MapLayerId;
+  /** Country selector's current value (CountrySelector). Defaults to "all" -- every loaded region, no filter. Filters the existing MapLibre source/layers client-side and refits bounds; never re-fetches `data` (see the country-switch effect below). */
+  country?: CountryFilter;
 }) {
   const { lang } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -134,6 +236,10 @@ export function HazardMap({
   // setPaintProperty effect further down, not by re-running this ref.
   const activeLayerRef = useRef(activeLayer);
   activeLayerRef.current = activeLayer;
+  // Same idea as activeLayerRef -- read once for the initial layer filter,
+  // subsequent changes applied by the country-switch effect below.
+  const countryRef = useRef(country);
+  countryRef.current = country;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -152,7 +258,7 @@ export function HazardMap({
         },
         layers: [{ id: "osm", type: "raster", source: "osm" }],
       },
-      bounds: SOMALI_REGION_BOUNDS,
+      bounds: ALL_COUNTRIES_BOUNDS,
       fitBoundsOptions: { padding: 24 },
       attributionControl: { compact: true },
       interactive,
@@ -166,10 +272,13 @@ export function HazardMap({
     map.on("load", () => {
       map.addSource("woredas", { type: "geojson", data });
 
+      const initialCountryFilter = countryFilterExpr(countryRef.current);
+
       map.addLayer({
         id: "woreda-fill",
         type: "fill",
         source: "woredas",
+        filter: initialCountryFilter ?? undefined,
         paint: {
           "fill-color": buildFillColorExpression(activeLayerRef.current),
           "fill-opacity": [
@@ -185,6 +294,7 @@ export function HazardMap({
         id: "woreda-line",
         type: "line",
         source: "woredas",
+        filter: initialCountryFilter ?? undefined,
         paint: { "line-color": "#3f3f46", "line-width": 1 },
       });
 
@@ -195,24 +305,28 @@ export function HazardMap({
         id: "woreda-hover-outline",
         type: "line",
         source: "woredas",
+        filter: initialCountryFilter ?? undefined,
         paint: {
           "line-color": "#1c7293",
           "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 0],
         },
       });
 
-      const bounds = new LngLatBounds();
-      let hasCoords = false;
-      for (const feature of data.features) {
-        if (!feature.geometry) continue;
-        for (const coord of flattenCoords(feature.geometry)) {
-          bounds.extend(coord);
-          hasCoords = true;
-        }
-      }
-      if (hasCoords) {
-        map.fitBounds(bounds, { padding: 24, duration: 0 });
-      }
+      // Neutral hatched overlay for regions pending national co-design --
+      // deliberately independent of activeLayer (never references it), so
+      // it reads the same regardless of which choropleth is on screen. See
+      // regions.rules_status and Legend.tsx's PendingCodesignLegendEntry.
+      map.addImage("pending-hatch", createHatchPattern());
+      const pendingFilter: ExpressionSpecification = ["==", ["get", "rulesStatus"], "pending_codesign"];
+      map.addLayer({
+        id: "woreda-pending-overlay",
+        type: "fill",
+        source: "woredas",
+        filter: initialCountryFilter ? (["all", initialCountryFilter, pendingFilter] as ExpressionSpecification) : pendingFilter,
+        paint: { "fill-pattern": "pending-hatch", "fill-opacity": 0.55 },
+      });
+
+      fitToFeatures(map, filterFeaturesByCountry(data.features, countryRef.current));
 
       // Decorative preview (landing hero): the choropleth fill/line layers
       // above already render, but no hover tooltip and no click-to-select --
@@ -277,6 +391,22 @@ export function HazardMap({
           name_en: props.name_en,
           zone_so: props.zone_so,
           zone_en: props.zone_en,
+          countryIso3: props.countryIso3,
+          rulesStatus: props.rulesStatus,
+          // Raw layer values, already computed server-side (app/dashboard/page.tsx)
+          // and present on every feature -- threaded straight through so a
+          // pending_codesign region's RegionPanel can show them without a
+          // separate client fetch (they'd otherwise have no hazard_states/
+          // health_risks rows to derive a display from at all).
+          chirpsAnomalyPct: props.chirpsAnomalyPct,
+          ndviPctOfMean: props.ndviPctOfMean,
+          ndviCoverage: props.ndviCoverage,
+          cdiValue: props.cdiValue,
+          cdiClass: props.cdiClass,
+          cdiCoverage: props.cdiCoverage,
+          isRiverine: props.isRiverine,
+          glofasDischargeCms: props.glofasDischargeCms,
+          glofasRatio: props.glofasRatio,
         });
       });
 
@@ -305,6 +435,28 @@ export function HazardMap({
     if (!map || !mapLoadedRef.current) return;
     map.setPaintProperty("woreda-fill", "fill-color", buildFillColorExpression(activeLayer));
   }, [activeLayer]);
+
+  // Country selector: filters the already-loaded source/layers in place
+  // (setFilter, no re-fetch -- see filterFeaturesByCountry/countryFilterExpr
+  // above) and refits bounds to either the precomputed COUNTRY_BOUNDS or,
+  // for "all", the union bbox of every loaded feature.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoadedRef.current) return;
+
+    const filter = countryFilterExpr(country);
+    const pendingFilter: ExpressionSpecification = ["==", ["get", "rulesStatus"], "pending_codesign"];
+    map.setFilter("woreda-fill", filter);
+    map.setFilter("woreda-line", filter);
+    map.setFilter("woreda-hover-outline", filter);
+    map.setFilter("woreda-pending-overlay", filter ? (["all", filter, pendingFilter] as ExpressionSpecification) : pendingFilter);
+
+    if (country === "all") {
+      map.fitBounds(ALL_COUNTRIES_BOUNDS, { padding: 24 });
+    } else {
+      map.fitBounds(COUNTRY_BOUNDS[country], { padding: 24 });
+    }
+  }, [country]);
 
   return (
     <div ref={containerRef} className="relative h-full w-full" aria-hidden={!interactive}>
@@ -355,7 +507,10 @@ function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLaye
   }
 
   if (activeLayer === "ndvi") {
-    const status = formatPercentOfMean(props.ndviPctOfMean);
+    const status = formatPercentOfMean(props.ndviPctOfMean, props.ndviCoverage);
+    if (status.kind === "not_applicable") {
+      return <p className="text-muted-foreground">{t.mapLayers.notApplicable}</p>;
+    }
     if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
     return (
       <p>
@@ -366,7 +521,10 @@ function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLaye
   }
 
   if (activeLayer === "cdi") {
-    const status = formatCdiReading(props.cdiValue, props.cdiClass);
+    const status = formatCdiReading(props.cdiValue, props.cdiClass, props.cdiCoverage);
+    if (status.kind === "not_applicable") {
+      return <p className="text-muted-foreground">{t.mapLayers.notApplicable}</p>;
+    }
     if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
     return (
       <p>
