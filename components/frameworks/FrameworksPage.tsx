@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, CircleAlert, Construction } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
+import { showsEnglishContentNote } from "@/lib/i18n/dictionaries";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { frameworksContent } from "@/lib/i18n/frameworks-content";
@@ -37,6 +38,16 @@ function FrameworksContentView() {
             </p>
           ))}
         </div>
+        {/* These sections state precisely what Degdeg does and does NOT
+            claim about certification and endorsement. They stay in English
+            for a Kiswahili reader rather than being machine-drafted -- an
+            unreviewed draft could misstate an institutional relationship --
+            so the page says so instead of leaving it unexplained. */}
+        {showsEnglishContentNote(lang) && (
+          <p className="mt-4 rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            {t.aiContentEnglishNote}
+          </p>
+        )}
 
         <div className="mt-8 flex flex-col gap-5">
           {c.frameworks.map((framework) => (

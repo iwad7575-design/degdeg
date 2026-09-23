@@ -1,11 +1,75 @@
-export const LANGUAGES = ["so", "en"] as const;
+import { mergeWithEnglishFallback } from "./fallback";
+import { swOverrides } from "./dictionaries.sw";
+
+/**
+ * A locale may supply any subset of the dictionary; whatever it omits falls
+ * back to English (see mergeWithEnglishFallback). Arrays are all-or-nothing
+ * -- a half-translated ordered list, read in order, is worse than a wholly
+ * English one.
+ */
+export type DeepPartial<T> = {
+  [K in keyof T]?: T[K] extends string
+    ? string
+    : T[K] extends readonly unknown[]
+      ? T[K]
+      : DeepPartial<T[K]>;
+};
+
+export const LANGUAGES = ["so", "en", "sw"] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = "en";
+
+/**
+ * Each language labelled in its OWN language, never translated into the
+ * active one -- a Kiswahili reader looking for their language should find
+ * "Kiswahili" whatever the interface currently says. Deliberately a module
+ * constant rather than a per-dictionary field for that reason.
+ */
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  en: "English",
+  so: "Soomaali",
+  sw: "Kiswahili",
+};
+
+/**
+ * BCP 47 tag per language, for Intl and for <html lang>. "sw-KE" rather than
+ * bare "sw" per the regional convention the consortium uses (KEMRI/Makerere
+ * audience). Every Intl call in lib/i18n/formatDate.ts also pins an explicit
+ * timeZone -- see the React #418 note there; a new locale is exactly where
+ * an unpinned zone would reintroduce that hydration mismatch.
+ */
+export const INTL_LOCALE: Record<Language, string> = {
+  en: "en",
+  so: "so",
+  sw: "sw-KE",
+};
+
+/**
+ * Languages that DATABASE content is actually stored in. Advisories,
+ * outlooks and region names carry only name_so/name_en columns -- there is no
+ * Swahili column and no live translation, by explicit instruction. A
+ * Kiswahili interface therefore shows that content in English. Where the
+ * content is AI-GENERATED, the page additionally shows
+ * Dictionary.aiContentEnglishNote so the reader knows why it is not in their
+ * language, rather than silently getting English.
+ */
+export type ContentLanguage = "so" | "en";
+export function contentLanguage(lang: Language): ContentLanguage {
+  return lang === "so" ? "so" : "en";
+}
+
+/** True when the interface language has no stored content of its own, so any DB/AI text on the page is English. */
+export function showsEnglishContentNote(lang: Language): boolean {
+  return lang === "sw";
+}
 
 export type Dictionary = {
   appName: string;
   tagline: string;
-  languageToggle: { so: string; en: string };
+  /** Accessible name for the language selector. The option labels themselves come from LANGUAGE_LABELS, not from here. */
+  languageToggle: { controlLabel: string };
+  /** Shown beside AI-generated text (hazard reasoning, advisories, outlooks) when the interface language has none of its own -- see showsEnglishContentNote. */
+  aiContentEnglishNote: string;
   map: {
     legendTitle: string;
     legendWhoLink: string;
@@ -564,7 +628,8 @@ const so: Dictionary = {
   appName: "Degdeg",
   // TODO(so): translator review -- new positioning line, replaces the Somali-Region-only tagline.
   tagline: "Ogeysiis hore ee caafimaadka-cimilada ee Bariga iyo Koonfurta Afrika",
-  languageToggle: { so: "Soomaali", en: "Ingiriisi" },
+  languageToggle: { controlLabel: "Dooro luqadda" },
+  aiContentEnglishNote: "Qoraalkan waxaa soo saaray AI, waxaana lagu soo bandhigay Ingiriisi.",
   map: {
     legendTitle: "Heerka Khatarta",
     legendWhoLink: "Heerar la jaanqaadi kara WHO",
@@ -1101,7 +1166,8 @@ const so: Dictionary = {
 const en: Dictionary = {
   appName: "Degdeg",
   tagline: "Climate–health early warning for Eastern and Southern Africa",
-  languageToggle: { so: "Somali", en: "English" },
+  languageToggle: { controlLabel: "Choose language" },
+  aiContentEnglishNote: "This text is AI-generated and is shown in English.",
   map: {
     legendTitle: "Hazard Level",
     legendWhoLink: "WHO-compatible alert levels",
@@ -1630,4 +1696,10 @@ const en: Dictionary = {
   },
 };
 
-export const dictionaries: Record<Language, Dictionary> = { so, en };
+/** Kiswahili is a partial, machine-drafted locale -- untranslated leaves resolve to English. See lib/i18n/dictionaries.sw.ts. */
+const sw: Dictionary = mergeWithEnglishFallback(en, swOverrides);
+
+export const dictionaries: Record<Language, Dictionary> = { so, en, sw };
+
+/** English baseline, exported for the coverage test and the reviewer hand-off list only. */
+export const EN_DICTIONARY = en;

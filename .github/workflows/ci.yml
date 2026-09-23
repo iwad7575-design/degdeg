@@ -1,0 +1,44 @@
+name: CI
+
+# Typecheck, lint and tests on every push and pull request. The existing
+# workflows in this directory are scheduled data-ingestion jobs, not CI --
+# before this, nothing ran the test suite automatically.
+#
+# The i18n key-parity and locale-coverage checks (lib/i18n/coverage.test.ts)
+# run as part of the suite: they fail if English, Somali or Kiswahili
+# resolves a different set of keys from the others, if any resolved string is
+# blank or a raw key path, or if a public-interface key loses its Kiswahili
+# draft. A missing translation is then a build failure rather than something
+# a reviewer discovers on the live site.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# A newer push supersedes an in-flight run on the same ref.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx next lint
+
+      - name: Tests (includes i18n key parity and Kiswahili coverage)
+        run: npm test

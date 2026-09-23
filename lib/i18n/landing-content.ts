@@ -1,4 +1,6 @@
 import type { Language } from "./dictionaries";
+import { mergeWithEnglishFallback } from "./fallback";
+import { swLandingOverrides } from "./landing-content.sw";
 
 export type LandingContent = {
   badge: string;
@@ -464,4 +466,10 @@ const en: LandingContent = {
   },
 };
 
-export const landingContent: Record<Language, LandingContent> = { so, en };
+/** Kiswahili is a partial, machine-drafted locale -- untranslated leaves resolve to English. See lib/i18n/landing-content.sw.ts. */
+const sw: LandingContent = mergeWithEnglishFallback(en, swLandingOverrides);
+
+export const landingContent: Record<Language, LandingContent> = { so, en, sw };
+
+/** English baseline, exported for the coverage test and the reviewer hand-off list only. */
+export const EN_LANDING = en;

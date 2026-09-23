@@ -2,9 +2,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, CheckCircle2, FileQuestion, ShieldCheck, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { dictionaries, type Language } from "@/lib/i18n/dictionaries";
+import {
+  contentLanguage,
+  DEFAULT_LANGUAGE,
+  dictionaries,
+  LANGUAGE_LABELS,
+  LANGUAGES,
+  showsEnglishContentNote,
+  type Language,
+} from "@/lib/i18n/dictionaries";
+
+function resolveLang(param: string | undefined): Language {
+  return (LANGUAGES as readonly string[]).includes(param ?? "") ? (param as Language) : DEFAULT_LANGUAGE;
+}
 import { formatLongDate } from "@/lib/i18n/formatDate";
 import { LEVEL_BADGE_CLASSES, HAZARD_LEVELS } from "@/lib/hazard-levels";
+import { HtmlLang } from "@/components/i18n/HtmlLang";
 import { NotConfigured } from "@/components/NotConfigured";
 import { PrintButton } from "@/components/advisories/PrintButton";
 import type { OutlookOutput, GenerateOutlookInput } from "@/lib/ai/outlook";
@@ -41,7 +54,7 @@ export default async function PublicOutlookPage({
   // Somali. (app/a/[id], the per-advisory delivery page, deliberately still
   // defaults to Somali -- that one is sent TO health workers, not to
   // reviewers.)
-  const lang: Language = langParam === "so" ? "so" : "en";
+  const lang: Language = resolveLang(langParam);
   const supabase = await createClient();
 
   // Anon RLS only returns this row if published_at is not null (see the
@@ -67,10 +80,10 @@ export default async function PublicOutlookPage({
 
   const facts = outlook.facts;
   const publishedDate = formatLongDate(outlook.published_at, lang);
-  const otherLang: Language = lang === "so" ? "en" : "so";
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 p-4 sm:p-6 print:p-0">
+      <HtmlLang lang={lang} />
       <header className="flex items-center justify-between gap-3 print:hidden">
         <Link href="/" className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <span className="font-heading text-base font-semibold text-foreground">{t.appName}</span>
@@ -80,9 +93,19 @@ export default async function PublicOutlookPage({
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <Link href={`/o/${outlook.id}?lang=${otherLang}`} className="rounded-sm text-xs font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {t.publicAdvisory.switchLanguage}
-          </Link>
+          {/* One link per other language, each in its own language -- see
+              app/outlooks/page.tsx for why a two-way toggle no longer works. */}
+          <nav aria-label={t.languageToggle.controlLabel} className="flex items-center gap-2">
+            {LANGUAGES.filter((option) => option !== lang).map((option) => (
+              <Link
+                key={option}
+                href={`/o/${outlook.id}?lang=${option}`}
+                className="rounded-sm text-xs font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {LANGUAGE_LABELS[option]}
+              </Link>
+            ))}
+          </nav>
           <PrintButton label={t.publicOutlook.printLabel} />
         </div>
       </header>
@@ -107,7 +130,11 @@ export default async function PublicOutlookPage({
         </div>
 
         <div className="flex flex-col gap-4 px-5 py-5">
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">{outlook.content.memo[lang]}</p>
+          {/* Same stored-content caveat as the listing page. */}
+          {showsEnglishContentNote(lang) && (
+            <p className="mb-2 text-xs text-muted-foreground italic print:hidden">{t.aiContentEnglishNote}</p>
+          )}
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">{outlook.content.memo[contentLanguage(lang)]}</p>
 
           {facts.methodChangeCaveats.length > 0 && (
             <div className="flex flex-col gap-1 rounded-lg border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs text-yellow-900 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-300">

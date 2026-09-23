@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrainCircuit, CircleAlert, Square } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { showsEnglishContentNote } from "@/lib/i18n/dictionaries";
 import { formatLongDate, formatDateTime } from "@/lib/i18n/formatDate";
 import { classifyOutcome } from "@/lib/ai/validators";
 import { hasRole, type CurrentUser } from "@/lib/auth/types";
@@ -391,6 +392,14 @@ export function RegionPanel({
                 <BrainCircuit className="h-3.5 w-3.5" aria-hidden />
                 {t.panel.aiReasoningLabel}
               </p>
+              {/* hazard_states.reasoning is stored only in Somali and
+                  English -- there is no Kiswahili column and no live
+                  translation, by instruction. A Kiswahili reader gets the
+                  English text and is told why, rather than silently
+                  receiving a language they did not pick. */}
+              {showsEnglishContentNote(lang) && (
+                <p className="text-[11px] text-muted-foreground italic">{t.aiContentEnglishNote}</p>
+              )}
               {hazardStates.map((h) => {
                 // Attribution shown per licence terms (CC BY 4.0) wherever
                 // a non-open-meteo source actually informed this specific

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, FileEdit } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
+import { showsEnglishContentNote } from "@/lib/i18n/dictionaries";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
 import { Button } from "@/components/ui/button";
@@ -228,6 +229,12 @@ function OutlookDetail({ outlook, user, onApproved }: { outlook: WeeklyOutlookRo
             ))}
           </ul>
           <p className="text-[11px] text-muted-foreground italic">{t.outlook.uncertaintyNote}</p>
+          {/* The bulletin narrative is AI-generated and stored in Somali and
+              English only -- there is no Kiswahili column and no live
+              translation, by instruction. See RegionPanel for the same note. */}
+          {showsEnglishContentNote(lang) && (
+            <p className="text-[11px] text-muted-foreground italic">{t.aiContentEnglishNote}</p>
+          )}
         </CardContent>
       </Card>
 

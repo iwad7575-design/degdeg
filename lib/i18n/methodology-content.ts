@@ -398,4 +398,14 @@ const en: MethodologyContent = {
   frameworksCtaLabel: "See the international frameworks that guide Degdeg",
 };
 
-export const methodologyContent: Record<Language, MethodologyContent> = { so, en };
+/**
+ * Kiswahili: English throughout, deliberately. The methodology page is a
+ * long technical annex written for due-diligence readers; it was not in the
+ * Kiswahili scope, and an unreviewed machine draft of it would be a
+ * liability rather than an aid. MethodologyPage shows an explicit
+ * English-content notice when the interface language is Kiswahili, so the
+ * reader is told rather than left to wonder.
+ */
+const sw: MethodologyContent = en;
+
+export const methodologyContent: Record<Language, MethodologyContent> = { so, en, sw };

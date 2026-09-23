@@ -5,6 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { formatDateTime } from "@/lib/i18n/formatDate";
+import type { Language } from "@/lib/i18n/dictionaries";
 import { hasRole, type CurrentUser } from "@/lib/auth/types";
 import { LanguageToggle } from "./LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
@@ -28,7 +29,7 @@ type WoredaFeatureCollection = GeoJSON.FeatureCollection<
 >;
 
 /** Null-safe wrapper over lib/i18n/formatDate.ts's shared formatDateTime -- see that function's doc comment for the hydration-mismatch reasoning behind pinning timeZone: "UTC". Extracted there so RegionPanel.tsx's "Forecast as of" line reuses the exact same formatting, not a near-duplicate. */
-function formatDataAsOf(iso: string | null, lang: "so" | "en", template: string): string | null {
+function formatDataAsOf(iso: string | null, lang: Language, template: string): string | null {
   if (!iso) return null;
   return formatDateTime(iso, lang, template);
 }

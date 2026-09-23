@@ -302,4 +302,22 @@ const en: FrameworksContent = {
   methodologyCtaLabel: "See the Methodology page for the technical detail",
 };
 
-export const frameworksContent: Record<Language, FrameworksContent> = { so, en };
+/**
+ * Kiswahili: page CHROME only. The per-framework alignment bullets below are
+ * dense policy prose stating exactly what Degdeg does and does NOT claim
+ * about certification and endorsement -- a machine draft of that, presented
+ * as finished copy, could misstate a legal relationship, so those sections
+ * stay in English and FrameworksPage shows aiContentEnglishNote-style
+ * notice via englishBodyNote. Out of the Kiswahili scope by design, not by
+ * omission.
+ */
+const sw: FrameworksContent = {
+  ...en,
+  title: "Mifumo na Viwango",
+  intro: [
+    "Maamuzi ya usanifu wa Degdeg yanaongozwa na, na yameundwa kwa kuoanishwa na, mifumo kadhaa ya kimataifa ya tahadhari ya mapema, msaada wa maamuzi ya tabianchi-afya, na kupunguza hatari za maafa. Ukurasa huu unaeleza wazi maana ya uoanishaji huo kiutendaji — na, kwa umuhimu sawa, kisichokuwa: Degdeg haijathibitishwa, haijaidhinishwa, haijasajiliwa, wala haina ushirikiano rasmi na taasisi yoyote iliyo hapa chini, na haitumii mbinu zao zozote za kutoa alama.",
+    "Kwa maelezo ya kina ya kiufundi kuhusu jinsi mtiririko wa AI unavyothibitishwa na kukaguliwa, tazama ukurasa wa Mbinu.",
+  ],
+};
+
+export const frameworksContent: Record<Language, FrameworksContent> = { so, en, sw };

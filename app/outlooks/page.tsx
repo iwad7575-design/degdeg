@@ -3,8 +3,21 @@ import Link from "next/link";
 import { ArrowLeft, CalendarDays, FileQuestion, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { dictionaries, type Language } from "@/lib/i18n/dictionaries";
+import {
+  contentLanguage,
+  DEFAULT_LANGUAGE,
+  dictionaries,
+  LANGUAGE_LABELS,
+  LANGUAGES,
+  showsEnglishContentNote,
+  type Language,
+} from "@/lib/i18n/dictionaries";
+
+function resolveLang(param: string | undefined): Language {
+  return (LANGUAGES as readonly string[]).includes(param ?? "") ? (param as Language) : DEFAULT_LANGUAGE;
+}
 import { formatLongDate } from "@/lib/i18n/formatDate";
+import { HtmlLang } from "@/components/i18n/HtmlLang";
 import { NotConfigured } from "@/components/NotConfigured";
 import type { OutlookOutput } from "@/lib/ai/outlook";
 
@@ -48,8 +61,7 @@ export default async function PublicOutlooksPage({
   }
 
   const { lang: langParam } = await searchParams;
-  const lang: Language = langParam === "so" ? "so" : "en";
-  const otherLang: Language = lang === "so" ? "en" : "so";
+  const lang: Language = resolveLang(langParam);
   const t = dictionaries[lang];
 
   const supabase = await createClient();
@@ -84,6 +96,7 @@ export default async function PublicOutlooksPage({
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 p-4 sm:p-6">
+      <HtmlLang lang={lang} />
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <Link
@@ -101,12 +114,22 @@ export default async function PublicOutlooksPage({
             </span>
           </Link>
         </div>
-        <Link
-          href={`/outlooks?lang=${otherLang}`}
-          className="rounded-sm text-xs font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {lang === "so" ? "English" : "Soomaali"}
-        </Link>
+        {/* Server-rendered page, so the language lives in the URL rather
+            than in the client LanguageProvider's localStorage. Every
+            language gets its own link, each labelled in its own language --
+            a two-way "switch to the other one" toggle stops working the
+            moment there are three. */}
+        <nav aria-label={t.languageToggle.controlLabel} className="flex items-center gap-2">
+          {LANGUAGES.filter((option) => option !== lang).map((option) => (
+            <Link
+              key={option}
+              href={`/outlooks?lang=${option}`}
+              className="rounded-sm text-xs font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {LANGUAGE_LABELS[option]}
+            </Link>
+          ))}
+        </nav>
       </header>
 
       <div className="flex flex-col gap-1">
@@ -116,6 +139,12 @@ export default async function PublicOutlooksPage({
           <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{t.publicOutlooks.scopeBadge}</span>
         </div>
         <p className="text-sm text-muted-foreground">{t.publicOutlooks.subtitle}</p>
+        {/* Bulletin summaries below are AI-generated and stored in Somali and
+            English only -- there is no Kiswahili column and no live
+            translation, by instruction. */}
+        {showsEnglishContentNote(lang) && (
+          <p className="text-xs text-muted-foreground italic">{t.aiContentEnglishNote}</p>
+        )}
       </div>
 
       {rows.length === 0 ? (
@@ -149,7 +178,7 @@ export default async function PublicOutlooksPage({
                   </span>
                 </div>
 
-                <p className="text-sm leading-relaxed text-foreground">{summarize(row.content.whatsapp[lang])}</p>
+                <p className="text-sm leading-relaxed text-foreground">{summarize(row.content.whatsapp[contentLanguage(lang)])}</p>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
                   <span>{roleLabel ? t.publicOutlooks.approvedByRoleTemplate.replace("{role}", roleLabel) : null}</span>

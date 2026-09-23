@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
+import { showsEnglishContentNote } from "@/lib/i18n/dictionaries";
 import { methodologyContent } from "@/lib/i18n/methodology-content";
 
 function MethodologyContentView() {
@@ -35,6 +36,15 @@ function MethodologyContentView() {
             </p>
           ))}
         </div>
+        {/* The methodology annex is a long technical document written for
+            due-diligence readers. It was out of the Kiswahili scope, so a
+            Kiswahili reader gets it in English and is told so rather than
+            being left to wonder why. */}
+        {showsEnglishContentNote(lang) && (
+          <p className="mt-4 rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            {t.aiContentEnglishNote}
+          </p>
+        )}
 
         <section className="mt-6 flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4">
           <div>

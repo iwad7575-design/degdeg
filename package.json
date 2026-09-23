@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "i18n:review-list": "tsx scripts/i18n-review-list.ts",
     "seed:regions": "tsx --env-file=.env.local scripts/seed-regions.ts",
     "ingest:docs": "tsx --conditions=react-server --env-file=.env.local scripts/ingest-docs.ts",
     "seed:demo": "tsx --conditions=react-server --env-file=.env.local scripts/seed-demo.ts",

@@ -1,4 +1,4 @@
-import type { Language } from "./dictionaries";
+import { INTL_LOCALE, type Language } from "./dictionaries";
 
 /**
  * Long-form date ("1 June 2026" / "Juun 1, 2026"), used wherever a data
@@ -11,7 +11,7 @@ import type { Language } from "./dictionaries";
  * timezone offset.
  */
 export function formatLongDate(isoDate: string, lang: Language): string {
-  return new Intl.DateTimeFormat(lang === "so" ? "so" : "en", {
+  return new Intl.DateTimeFormat(INTL_LOCALE[lang], {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -37,9 +37,15 @@ export function formatLongDate(isoDate: string, lang: Language): string {
  * regardless of where it runs; `timeZoneName: "short"` spells that out in
  * the string itself instead of leaving the reader to guess which zone the
  * label means.
+ *
+ * Both formatters here take their locale from INTL_LOCALE and both pin
+ * timeZone. Adding a locale is exactly where an unpinned zone would
+ * reintroduce #418 -- a new locale changes the rendered string's shape, so
+ * the resulting mismatch reads like a translation bug rather than a timezone
+ * one. Every Intl call in this file must keep an explicit timeZone.
  */
 export function formatDateTime(iso: string, lang: Language, template: string): string {
-  const formatted = new Date(iso).toLocaleString(lang === "so" ? "so" : "en", {
+  const formatted = new Date(iso).toLocaleString(INTL_LOCALE[lang], {
     month: "short",
     day: "numeric",
     hour: "numeric",
