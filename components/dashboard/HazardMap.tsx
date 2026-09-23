@@ -188,6 +188,21 @@ function woredaLayerFilter(country: CountryFilter): ExpressionSpecification {
 const INTERACTIVE_FILL_LAYERS = ["woreda-fill", "pending-fill"] as const;
 
 /**
+ * Whether the hover tooltip should say "rules pending" instead of showing
+ * hazard levels. True only where BOTH facts hold: the region's rules aren't
+ * live, and the active layer is one the rules produce. The operational
+ * fallback ("No usable data", i.e. there should be a level here and there
+ * isn't) is the wrong sentence for these regions -- they have real readings;
+ * what they lack is agreed rules. On a measurement layer the distinction is
+ * irrelevant, since the reading shown there is genuinely theirs, so the
+ * ordinary tooltip stands. Ethiopian woredas never satisfy this and keep
+ * "No usable data" wherever it truly applies.
+ */
+function showsRulesPending(props: WoredaProperties, activeLayer: MapLayerId): boolean {
+  return props.rulesStatus === "pending_codesign" && isRuleDrivenLayer(activeLayer);
+}
+
+/**
  * 8x8 diagonal-stripe pattern, generated at runtime (no static asset
  * needed) for the pending-co-design hatch overlay. Near-white, not the
  * original dark zinc-700 -- against the fill this now sits on
@@ -234,7 +249,7 @@ export function HazardMap({
   /** Country selector's current value (CountrySelector). Defaults to "all" -- every loaded region, no filter. Filters the existing MapLibre source/layers client-side and refits bounds; never re-fetches `data` (see the country-switch effect below). */
   country?: CountryFilter;
 }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const mapLoadedRef = useRef(false);
@@ -602,6 +617,12 @@ export function HazardMap({
         >
           <p className="font-heading text-sm font-semibold">
             {lang === "so" ? hover.props.name_so : hover.props.name_en}
+            {showsRulesPending(hover.props, activeLayer) && (
+              <span className="font-sans text-xs font-normal text-muted-foreground">
+                {" · "}
+                {t.map.unitNameByCountry[hover.props.countryIso3] ?? t.map.unitNameFallback}
+              </span>
+            )}
           </p>
           <HoverBody props={hover.props} activeLayer={activeLayer} />
         </div>
@@ -619,6 +640,29 @@ export function HazardMap({
  */
 function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLayer: MapLayerId }) {
   const { t } = useLanguage();
+
+  // Checked before the hazard-level rows below, which would otherwise print
+  // the operational "No usable data" fallback twice over -- see
+  // showsRulesPending. Reuses the legend's own pendingCodesignLabel so the
+  // tooltip and the legend swatch can never drift apart.
+  if (showsRulesPending(props, activeLayer)) {
+    const rainfall = formatSignedPercent(props.chirpsAnomalyPct);
+    return (
+      <>
+        <p className="text-muted-foreground">{t.mapLayers.pendingCodesignLabel}</p>
+        {/* One real reading alongside it, so the tooltip shows these regions
+            do have data -- labelled, unlike the rainfall layer's own bare
+            "+34%", because here the active layer is a hazard layer and an
+            unlabelled percentage would be ambiguous. */}
+        {rainfall.kind === "value" && (
+          <p>
+            {t.mapLayers.layerNames.rainfall_anomaly} {rainfall.text}
+            {t.mapLayers.unitsShort.rainfallAnomaly}
+          </p>
+        )}
+      </>
+    );
+  }
 
   if (activeLayer === "risk" || activeLayer === "drought" || activeLayer === "flood") {
     return (

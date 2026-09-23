@@ -13,6 +13,18 @@ export type Dictionary = {
     noData: string;
     /** "{time}" is replaced with a formatted relative/absolute timestamp. */
     dataAsOfTemplate: string;
+    /**
+     * The BARE unit noun per regions.country_iso3, for the hover tooltip's
+     * "<Name> · <unit>" line. Deliberately a separate map from
+     * panel.titleByCountry rather than that phrase with " Detail" stripped
+     * off: Somali inflects the noun between the two positions (standalone
+     * "Degmo" vs. genitive "Degmada" inside "Faahfaahinta Degmada"), so each
+     * language needs both forms written out, not one derived from the other.
+     * Same country-not-level keying rationale as panel.titleByCountry.
+     */
+    unitNameByCountry: Record<string, string>;
+    /** Used for any country_iso3 with no entry in unitNameByCountry -- generic, never "Woreda". */
+    unitNameFallback: string;
   };
   /** Section N, Phases 5-6: the seven-layer map control + per-layer legends. */
   mapLayers: {
@@ -552,6 +564,13 @@ const so: Dictionary = {
     loading: "Khariidadda ayaa soo shubanaysa...",
     noData: "Xog la isticmaali karo lama helin",
     dataAsOfTemplate: "Xogta waa ilaa {time}",
+    unitNameByCountry: {
+      ETH: "Degmo",
+      KEN: "Gobol",
+      UGA: "Degmo",
+      ZAF: "Degmada Maamulka",
+    },
+    unitNameFallback: "Deegaan",
   },
   mapLayers: {
     controlLabel: "Lakabka Khariidadda",
@@ -1074,6 +1093,13 @@ const en: Dictionary = {
     loading: "Loading map...",
     noData: "No usable data",
     dataAsOfTemplate: "Data as of {time}",
+    unitNameByCountry: {
+      ETH: "Woreda",
+      KEN: "County",
+      UGA: "District",
+      ZAF: "District Municipality",
+    },
+    unitNameFallback: "Region",
   },
   mapLayers: {
     controlLabel: "Map Layer",
