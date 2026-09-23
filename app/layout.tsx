@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.degdegai.com"),
   title: "Degdeg — Climate–Health Early Warning for Eastern and Southern Africa",
   description:
-    "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with partner districts live in Kenya, Uganda and South Africa.",
+    "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with pilot districts live in Kenya, Uganda and South Africa.",
   icons: {
     // Setting this object at all suppresses Next.js's automatic
     // app/icon.svg file-convention detection (it replaces, not merges) --
@@ -42,14 +42,14 @@ export const metadata: Metadata = {
     siteName: "Degdeg",
     title: "Degdeg — Climate–Health Early Warning for Eastern and Southern Africa",
     description:
-      "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with partner districts live in Kenya, Uganda and South Africa.",
+      "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with pilot districts live in Kenya, Uganda and South Africa.",
     url: "https://www.degdegai.com",
   },
   twitter: {
     card: "summary_large_image",
     title: "Degdeg — Climate–Health Early Warning for Eastern and Southern Africa",
     description:
-      "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with partner districts live in Kenya, Uganda and South Africa.",
+      "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with pilot districts live in Kenya, Uganda and South Africa.",
   },
 };
 

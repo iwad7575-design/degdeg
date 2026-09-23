@@ -1,6 +1,6 @@
 /**
  * Prints the Kiswahili draft as a flat, reviewable table for hand-off to a
- * native speaker at KEMRI or Makerere.
+ * native speaker.
  *
  * Every Kiswahili row is MACHINE-DRAFTED AND UNREVIEWED. The point of this
  * script is that the reviewer gets an exact, generated list rather than

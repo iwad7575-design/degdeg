@@ -33,8 +33,7 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
 
 /**
  * BCP 47 tag per language, for Intl and for <html lang>. "sw-KE" rather than
- * bare "sw" per the regional convention the consortium uses (KEMRI/Makerere
- * audience). Every Intl call in lib/i18n/formatDate.ts also pins an explicit
+ * bare "sw" per the regional convention for an East African audience. Every Intl call in lib/i18n/formatDate.ts also pins an explicit
  * timeZone -- see the React #418 note there; a new locale is exactly where
  * an unpinned zone would reintroduce that hydration mismatch.
  */
@@ -167,8 +166,8 @@ export type Dictionary = {
   };
   panel: {
     /**
-     * Panel subtitle, keyed by regions.country_iso3 -- each consortium
-     * country's own term for the administrative unit these regions actually
+     * Panel subtitle, keyed by regions.country_iso3 -- each country's own
+     * term for the administrative unit these regions actually
      * are (Ethiopia woreda, Kenya county, Uganda district, South Africa
      * district municipality), rather than calling every one of them a
      * woreda.
@@ -1063,7 +1062,7 @@ const so: Dictionary = {
     // TODO(so): translator review -- new string.
     scopeBadge: "Gobolka Soomaalida, Itoobiya",
     // TODO(so): translator review -- rewritten to state the Ethiopia-only scope outright.
-    subtitle: "Sokeeye toddobaadle oo Gobolka Soomaalida ee Itoobiya, oo lagu salaynayo xogta la diiwaangeliyay. Degmooyinka iskaashiga ee Kenya, Uganda iyo Koonfur Afrika kuma jiraan — xeerarkoodu weli way qorshaynayaan.",
+    subtitle: "Sokeeye toddobaadle oo Gobolka Soomaalida ee Itoobiya, oo lagu salaynayo xogta la diiwaangeliyay. Degmooyinka tijaabada ah ee Kenya, Uganda iyo Koonfur Afrika kuma jiraan — xeerarkoodu weli way qorshaynayaan.",
     generate: "Samee sokeeyaha toddobaadkan",
     generating: "Waa la samaynayaa...",
     alreadyExists: "Sokeeyaha muddadan horeba loo sameeyay — waxaa hoos ku muuqda.",
@@ -1118,7 +1117,7 @@ const so: Dictionary = {
     // TODO(so): translator review -- new string.
     scopeBadge: "Gobolka Soomaalida, Itoobiya",
     // TODO(so): translator review -- rewritten to state the Ethiopia-only scope outright.
-    subtitle: "Warbixinno la daabacay oo koobaya xaalada khatarta caafimaad-cimilada ee Gobolka Soomaalida ee Itoobiya. Degmooyinka iskaashiga ee Kenya, Uganda iyo Koonfur Afrika kuma jiraan.",
+    subtitle: "Warbixinno la daabacay oo koobaya xaalada khatarta caafimaad-cimilada ee Gobolka Soomaalida ee Itoobiya. Degmooyinka tijaabada ah ee Kenya, Uganda iyo Koonfur Afrika kuma jiraan.",
     emptyTitle: "Wali lama daabicin sokeeye",
     emptyBody: "Sokeeyaha koowaad ee la ansixiyo ayaa halkan ka soo muuqan doona.",
     periodTemplate: "{start} ilaa {end}",
@@ -1598,7 +1597,7 @@ const en: Dictionary = {
   outlook: {
     title: "Weekly Climate-Health Outlook",
     scopeBadge: "Ethiopia's Somali Region",
-    subtitle: "A weekly bulletin for Ethiopia's Somali Region, from data already on record. Partner districts in Kenya, Uganda and South Africa are not included — their hazard rules are still in national co-design.",
+    subtitle: "A weekly bulletin for Ethiopia's Somali Region, from data already on record. Pilot districts in Kenya, Uganda and South Africa are not included — their hazard rules are still in national co-design.",
     generate: "Generate this week's outlook",
     generating: "Generating...",
     alreadyExists: "This week's outlook has already been generated — shown below.",
@@ -1651,7 +1650,7 @@ const en: Dictionary = {
   publicOutlooks: {
     title: "Weekly Climate-Health Outlooks",
     scopeBadge: "Ethiopia's Somali Region",
-    subtitle: "Published bulletins summarizing the climate-health risk picture across Ethiopia's Somali Region. Partner districts in Kenya, Uganda and South Africa are not included.",
+    subtitle: "Published bulletins summarizing the climate-health risk picture across Ethiopia's Somali Region. Pilot districts in Kenya, Uganda and South Africa are not included.",
     emptyTitle: "No outlooks published yet",
     emptyBody: "The first approved bulletin will appear here.",
     periodTemplate: "{start} to {end}",

@@ -421,34 +421,6 @@ function LandingContent({
           </section>
         )}
 
-        {/* Consortium -- text only. No partner logos: those need the files
-            and written consent from each institution, and a borrowed mark
-            would imply an endorsement this copy deliberately does not
-            claim (same reasoning as the guided-by strip below). */}
-        <section className="border-b border-border px-4 py-12">
-          <div className="mx-auto max-w-5xl">
-            <h3 className="text-xl font-semibold text-foreground">{c.consortium.title}</h3>
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{c.consortium.intro}</p>
-            <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-              {c.consortium.members.map((member) => (
-                <li
-                  key={member.institution}
-                  className="flex items-start gap-2.5 rounded-lg border border-border bg-card px-3.5 py-3 shadow-sm"
-                >
-                  <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">{member.institution}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {member.country}
-                      {member.isLead ? ` · ${c.consortium.leadLabel}` : ""}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
         {/* Audience */}
         <section className="px-4 py-12">
           <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">

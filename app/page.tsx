@@ -8,7 +8,7 @@ import type { CountryCoverage } from "@/components/landing/LandingPage";
 export const metadata = {
   title: "Degdeg — Climate–Health Early Warning for Eastern and Southern Africa",
   description:
-    "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with partner districts live in Kenya, Uganda and South Africa. Developed by the AHRI AI Innovation Lab.",
+    "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with pilot districts live in Kenya, Uganda and South Africa. Developed by the AHRI AI Innovation Lab.",
 };
 
 type RegionGeoJsonRow = {
@@ -20,13 +20,13 @@ type RegionGeoJsonRow = {
   geom: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
 };
 
-/** Leaf administrative levels across all four countries -- ETH's admin3 woredas plus the partner countries' admin1/admin2 units. Same filter the dashboard uses. */
+/** Leaf administrative levels across all four countries -- ETH's admin3 woredas plus the pilot countries' admin1/admin2 units. Same filter the dashboard uses. */
 const LEAF_LEVELS = ["woreda", "admin1", "admin2"] as const;
 
 /**
  * Names are listed on the coverage card only when there are few enough to
  * read at a glance; past this, the card shows the count instead. Ethiopia's
- * 100 woredas obviously exceed it; the partner countries' two districts each
+ * 100 woredas obviously exceed it; the pilot countries' two districts each
  * do not, which is exactly the distinction a reviewer wants to see.
  */
 const MAX_NAMED_DISTRICTS = 4;
@@ -78,7 +78,7 @@ export default async function HomePage() {
       // so this landing-page-only pass can't regress the dashboard -- the
       // underlying reads are the same public views, just re-fetched here.
       // All four countries, not just ETH's woredas -- the hero preview opens
-      // on the "All" view, so it has to actually hold the partner districts,
+      // on the "All" view, so it has to actually hold the pilot districts,
       // and the coverage cards below are counted from this same read rather
       // than from any hardcoded figure.
       const [{ data: regions }, { data: hazardStates }, { data: latest }] = await Promise.all([
@@ -166,7 +166,7 @@ export default async function HomePage() {
               zone_so: null,
               zone_en: null,
               // Carried through from the row, not assumed: the preview now
-              // covers all four countries, so the partner districts have to
+              // covers all four countries, so the pilot districts have to
               // arrive as pending_codesign or HazardMap would paint them as
               // operational regions with no hazard level.
               countryIso3: region.country_iso3,

@@ -83,19 +83,6 @@ export type LandingContent = {
     /** Column/line label above the unit noun (Woreda / County / District / District Municipality). */
     unitLabel: string;
   };
-  /**
-   * Partner institutions, as TEXT ONLY. No logos here by explicit
-   * instruction: partner marks need the files and written consent from each
-   * institution first, and a borrowed logo misrepresents an endorsement the
-   * copy is careful not to claim.
-   */
-  consortium: {
-    title: string;
-    intro: string;
-    /** Suffix marking the lead institution. */
-    leadLabel: string;
-    members: { institution: string; country: string; isLead?: boolean }[];
-  };
   /** Institutional-backing band near the footer -- who develops Degdeg and why that's credible. */
   backedByLabel: string;
   backedByText: string;
@@ -124,7 +111,7 @@ const so: LandingContent = {
   frameworkKicker: "Waxaa loo naqshadeeyay iyadoo la jaanqaadi karo hindisaha Qaramada Midoobay ee Early Warnings for All",
   // TODO(so): translator review -- new status line. Must not imply hazard levels outside Itoobiya.
   scopeLine:
-    "Hawlgal ku jira Gobolka Soomaalida ee Itoobiya. Degmooyinka iskaashiga waa ka shaqeeyaan Kenya, Uganda iyo Koonfur Afrika.",
+    "Hawlgal ku jira Gobolka Soomaalida ee Itoobiya. Degmooyinka tijaabada ah waa ka shaqeeyaan Kenya, Uganda iyo Koonfur Afrika.",
   ctaDemo: "Daawo Muuqaalka Toos ah",
   ctaMethodology: "Akhri Habraaca Farsamada",
   mapPreviewCta: "Daawo Guudmarka Toos ah →",
@@ -257,32 +244,19 @@ const so: LandingContent = {
     "Degdeg waxaa loogu talagalay wadaxaajood la xisaabiyayaasha sida UNICEF, Wellcome, iyo saraakiisha Xafiiska Caafimaadka Gobolka — nidaam la xisaabtami karo, la baari karo, oo la hubin karo, ma aha bar-bar oo AI ah oo cusub.",
   backedByLabel: "Waxaa Soo Saaray",
   backedByText:
-    "Degdeg waxaa soo saaray AI Innovation Lab-ka ku hoos jira Machadka Cilmi-baarista Armauer Hansen (AHRI), oo ah machadka qaranka ee cilmi-baarista biomedical-ka ee Itoobiya. AHRI ayaa hogaaminaya CHOICE — Coalition for Health AI Innovation and Ethics, oo ah hindise ka socda Africa CDC — hoggaamiyeyaasha Machadku waxay xubin khibrad leh ka yihiin isbahaysigaas, waxayna sidoo kale xubin ka yihiin Kooxda Shaqada ee Farsamada ee Barnaamijyada AI ee Caafimaadka Qaranka ee Itoobiya. Degdeg wuxuu ku biirayaa hawlo hore u socda oo ay ka mid yihiin AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, iyo AI4GMP, iyo iskaashi caalami ah oo la leeyahay Makerere University AI Health Lab iyo MI4People.",
+    "Degdeg waxaa soo saaray AI Innovation Lab-ka ku hoos jira Machadka Cilmi-baarista Armauer Hansen (AHRI), oo ah machadka qaranka ee cilmi-baarista biomedical-ka ee Itoobiya. AHRI ayaa hogaaminaya CHOICE — Coalition for Health AI Innovation and Ethics, oo ah hindise ka socda Africa CDC — hoggaamiyeyaasha Machadku waxay xubin khibrad leh ka yihiin isbahaysigaas, waxayna sidoo kale xubin ka yihiin Kooxda Shaqada ee Farsamada ee Barnaamijyada AI ee Caafimaadka Qaranka ee Itoobiya. Degdeg wuxuu ku biirayaa hawlo hore u socda oo ay ka mid yihiin AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, iyo AI4GMP, iyo iskaashi caalami ah oo la leeyahay MI4People.",
   guidedByLabel: "Waxaa Hagaya Qaab-dhismeedyada Caalamiga ah",
   guidedByCta: "Arag dhammaan qaab-dhismeedyada →",
   // TODO(so): translator review -- entire coverage block is new.
   coverage: {
     title: "Daboolka",
     intro:
-      "Lakabyada xogta Earth Observation waa loo soo geliyaa oo la tusaa dhammaan degmooyinka hoose. Heerarka khatarta iyo ogeysiisyada waxaa kaliya la soo saaraa halka xeerarka qaranku ay ku heshiiyeen — maanta, Itoobiya.",
+      "Lakabyada xogta Earth Observation waa loo soo geliyaa oo la tusaa dhammaan degmooyinka hoose. Heerarka khatarta iyo ogeysiisyada waxaa kaliya la soo saaraa halka xeerarka qaranka lagu heshiiyay — maanta, Itoobiya.",
     statusOperational: "Hawlgal",
     statusPending: "Xogtu way shaqaynaysaa · xeerarku way qorshaynayaan",
     // TODO(so): translator review -- new string.
     districtCountTemplate: "{n} guud ahaan",
     unitLabel: "Heerka maamulka",
-  },
-  // TODO(so): translator review -- entire consortium block is new. Institution names are left untranslated on purpose.
-  consortium: {
-    title: "Iskaashiga",
-    intro:
-      "Degdeg waxaa dhisaya iskaashi afar dal ah. Hay'adaha iskaashiga ayaa si wadajir ah u qorsheeya xeerarka khatarta dalalkooda — xeer lagama hirgeliyo degmooyinka dal ka hor inta taasi dhicin.",
-    leadLabel: "Hoggaamiye",
-    members: [
-      { institution: "Armauer Hansen Research Institute", country: "Itoobiya", isLead: true },
-      { institution: "Kenya Medical Research Institute (KEMRI)", country: "Kenya" },
-      { institution: "Makerere University", country: "Uganda" },
-      { institution: "University of the Witwatersrand", country: "Koonfur Afrika" },
-    ],
   },
   footer: {
     ahriTagline: "Machadka Cilmi-baarista Armauer Hansen",
@@ -302,7 +276,7 @@ const en: LandingContent = {
     "Satellite Earth observation of current conditions, combined with climate forecasts and turned into anticipated health impacts — before a hazard becomes an emergency. Every advisory cites a protocol rule and is approved by a person before it publishes.",
   frameworkKicker: "Designed in alignment with the UN Early Warnings for All initiative",
   scopeLine:
-    "Operational in Ethiopia's Somali Region. Partner districts live in Kenya, Uganda and South Africa.",
+    "Operational in Ethiopia's Somali Region. Pilot districts live in Kenya, Uganda and South Africa.",
   ctaDemo: "View Live Demo",
   ctaMethodology: "Read Our Methodology",
   mapPreviewCta: "View live dashboard →",
@@ -363,7 +337,7 @@ const en: LandingContent = {
   ],
   weeklyOutlookTitle: "Weekly Climate-Health Outlook",
   weeklyOutlookBody:
-    "Every week, Degdeg produces a bulletin for Ethiopia's Somali Region summarizing the hazard picture, the highest-risk woredas, what changed since last week (computed from stored history, never asked of the model), and cited preparedness actions. It covers Ethiopia only, since hazard rules are not yet live in the partner countries. The bulletin is a draft until a health officer approves it.",
+    "Every week, Degdeg produces a bulletin for Ethiopia's Somali Region summarizing the hazard picture, the highest-risk woredas, what changed since last week (computed from stored history, never asked of the model), and cited preparedness actions. It covers Ethiopia only, since hazard rules are not yet live in the pilot countries. The bulletin is a draft until a health officer approves it.",
   weeklyOutlookCta: "View the Weekly Outlook →",
   problemTitle: "The Problem",
   problemIntro:
@@ -430,32 +404,20 @@ const en: LandingContent = {
   ],
   audienceTitle: "Built for Funders and Partners",
   audienceBody:
-    "Degdeg is built for a conversation with funders like UNICEF and Wellcome, and with national health authorities across the consortium — a system that is accountable, auditable, and verifiable, not just another AI demo.",
+    "Degdeg is built for a conversation with funders like UNICEF and Wellcome, and with national health authorities — a system that is accountable, auditable, and verifiable, not just another AI demo.",
   backedByLabel: "Developed By",
   backedByText:
-    "Degdeg is developed by the AI Innovation Lab at the Armauer Hansen Research Institute (AHRI), Ethiopia's national biomedical research institute. AHRI leads CHOICE — the Coalition for Health AI Innovation and Ethics, an Africa CDC initiative — and Lab leadership serves as an expert member of that coalition and sits on Ethiopia's National AI in Healthcare Programs Technical Working Group. Degdeg joins an existing portfolio that includes AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, and AI4GMP, alongside international collaborations with the Makerere University AI Health Lab and MI4People.",
+    "Degdeg is developed by the AI Innovation Lab at the Armauer Hansen Research Institute (AHRI), Ethiopia's national biomedical research institute. AHRI leads CHOICE — the Coalition for Health AI Innovation and Ethics, an Africa CDC initiative — and Lab leadership serves as an expert member of that coalition and sits on Ethiopia's National AI in Healthcare Programs Technical Working Group. Degdeg joins an existing portfolio that includes AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, and AI4GMP, alongside international collaborations with MI4People.",
   guidedByLabel: "Guided by International Frameworks",
   guidedByCta: "See all frameworks →",
   coverage: {
     title: "Coverage",
     intro:
-      "Earth-observation data layers are ingested and displayed for every district below. Hazard levels and advisories are issued only where national hazard rules have been agreed with the partner institution — today, that is Ethiopia alone.",
+      "Earth-observation data layers are ingested and displayed for every district below. Hazard levels and advisories are issued only where national hazard rules have been agreed — today, that is Ethiopia alone.",
     statusOperational: "Operational",
     statusPending: "Data live · rules in co-design",
     districtCountTemplate: "{n} in total",
     unitLabel: "Admin unit",
-  },
-  consortium: {
-    title: "Consortium",
-    intro:
-      "Degdeg is built by a four-country consortium. Partner institutions co-design the hazard rules for their own countries; no rules are applied to a country's districts before that is agreed.",
-    leadLabel: "Lead",
-    members: [
-      { institution: "Armauer Hansen Research Institute", country: "Ethiopia", isLead: true },
-      { institution: "Kenya Medical Research Institute (KEMRI)", country: "Kenya" },
-      { institution: "Makerere University", country: "Uganda" },
-      { institution: "University of the Witwatersrand", country: "South Africa" },
-    ],
   },
   footer: {
     ahriTagline: "Armauer Hansen Research Institute",

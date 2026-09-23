@@ -7,8 +7,8 @@ import type { LandingContent } from "./landing-content";
  * terminology decisions, and `npm run i18n:review-list` for the hand-off
  * table.
  *
- * Institution names, framework names and product names (AHRI, KEMRI,
- * Makerere, Wits, EW4All, WHO, WMO, CHIRPS, ICPAC, GloFAS, Open-Meteo,
+ * Institution names, framework names and product names (AHRI, EW4All,
+ * WHO, WMO, CHIRPS, ICPAC, GloFAS, Open-Meteo,
  * NDVI, HydroRIVERS, UNICEF, Wellcome, Africa CDC) are left in their
  * original form on purpose: they are proper nouns their own institutions
  * use untranslated, and localising them would make them unfindable.
@@ -21,7 +21,7 @@ export const swLandingOverrides: DeepPartial<LandingContent> = {
     "Uchunguzi wa satelaiti wa hali ilivyo sasa, ukiunganishwa na utabiri wa tabianchi na kugeuzwa kuwa athari za kiafya zinazotarajiwa — kabla hatari haijawa dharura. Kila ushauri hutaja kanuni ya itifaki na huidhinishwa na mtu kabla ya kuchapishwa.",
   frameworkKicker: "Imeundwa kwa kuoanishwa na mpango wa Umoja wa Mataifa wa Early Warnings for All",
   scopeLine:
-    "Inafanya kazi katika Eneo la Somali nchini Ethiopia. Wilaya shirika zinapatikana Kenya, Uganda na Afrika Kusini.",
+    "Inafanya kazi katika Eneo la Somali nchini Ethiopia. Wilaya za majaribio zinapatikana Kenya, Uganda na Afrika Kusini.",
   ctaDemo: "Tazama Onyesho la Moja kwa Moja",
   ctaMethodology: "Soma Mbinu Zetu",
   mapPreviewCta: "Tazama dashibodi ya moja kwa moja →",
@@ -82,7 +82,7 @@ export const swLandingOverrides: DeepPartial<LandingContent> = {
   ],
   weeklyOutlookTitle: "Mtazamo wa Kila Wiki wa Tabianchi-Afya",
   weeklyOutlookBody:
-    "Kila wiki, Degdeg hutengeneza jarida kwa Eneo la Somali nchini Ethiopia linalofupisha picha ya hatari, woreda zenye hatari kubwa zaidi, kilichobadilika tangu wiki iliyopita (kimekokotolewa kutoka kumbukumbu zilizohifadhiwa, si kuulizwa kwa modeli), na hatua za maandalizi zilizotajwa. Linahusu Ethiopia pekee, kwa kuwa kanuni za hatari bado hazijaanza kutumika katika nchi shirika. Jarida hubaki rasimu hadi afisa afya alipoidhinisha.",
+    "Kila wiki, Degdeg hutengeneza jarida kwa Eneo la Somali nchini Ethiopia linalofupisha picha ya hatari, woreda zenye hatari kubwa zaidi, kilichobadilika tangu wiki iliyopita (kimekokotolewa kutoka kumbukumbu zilizohifadhiwa, si kuulizwa kwa modeli), na hatua za maandalizi zilizotajwa. Linahusu Ethiopia pekee, kwa kuwa kanuni za hatari bado hazijaanza kutumika katika nchi za majaribio. Jarida hubaki rasimu hadi afisa afya alipoidhinisha.",
   weeklyOutlookCta: "Tazama Mtazamo wa Kila Wiki →",
   problemTitle: "Tatizo",
   problemIntro:
@@ -149,33 +149,21 @@ export const swLandingOverrides: DeepPartial<LandingContent> = {
   ],
   audienceTitle: "Imejengwa kwa Wafadhili na Washirika",
   audienceBody:
-    "Degdeg imejengwa kwa mazungumzo na wafadhili kama UNICEF na Wellcome, na na mamlaka za afya za kitaifa katika muungano wote — mfumo unaowajibika, unaoweza kukaguliwa na kuthibitishwa, si onyesho jingine tu la AI.",
+    "Degdeg imejengwa kwa mazungumzo na wafadhili kama UNICEF na Wellcome, na na mamlaka za afya za kitaifa — mfumo unaowajibika, unaoweza kukaguliwa na kuthibitishwa, si onyesho jingine tu la AI.",
   backedByLabel: "Imetengenezwa Na",
   backedByText:
-    "Degdeg imetengenezwa na AI Innovation Lab katika Armauer Hansen Research Institute (AHRI), taasisi ya kitaifa ya utafiti wa kibaolojia-tiba ya Ethiopia. AHRI inaongoza CHOICE — Coalition for Health AI Innovation and Ethics, mpango wa Africa CDC — na uongozi wa Lab ni mwanachama mtaalamu wa muungano huo na yuko katika Kikundi Kazi cha Kiufundi cha Programu za AI katika Afya cha Kitaifa cha Ethiopia. Degdeg inajiunga na kundi lililopo la AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, na AI4GMP, pamoja na ushirikiano wa kimataifa na Makerere University AI Health Lab na MI4People.",
+    "Degdeg imetengenezwa na AI Innovation Lab katika Armauer Hansen Research Institute (AHRI), taasisi ya kitaifa ya utafiti wa kibaolojia-tiba ya Ethiopia. AHRI inaongoza CHOICE — Coalition for Health AI Innovation and Ethics, mpango wa Africa CDC — na uongozi wa Lab ni mwanachama mtaalamu wa muungano huo na yuko katika Kikundi Kazi cha Kiufundi cha Programu za AI katika Afya cha Kitaifa cha Ethiopia. Degdeg inajiunga na kundi lililopo la AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, na AI4GMP, pamoja na ushirikiano wa kimataifa na MI4People.",
   guidedByLabel: "Inaongozwa na Mifumo ya Kimataifa",
   guidedByCta: "Tazama mifumo yote →",
   coverage: {
     title: "Maeneo Yanayohusika",
     intro:
-      "Tabaka za data za uchunguzi wa satelaiti huingizwa na kuonyeshwa kwa kila wilaya iliyo hapa chini. Viwango vya hatari na ushauri hutolewa tu pale ambapo kanuni za hatari za kitaifa zimekubaliwa na taasisi shirika — kwa sasa, ni Ethiopia pekee.",
+      "Tabaka za data za uchunguzi wa satelaiti huingizwa na kuonyeshwa kwa kila wilaya iliyo hapa chini. Viwango vya hatari na ushauri hutolewa tu pale ambapo kanuni za hatari za kitaifa zimekubaliwa — kwa sasa, ni Ethiopia pekee.",
     statusOperational: "Inafanya kazi",
     // Literal on purpose -- must not read as "there is no risk here".
     statusPending: "Data inapatikana · kanuni ziko kwenye ubunifu-shirikishi",
     districtCountTemplate: "{n} kwa jumla",
     unitLabel: "Ngazi ya utawala",
-  },
-  consortium: {
-    title: "Muungano",
-    intro:
-      "Degdeg imejengwa na muungano wa nchi nne. Taasisi shirika hubuni kwa pamoja kanuni za hatari za nchi zao; hakuna kanuni inayotumika kwa wilaya za nchi kabla ya hapo kukubaliwa.",
-    leadLabel: "Kiongozi",
-    members: [
-      { institution: "Armauer Hansen Research Institute", country: "Ethiopia", isLead: true },
-      { institution: "Kenya Medical Research Institute (KEMRI)", country: "Kenya" },
-      { institution: "Makerere University", country: "Uganda" },
-      { institution: "University of the Witwatersrand", country: "Afrika Kusini" },
-    ],
   },
   footer: {
     ahriTagline: "Armauer Hansen Research Institute",

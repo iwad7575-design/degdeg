@@ -44,7 +44,7 @@ function summarize(text: string): string {
 // outlook row already stores both so/en content, so there's no per-row
 // language to pick, just which one to render.
 // Defaults to English, not Somali: this is a public, linkable surface that
-// reviewers and partner institutions across four countries reach by bare
+// reviewers across four countries reach by bare
 // URL, and it matches DEFAULT_LANGUAGE for the rest of the site. Somali is
 // one click away, and every share link generated from a Somali view already
 // carries ?lang=so, so a Somali reader who was sent the link still lands in

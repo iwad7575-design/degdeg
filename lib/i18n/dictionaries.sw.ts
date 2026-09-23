@@ -6,7 +6,7 @@ import type { DeepPartial, Dictionary } from "./dictionaries";
  * EVERY string in this file is a MACHINE DRAFT and has NOT been reviewed by
  * a native speaker. It is kept as one file, separate from the Somali/English
  * pair, precisely so the whole draft can be handed to a Kiswahili reviewer
- * at KEMRI or Makerere in one piece. `npm run i18n:review-list` prints it as
+ * in one piece. `npm run i18n:review-list` prints it as
  * a flat key/English/Kiswahili table; lib/i18n/coverage.test.ts fails if an
  * in-scope namespace loses coverage.
  *
@@ -192,7 +192,7 @@ export const swOverrides: DeepPartial<Dictionary> = {
     title: "Mtazamo wa Kila Wiki wa Tabianchi-Afya",
     scopeBadge: "Eneo la Somali, Ethiopia",
     subtitle:
-      "Jarida la kila wiki kwa Eneo la Somali nchini Ethiopia, kutokana na data iliyoko kwenye kumbukumbu. Wilaya shirika za Kenya, Uganda na Afrika Kusini hazijajumuishwa — kanuni zao za hatari bado ziko kwenye ubunifu-shirikishi wa kitaifa.",
+      "Jarida la kila wiki kwa Eneo la Somali nchini Ethiopia, kutokana na data iliyoko kwenye kumbukumbu. Wilaya za majaribio za Kenya, Uganda na Afrika Kusini hazijajumuishwa — kanuni zao za hatari bado ziko kwenye ubunifu-shirikishi wa kitaifa.",
     generate: "Tengeneza mtazamo wa wiki hii",
     generating: "Inatengeneza...",
     alreadyExists: "Mtazamo wa wiki hii tayari umetengenezwa — umeonyeshwa hapa chini.",
@@ -248,7 +248,7 @@ export const swOverrides: DeepPartial<Dictionary> = {
     title: "Mitazamo ya Kila Wiki ya Tabianchi-Afya",
     scopeBadge: "Eneo la Somali, Ethiopia",
     subtitle:
-      "Majarida yaliyochapishwa yanayofupisha picha ya hatari ya tabianchi-afya katika Eneo la Somali nchini Ethiopia. Wilaya shirika za Kenya, Uganda na Afrika Kusini hazijajumuishwa.",
+      "Majarida yaliyochapishwa yanayofupisha picha ya hatari ya tabianchi-afya katika Eneo la Somali nchini Ethiopia. Wilaya za majaribio za Kenya, Uganda na Afrika Kusini hazijajumuishwa.",
     emptyTitle: "Hakuna mitazamo iliyochapishwa bado",
     emptyBody: "Jarida la kwanza litakaloidhinishwa litaonekana hapa.",
     periodTemplate: "{start} hadi {end}",
