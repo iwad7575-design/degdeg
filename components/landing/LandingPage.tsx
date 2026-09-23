@@ -13,6 +13,7 @@ import {
   Clock,
   Database,
   FileCheck2,
+  Globe2,
   Landmark,
   Layers,
   Link2,
@@ -21,6 +22,7 @@ import {
   Newspaper,
   Radar,
   Radio,
+  MapPinned,
   Satellite,
   ScrollText,
   ShieldCheck,
@@ -37,8 +39,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { landingContent } from "@/lib/i18n/landing-content";
 import { frameworksContent } from "@/lib/i18n/frameworks-content";
+import { HatchSwatch } from "@/components/dashboard/Legend";
 import type { CurrentUser } from "@/lib/auth/types";
-import type { WoredaProperties } from "@/components/dashboard/HazardMap";
+import type { CountryIso3, WoredaProperties } from "@/components/dashboard/HazardMap";
 
 const HazardMap = dynamic(() => import("@/components/dashboard/HazardMap").then((m) => m.HazardMap), {
   ssr: false,
@@ -49,6 +52,20 @@ type PreviewFeatureCollection = GeoJSON.FeatureCollection<
   GeoJSON.Polygon | GeoJSON.MultiPolygon,
   WoredaProperties
 >;
+
+/**
+ * One country's coverage, computed in app/page.tsx from `regions` at request
+ * time. Nothing here is hardcoded: if a district is added, removed, or
+ * flipped to operational in the database, this page follows it without a
+ * code change.
+ */
+export type CountryCoverage = {
+  iso3: CountryIso3;
+  districtCount: number;
+  /** Named when short enough to list; null means show districtCount instead. */
+  districtNames: { en: string; so: string }[] | null;
+  rulesStatus: "operational" | "pending_codesign";
+};
 
 const PROBLEM_ICONS: LucideIcon[] = [Radio, ArrowLeftRight, ClipboardCheck];
 const HOW_IT_WORKS_ICONS: LucideIcon[] = [Radar, TrendingUp, MessageSquareText, ShieldCheck];
@@ -61,21 +78,30 @@ function resolveTemplate(template: string, n: number): string {
 function LandingContent({
   user,
   previewMapData,
-  woredaCount,
+  coverage,
   updatedHoursAgo,
   hasPublishedOutlook,
 }: {
   user: CurrentUser | null;
   previewMapData: PreviewFeatureCollection | null;
-  woredaCount: number | null;
+  coverage: CountryCoverage[];
   updatedHoursAgo: number | null;
   hasPublishedOutlook: boolean;
 }) {
   const { lang, t } = useLanguage();
   const c = landingContent[lang];
 
+  // Both figures come from the coverage rows, so the strip can never claim a
+  // country or a district the database doesn't hold. Omitted entirely rather
+  // than defaulted when the query failed -- a wrong count is worse than none.
+  const totalDistricts = coverage.reduce((sum, row) => sum + row.districtCount, 0);
   const stats: { icon: LucideIcon; text: string }[] = [
-    { icon: Users, text: resolveTemplate(c.stats.woredasTemplate, woredaCount ?? 100) },
+    ...(coverage.length > 0
+      ? [
+          { icon: Globe2, text: resolveTemplate(c.stats.countriesTemplate, coverage.length) },
+          { icon: Users, text: resolveTemplate(c.stats.districtsTemplate, totalDistricts) },
+        ]
+      : []),
     { icon: Satellite, text: c.stats.eoSources },
     { icon: Layers, text: c.stats.mapLayers },
     {
@@ -159,7 +185,11 @@ function LandingContent({
                   requirement, above the overlay link. */}
               <div className="pointer-events-none absolute inset-0">
                 {previewMapData ? (
-                  <HazardMap data={previewMapData} interactive={false} />
+                  // "all" so the preview opens on the four-country
+                  // footprint rather than framing Ethiopia alone -- this is
+                  // the first thing a reviewer sees, and the positioning
+                  // above it claims four countries.
+                  <HazardMap data={previewMapData} interactive={false} country="all" />
                 ) : (
                   <div
                     className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-accent"
@@ -336,6 +366,89 @@ function LandingContent({
           </div>
         </section>
 
+        {/* Coverage -- every figure below is computed from `regions` in
+            app/page.tsx, never written here. The status badge is the one
+            place on this page that states, per country, whether hazard rules
+            actually run; the pending badge reuses the map legend's own
+            HatchSwatch so the page and the map cannot disagree about what
+            "rules pending" looks like. */}
+        {coverage.length > 0 && (
+          <section className="border-b border-border bg-secondary/60 px-4 py-12">
+            <div className="mx-auto max-w-5xl">
+              <h3 className="text-xl font-semibold text-foreground">{c.coverage.title}</h3>
+              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{c.coverage.intro}</p>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {coverage.map((row) => {
+                  const isOperational = row.rulesStatus === "operational";
+                  return (
+                    <Card key={row.iso3} className="shadow-sm">
+                      <CardHeader>
+                        <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                          <MapPinned className="h-4.5 w-4.5" aria-hidden />
+                        </div>
+                        <CardTitle className="text-base">{t.countrySelector[row.iso3]}</CardTitle>
+                      </CardHeader>
+                      <CardContent className="flex flex-col gap-2.5">
+                        <div className="flex flex-col gap-0.5">
+                          <p className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                            {c.coverage.unitLabel}
+                          </p>
+                          <p className="text-sm text-foreground">
+                            {t.map.unitNameByCountry[row.iso3] ?? t.map.unitNameFallback}
+                          </p>
+                        </div>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          {row.districtNames
+                            ? row.districtNames.map((n) => (lang === "so" ? n.so : n.en)).join(", ")
+                            : resolveTemplate(c.coverage.districtCountTemplate, row.districtCount)}
+                        </p>
+                        <span
+                          className={
+                            isOperational
+                              ? "inline-flex w-fit items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground"
+                              : "inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                          }
+                        >
+                          {!isOperational && <HatchSwatch />}
+                          {isOperational ? c.coverage.statusOperational : c.coverage.statusPending}
+                        </span>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Consortium -- text only. No partner logos: those need the files
+            and written consent from each institution, and a borrowed mark
+            would imply an endorsement this copy deliberately does not
+            claim (same reasoning as the guided-by strip below). */}
+        <section className="border-b border-border px-4 py-12">
+          <div className="mx-auto max-w-5xl">
+            <h3 className="text-xl font-semibold text-foreground">{c.consortium.title}</h3>
+            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{c.consortium.intro}</p>
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+              {c.consortium.members.map((member) => (
+                <li
+                  key={member.institution}
+                  className="flex items-start gap-2.5 rounded-lg border border-border bg-card px-3.5 py-3 shadow-sm"
+                >
+                  <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" aria-hidden />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">{member.institution}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {member.country}
+                      {member.isLead ? ` · ${c.consortium.leadLabel}` : ""}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         {/* Audience */}
         <section className="px-4 py-12">
           <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
@@ -469,13 +582,13 @@ function LandingContent({
 export function LandingPage({
   user,
   previewMapData = null,
-  woredaCount = null,
+  coverage = [],
   updatedHoursAgo = null,
   hasPublishedOutlook = false,
 }: {
   user: CurrentUser | null;
   previewMapData?: PreviewFeatureCollection | null;
-  woredaCount?: number | null;
+  coverage?: CountryCoverage[];
   updatedHoursAgo?: number | null;
   hasPublishedOutlook?: boolean;
 }) {
@@ -484,7 +597,7 @@ export function LandingPage({
       <LandingContent
         user={user}
         previewMapData={previewMapData}
-        woredaCount={woredaCount}
+        coverage={coverage}
         updatedHoursAgo={updatedHoursAgo}
         hasPublishedOutlook={hasPublishedOutlook}
       />

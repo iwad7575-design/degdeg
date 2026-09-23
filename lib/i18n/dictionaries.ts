@@ -87,6 +87,8 @@ export type Dictionary = {
     KEN: string;
     UGA: string;
     ZAF: string;
+    /** Coverage note beside the selector. "{count}" -> distinct countries in `regions`, computed, never hardcoded. Names Ethiopia as the only operational one so the selector can't be read as "hazard levels for four countries". */
+    coverageNoteTemplate: string;
   };
   hazard: {
     drought: string;
@@ -452,6 +454,8 @@ export type Dictionary = {
   /** Section K: the weekly Climate-Health Outlook (/outlook list+generate, /o/[id] public share page). */
   outlook: {
     title: string;
+    /** Scope chip beside the outlook title. The bulletin is generated from hazard_states, which only ever has rows for Ethiopia (see the rules_status gate), so the page states its own limit rather than letting a four-country platform imply four-country coverage. */
+    scopeBadge: string;
     subtitle: string;
     generate: string;
     generating: string;
@@ -512,6 +516,8 @@ export type Dictionary = {
   /** The public /outlooks listing -- approved+published bulletins only, readable anonymously. */
   publicOutlooks: {
     title: string;
+    /** Same scope chip as outlook.scopeBadge, on the public listing. */
+    scopeBadge: string;
     subtitle: string;
     emptyTitle: string;
     emptyBody: string;
@@ -556,7 +562,8 @@ export type Dictionary = {
 
 const so: Dictionary = {
   appName: "Degdeg",
-  tagline: "Ogeysiis hore ee caafimaadka iyo cimilada — Gobolka Soomaalida",
+  // TODO(so): translator review -- new positioning line, replaces the Somali-Region-only tagline.
+  tagline: "Ogeysiis hore ee caafimaadka-cimilada ee Bariga iyo Koonfurta Afrika",
   languageToggle: { so: "Soomaali", en: "Ingiriisi" },
   map: {
     legendTitle: "Heerka Khatarta",
@@ -646,6 +653,8 @@ const so: Dictionary = {
     KEN: "Kenya",
     UGA: "Uganda",
     ZAF: "Koonfur Afrika",
+    // TODO(so): translator review -- new string.
+    coverageNoteTemplate: "{count} dal · Itoobiya waa hawlgal",
   },
   hazard: {
     drought: "Abaar",
@@ -986,7 +995,10 @@ const so: Dictionary = {
   },
   outlook: {
     title: "Sokeeyaha Caafimaadka-Cimilada ee Toddobaadlaha ah",
-    subtitle: "Warbixin toddobaadle oo soo koobaysa xaaladda gobolka oo dhan, oo lagu salaynayo xogta la diiwaangeliyay",
+    // TODO(so): translator review -- new string.
+    scopeBadge: "Gobolka Soomaalida, Itoobiya",
+    // TODO(so): translator review -- rewritten to state the Ethiopia-only scope outright.
+    subtitle: "Sokeeye toddobaadle oo Gobolka Soomaalida ee Itoobiya, oo lagu salaynayo xogta la diiwaangeliyay. Degmooyinka iskaashiga ee Kenya, Uganda iyo Koonfur Afrika kuma jiraan — xeerarkoodu weli way qorshaynayaan.",
     generate: "Samee sokeeyaha toddobaadkan",
     generating: "Waa la samaynayaa...",
     alreadyExists: "Sokeeyaha muddadan horeba loo sameeyay — waxaa hoos ku muuqda.",
@@ -1038,7 +1050,10 @@ const so: Dictionary = {
   },
   publicOutlooks: {
     title: "Sokeeyayaasha Toddobaadlaha ah",
-    subtitle: "Warbixinno gobol oo la daabacay, oo koobaya xaalada khatarta caafimaad-cimilada ee Gobolka Soomaalida.",
+    // TODO(so): translator review -- new string.
+    scopeBadge: "Gobolka Soomaalida, Itoobiya",
+    // TODO(so): translator review -- rewritten to state the Ethiopia-only scope outright.
+    subtitle: "Warbixinno la daabacay oo koobaya xaalada khatarta caafimaad-cimilada ee Gobolka Soomaalida ee Itoobiya. Degmooyinka iskaashiga ee Kenya, Uganda iyo Koonfur Afrika kuma jiraan.",
     emptyTitle: "Wali lama daabicin sokeeye",
     emptyBody: "Sokeeyaha koowaad ee la ansixiyo ayaa halkan ka soo muuqan doona.",
     periodTemplate: "{start} ilaa {end}",
@@ -1085,7 +1100,7 @@ const so: Dictionary = {
 
 const en: Dictionary = {
   appName: "Degdeg",
-  tagline: "Climate-health early warning — Somali Region",
+  tagline: "Climate–health early warning for Eastern and Southern Africa",
   languageToggle: { so: "Somali", en: "English" },
   map: {
     legendTitle: "Hazard Level",
@@ -1175,6 +1190,7 @@ const en: Dictionary = {
     KEN: "Kenya",
     UGA: "Uganda",
     ZAF: "South Africa",
+    coverageNoteTemplate: "{count} countries · Ethiopia operational",
   },
   hazard: {
     drought: "Drought",
@@ -1515,7 +1531,8 @@ const en: Dictionary = {
   },
   outlook: {
     title: "Weekly Climate-Health Outlook",
-    subtitle: "A weekly regional bulletin summarizing the current situation across the whole region, from data already on record",
+    scopeBadge: "Ethiopia's Somali Region",
+    subtitle: "A weekly bulletin for Ethiopia's Somali Region, from data already on record. Partner districts in Kenya, Uganda and South Africa are not included — their hazard rules are still in national co-design.",
     generate: "Generate this week's outlook",
     generating: "Generating...",
     alreadyExists: "This week's outlook has already been generated — shown below.",
@@ -1567,7 +1584,8 @@ const en: Dictionary = {
   },
   publicOutlooks: {
     title: "Weekly Climate-Health Outlooks",
-    subtitle: "Published regional bulletins summarizing the climate-health risk picture across the Somali Region.",
+    scopeBadge: "Ethiopia's Somali Region",
+    subtitle: "Published bulletins summarizing the climate-health risk picture across Ethiopia's Somali Region. Partner districts in Kenya, Uganda and South Africa are not included.",
     emptyTitle: "No outlooks published yet",
     emptyBody: "The first approved bulletin will appear here.",
     periodTemplate: "{start} to {end}",

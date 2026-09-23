@@ -172,6 +172,10 @@ export function DashboardShell({
   // "All" (and every other country) stays one click away in CountrySelector.
   const [country, setCountry] = useState<CountryFilter>("ETH");
 
+  // Counted from the features actually loaded, so the note beside the
+  // selector can never disagree with what the map is holding.
+  const countryCount = new Set(data.features.map((f) => f.properties.countryIso3)).size;
+
   return (
     <LanguageProvider>
       <div className="flex h-dvh flex-col">
@@ -184,7 +188,7 @@ export function DashboardShell({
           <HazardMap data={data} onSelectRegion={setSelectedRegion} activeLayer={activeLayer} country={country} />
           <LayerControl activeLayer={activeLayer} onChange={setActiveLayer} />
           <Legend activeLayer={activeLayer} vintages={vintages} />
-          <CountrySelector country={country} onChange={setCountry} />
+          <CountrySelector country={country} onChange={setCountry} countryCount={countryCount} />
         </div>
       </div>
       <RegionPanel region={selectedRegion} onClose={() => setSelectedRegion(null)} user={user} />

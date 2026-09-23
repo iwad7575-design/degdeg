@@ -33,7 +33,15 @@ export default async function PublicOutlookPage({
 
   const { id } = await params;
   const { lang: langParam } = await searchParams;
-  const lang: Language = langParam === "en" ? "en" : "so";
+  // Defaults to English, not Somali: this is a public, linkable surface that
+  // reviewers and partner institutions across four countries reach by bare
+  // URL, and it matches DEFAULT_LANGUAGE for the rest of the site. Somali is
+  // one click away, and every share link generated from a Somali view already
+  // carries ?lang=so, so a Somali reader who was sent the link still lands in
+  // Somali. (app/a/[id], the per-advisory delivery page, deliberately still
+  // defaults to Somali -- that one is sent TO health workers, not to
+  // reviewers.)
+  const lang: Language = langParam === "so" ? "so" : "en";
   const supabase = await createClient();
 
   // Anon RLS only returns this row if published_at is not null (see the
@@ -92,7 +100,10 @@ export default async function PublicOutlookPage({
           <p className="text-xs font-medium tracking-wide text-brand-accent uppercase">
             {t.publicOutlook.periodTemplate.replace("{start}", formatLongDate(facts.periodStart, lang)).replace("{end}", formatLongDate(facts.periodEnd, lang))}
           </p>
-          <h1 className="font-heading text-xl font-semibold text-foreground">{t.outlook.title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-heading text-xl font-semibold text-foreground">{t.outlook.title}</h1>
+            <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{t.outlook.scopeBadge}</span>
+          </div>
         </div>
 
         <div className="flex flex-col gap-4 px-5 py-5">

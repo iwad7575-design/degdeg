@@ -18,9 +18,12 @@ const OPTIONS: CountryFilter[] = ["all", ...COUNTRY_IDS];
 export function CountrySelector({
   country,
   onChange,
+  countryCount,
 }: {
   country: CountryFilter;
   onChange: (country: CountryFilter) => void;
+  /** Distinct countries present in the loaded regions -- counted from the data, not written here. Omitted when unknown, in which case the note is not rendered at all. */
+  countryCount?: number;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -43,6 +46,17 @@ export function CountrySelector({
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         )}
       </button>
+
+      {/* Names Ethiopia as the only operational country right under the
+          selector, so a reviewer switching to Kenya can't read the empty
+          hazard layer as a data failure -- or, worse, read a coloured
+          measurement layer as a hazard assessment. Hidden while the picker
+          is open so it never sits behind the options. */}
+      {!open && countryCount != null && (
+        <p className="mt-1.5 max-w-full truncate rounded-md bg-popover/95 px-2 py-1 text-right text-[10px] text-muted-foreground shadow-sm backdrop-blur-sm">
+          {t.countrySelector.coverageNoteTemplate.replace("{count}", String(countryCount))}
+        </p>
+      )}
 
       {open && (
         <div

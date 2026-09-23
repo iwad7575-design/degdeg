@@ -7,7 +7,13 @@ export type LandingContent = {
   heroSubline: string;
   /** Small kicker under the hero, linking to /frameworks -- "designed in alignment with", never "endorsed by". */
   frameworkKicker: string;
-  /** "First deployed across 100 woredas..." -- the pilot-to-national framing line, shown between the subline and the CTAs. */
+  /**
+   * Status line between the subline and the CTAs. Must name Ethiopia as the
+   * only operational deployment: the other three countries have Earth-
+   * observation layers ingesting and displaying, but no hazard levels and no
+   * advisories, and nothing on this page may imply otherwise (see
+   * regions.rules_status and the server-side gates it drives).
+   */
   scopeLine: string;
   ctaDemo: string;
   ctaMethodology: string;
@@ -16,8 +22,10 @@ export type LandingContent = {
   /** aria-label for the full-preview-area link -- the map itself conveys no text to screen readers. */
   mapPreviewAriaLabel: string;
   stats: {
-    /** "{n}" is replaced with the live woreda count (falls back to 100 if the query fails). */
-    woredasTemplate: string;
+    /** "{n}" -> distinct countries in `regions`. Computed in app/page.tsx, never hardcoded. */
+    countriesTemplate: string;
+    /** "{n}" -> total leaf districts across every country in `regions`. Computed in app/page.tsx, never hardcoded. */
+    districtsTemplate: string;
     /** "{n}" is replaced with hours-since-last-ingest when that's under 48h old. */
     updatedAgoTemplate: string;
     /** Shown instead of updatedAgoTemplate when there's no live timestamp, or it's stale. */
@@ -55,6 +63,37 @@ export type LandingContent = {
   credibilityPoints: { title: string; body: string }[];
   audienceTitle: string;
   audienceBody: string;
+  /**
+   * Per-country coverage cards. The country name, district unit, district
+   * names/count and status all come from `regions` at request time -- this
+   * block holds only the surrounding labels, so the section can never claim
+   * coverage the database doesn't have.
+   */
+  coverage: {
+    title: string;
+    intro: string;
+    /** Badge for a country whose hazard rules are agreed and running. */
+    statusOperational: string;
+    /** Badge for a country with data layers but no rules yet. Paired with the map legend's own slate/hatch swatch. */
+    statusPending: string;
+    /** "{n}" -> that country's district count, used instead of naming them when there are too many to list. Deliberately unit-free ("100 in total", not "100 districts"): the card already states the country's own unit noun directly above, and repeating a generic "districts" there contradicts it. */
+    districtCountTemplate: string;
+    /** Column/line label above the unit noun (Woreda / County / District / District Municipality). */
+    unitLabel: string;
+  };
+  /**
+   * Partner institutions, as TEXT ONLY. No logos here by explicit
+   * instruction: partner marks need the files and written consent from each
+   * institution first, and a borrowed logo misrepresents an endorsement the
+   * copy is careful not to claim.
+   */
+  consortium: {
+    title: string;
+    intro: string;
+    /** Suffix marking the lead institution. */
+    leadLabel: string;
+    members: { institution: string; country: string; isLead?: boolean }[];
+  };
   /** Institutional-backing band near the footer -- who develops Degdeg and why that's credible. */
   backedByLabel: string;
   backedByText: string;
@@ -75,20 +114,25 @@ export type LandingContent = {
 const so: LandingContent = {
   badge: "Waxaa soo saaray AHRI AI Innovation Lab",
   eyebrow: "Nidaam Ogeysiis Hore oo GIS iyo AI ku Salaysan",
-  heroHeadline:
-    "Waxaan isku darnaa xogta satellite-ka ee xaalada dhabta ah iyo saadaasha cimilada, kadibna waxaan u rognaa saameyn caafimaad oo la filayo — ka hor inta masiibadu noqonayo xaalad degdeg ah.",
+  // TODO(so): translator review -- new primary positioning line.
+  heroHeadline: "Ogeysiis hore ee caafimaadka-cimilada ee Bariga iyo Koonfurta Afrika",
+  // TODO(so): translator review -- rewritten to cover four countries rather than Somali-Region-only advisories.
   heroSubline:
-    "Talooyin Af-Soomaali ah oo loogu talagalay shaqaalaha caafimaadka degmada — talo kastaa waxay tixraacdaa xeer protocol ah oo la xaqiijiyay, waxaana ansixiya qof ka hor inta la daabicin.",
+    "Waxaan isku darnaa xogta satellite-ka ee xaalada hadda jirta iyo saadaasha cimilada, kadibna waxaan u rognaa saameyn caafimaad oo la filayo — ka hor inta khatartu noqonayn xaalad degdeg ah.",
   frameworkKicker: "Waxaa loo naqshadeeyay iyadoo la jaanqaadi karo hindisaha Qaramada Midoobay ee Early Warnings for All",
+  // TODO(so): translator review -- new status line. Must not imply hazard levels outside Itoobiya.
   scopeLine:
-    "Waxaa markii ugu horreysay lagu hirgeliyay 100 degmo (woreda) oo ku yaal Gobolka Soomaalida — waxaana loo dhisay in lagu balaariyo Itoobiya oo dhan.",
+    "Hawlgal ku jira Gobolka Soomaalida ee Itoobiya. Degmooyinka iskaashiga waa ka shaqeeyaan Kenya, Uganda iyo Koonfur Afrika.",
   ctaDemo: "Daawo Muuqaalka Toos ah",
   ctaMethodology: "Akhri Habraaca Farsamada",
   mapPreviewCta: "Daawo Guudmarka Toos ah →",
   mapPreviewFallback: "Khariidadda toos ah ee guudmarka",
-  mapPreviewAriaLabel: "Daawo guudmarka toos ah ee caafimaadka-cimilada ee Gobolka Soomaalida",
+  // TODO(so): translator review -- scope widened from Gobolka Soomaalida.
+  mapPreviewAriaLabel: "Daawo guudmarka toos ah ee caafimaadka-cimilada ee afarta dal",
   stats: {
-    woredasTemplate: "{n} degmo (woreda) oo la kormeeraa",
+    // TODO(so): translator review -- new strings, replacing the woreda-only count.
+    countriesTemplate: "{n} dal",
+    districtsTemplate: "{n} degmo oo la kormeeraa",
     updatedAgoTemplate: "Saadaasha {n} saacadood ka hor ayaa la cusboonaysiiyay",
     updatedNightly: "Qiimeyntu waa la cusboonaysiiyaa habeen kasta",
     eoSources: "4 ilo xog Earth Observation oo satellite ah",
@@ -214,6 +258,30 @@ const so: LandingContent = {
     "Degdeg waxaa soo saaray AI Innovation Lab-ka ku hoos jira Machadka Cilmi-baarista Armauer Hansen (AHRI), oo ah machadka qaranka ee cilmi-baarista biomedical-ka ee Itoobiya. AHRI ayaa hogaaminaya CHOICE — Coalition for Health AI Innovation and Ethics, oo ah hindise ka socda Africa CDC — hoggaamiyeyaasha Machadku waxay xubin khibrad leh ka yihiin isbahaysigaas, waxayna sidoo kale xubin ka yihiin Kooxda Shaqada ee Farsamada ee Barnaamijyada AI ee Caafimaadka Qaranka ee Itoobiya. Degdeg wuxuu ku biirayaa hawlo hore u socda oo ay ka mid yihiin AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, iyo AI4GMP, iyo iskaashi caalami ah oo la leeyahay Makerere University AI Health Lab iyo MI4People.",
   guidedByLabel: "Waxaa Hagaya Qaab-dhismeedyada Caalamiga ah",
   guidedByCta: "Arag dhammaan qaab-dhismeedyada →",
+  // TODO(so): translator review -- entire coverage block is new.
+  coverage: {
+    title: "Daboolka",
+    intro:
+      "Lakabyada xogta Earth Observation waa loo soo geliyaa oo la tusaa dhammaan degmooyinka hoose. Heerarka khatarta iyo ogeysiisyada waxaa kaliya la soo saaraa halka xeerarka qaranku ay ku heshiiyeen — maanta, Itoobiya.",
+    statusOperational: "Hawlgal",
+    statusPending: "Xogtu way shaqaynaysaa · xeerarku way qorshaynayaan",
+    // TODO(so): translator review -- new string.
+    districtCountTemplate: "{n} guud ahaan",
+    unitLabel: "Heerka maamulka",
+  },
+  // TODO(so): translator review -- entire consortium block is new. Institution names are left untranslated on purpose.
+  consortium: {
+    title: "Iskaashiga",
+    intro:
+      "Degdeg waxaa dhisaya iskaashi afar dal ah. Hay'adaha iskaashiga ayaa si wadajir ah u qorsheeya xeerarka khatarta dalalkooda — xeer lagama hirgeliyo degmooyinka dal ka hor inta taasi dhicin.",
+    leadLabel: "Hoggaamiye",
+    members: [
+      { institution: "Armauer Hansen Research Institute", country: "Itoobiya", isLead: true },
+      { institution: "Kenya Medical Research Institute (KEMRI)", country: "Kenya" },
+      { institution: "Makerere University", country: "Uganda" },
+      { institution: "University of the Witwatersrand", country: "Koonfur Afrika" },
+    ],
+  },
   footer: {
     ahriTagline: "Machadka Cilmi-baarista Armauer Hansen",
     frameworkStatement:
@@ -227,20 +295,20 @@ const so: LandingContent = {
 const en: LandingContent = {
   badge: "Developed by the AHRI AI Innovation Lab",
   eyebrow: "A GIS-Enabled, AI-Powered Climate-Health Early Warning System",
-  heroHeadline:
-    "Combining satellite Earth observation of current conditions with climate forecasts, then turning both into anticipated health impacts — before disaster becomes an emergency.",
+  heroHeadline: "Climate–health early warning for Eastern and Southern Africa",
   heroSubline:
-    "Plain-Somali advisories for woreda health workers — every recommendation cites a protocol rule and is approved by a person before it publishes.",
+    "Satellite Earth observation of current conditions, combined with climate forecasts and turned into anticipated health impacts — before a hazard becomes an emergency. Every advisory cites a protocol rule and is approved by a person before it publishes.",
   frameworkKicker: "Designed in alignment with the UN Early Warnings for All initiative",
   scopeLine:
-    "First deployed across 100 woredas in the Somali Region — built to scale across Ethiopia.",
+    "Operational in Ethiopia's Somali Region. Partner districts live in Kenya, Uganda and South Africa.",
   ctaDemo: "View Live Demo",
   ctaMethodology: "Read Our Methodology",
   mapPreviewCta: "View live dashboard →",
   mapPreviewFallback: "Live dashboard preview",
-  mapPreviewAriaLabel: "View the live climate-health dashboard for the Somali Region",
+  mapPreviewAriaLabel: "View the live climate-health dashboard for all four countries",
   stats: {
-    woredasTemplate: "{n} woredas monitored",
+    countriesTemplate: "{n} countries",
+    districtsTemplate: "{n} districts monitored",
     updatedAgoTemplate: "Assessments updated {n}h ago",
     updatedNightly: "Assessments updated nightly",
     eoSources: "4 satellite Earth-observation sources",
@@ -252,7 +320,7 @@ const en: LandingContent = {
   },
   dataSourcesTitle: "What We're Grounded In",
   dataSourcesIntro:
-    "Degdeg isn't driven by a single forecast — it combines satellite-derived Earth observation of current conditions with forecast data, using true polygon zonal statistics computed across each woreda's full boundary, not a single sampled point.",
+    "Degdeg isn't driven by a single forecast — it combines satellite-derived Earth observation of current conditions with forecast data, using true polygon zonal statistics computed across each district's full boundary, not a single sampled point.",
   dataSources: [
     {
       name: "CHIRPS",
@@ -293,7 +361,7 @@ const en: LandingContent = {
   ],
   weeklyOutlookTitle: "Weekly Climate-Health Outlook",
   weeklyOutlookBody:
-    "Every week, Degdeg produces a regional bulletin summarizing the hazard picture, the highest-risk woredas, what changed since last week (computed from stored history, never asked of the model), and cited preparedness actions. The bulletin is a draft until a health officer approves it.",
+    "Every week, Degdeg produces a bulletin for Ethiopia's Somali Region summarizing the hazard picture, the highest-risk woredas, what changed since last week (computed from stored history, never asked of the model), and cited preparedness actions. It covers Ethiopia only, since hazard rules are not yet live in the partner countries. The bulletin is a draft until a health officer approves it.",
   weeklyOutlookCta: "View the Weekly Outlook →",
   problemTitle: "The Problem",
   problemIntro:
@@ -301,7 +369,7 @@ const en: LandingContent = {
   problemGaps: [
     {
       title: "The last-mile gap",
-      body: "Forecasts rarely reach woreda health offices or health workers in a form they can act on, in Somali.",
+      body: "Forecasts rarely reach district health offices or health workers in a form they can act on — in Ethiopia, that means plain Somali.",
     },
     {
       title: "The climate → health gap",
@@ -333,7 +401,7 @@ const en: LandingContent = {
     },
     {
       title: "4. Approve",
-      body: "Nothing publishes automatically. A health officer or admin reviews and approves every advisory before it reaches a woreda.",
+      body: "Nothing publishes automatically. A health officer or admin reviews and approves every advisory before it reaches a district.",
       pillar: "EW4All Pillar 4 — Preparedness & Response",
     },
   ],
@@ -360,12 +428,33 @@ const en: LandingContent = {
   ],
   audienceTitle: "Built for Funders and Partners",
   audienceBody:
-    "Degdeg is built for a conversation with funders like UNICEF, Wellcome, and Somali Region Health Bureau officials — a system that is accountable, auditable, and verifiable, not just another AI demo.",
+    "Degdeg is built for a conversation with funders like UNICEF and Wellcome, and with national health authorities across the consortium — a system that is accountable, auditable, and verifiable, not just another AI demo.",
   backedByLabel: "Developed By",
   backedByText:
     "Degdeg is developed by the AI Innovation Lab at the Armauer Hansen Research Institute (AHRI), Ethiopia's national biomedical research institute. AHRI leads CHOICE — the Coalition for Health AI Innovation and Ethics, an Africa CDC initiative — and Lab leadership serves as an expert member of that coalition and sits on Ethiopia's National AI in Healthcare Programs Technical Working Group. Degdeg joins an existing portfolio that includes AI-PRESCRIBER, SUSTAIN-AI ECG, AI-HEALS AMR, and AI4GMP, alongside international collaborations with the Makerere University AI Health Lab and MI4People.",
   guidedByLabel: "Guided by International Frameworks",
   guidedByCta: "See all frameworks →",
+  coverage: {
+    title: "Coverage",
+    intro:
+      "Earth-observation data layers are ingested and displayed for every district below. Hazard levels and advisories are issued only where national hazard rules have been agreed with the partner institution — today, that is Ethiopia alone.",
+    statusOperational: "Operational",
+    statusPending: "Data live · rules in co-design",
+    districtCountTemplate: "{n} in total",
+    unitLabel: "Admin unit",
+  },
+  consortium: {
+    title: "Consortium",
+    intro:
+      "Degdeg is built by a four-country consortium. Partner institutions co-design the hazard rules for their own countries; no rules are applied to a country's districts before that is agreed.",
+    leadLabel: "Lead",
+    members: [
+      { institution: "Armauer Hansen Research Institute", country: "Ethiopia", isLead: true },
+      { institution: "Kenya Medical Research Institute (KEMRI)", country: "Kenya" },
+      { institution: "Makerere University", country: "Uganda" },
+      { institution: "University of the Witwatersrand", country: "South Africa" },
+    ],
+  },
   footer: {
     ahriTagline: "Armauer Hansen Research Institute",
     frameworkStatement: "Designed in alignment with Early Warnings for All, WHO, and WMO →",

@@ -333,7 +333,14 @@ function OutlookContent({ initialOutlooks, user }: { initialOutlooks: WeeklyOutl
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.outlook.title}</h1>
+            {/* Scope chip: the bulletin is built from hazard_states, which
+                only ever holds Ethiopian rows, so the page says so rather
+                than letting a four-country platform imply four-country
+                coverage. */}
+            <div className="flex items-center gap-2">
+              <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.outlook.title}</h1>
+              <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{t.outlook.scopeBadge}</span>
+            </div>
             <p className="truncate text-xs text-muted-foreground">{t.outlook.subtitle}</p>
           </div>
         </div>

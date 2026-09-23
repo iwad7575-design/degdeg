@@ -6,7 +6,7 @@ import { ImageResponse } from "next/og";
 // existing Degdeg mark from public/ into the generated image.
 export const runtime = "nodejs";
 
-export const alt = "Degdeg — AI Climate-Health Early Warning";
+export const alt = "Degdeg — Climate–Health Early Warning for Eastern and Southern Africa";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -34,10 +34,10 @@ export default function OpengraphImage() {
           Degdeg
         </div>
         <div style={{ display: "flex", fontSize: 34, fontWeight: 600, color: "#2fbf9e" }}>
-          AI Climate-Health Early Warning
+          Climate–Health Early Warning for Eastern and Southern Africa
         </div>
         <div style={{ display: "flex", fontSize: 22, fontWeight: 400, color: "#9fb4c7" }}>
-          Somali Region, Ethiopia · AHRI AI Innovation Lab
+          Ethiopia · Kenya · Uganda · South Africa · AHRI AI Innovation Lab
         </div>
       </div>
     ),

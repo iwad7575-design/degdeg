@@ -247,7 +247,8 @@ function LegendBody({ activeLayer }: { activeLayer: MapLayerId }) {
  * what a pending_codesign region looks like on the map -- not a
  * stand-alone approximation that can silently drift from it.
  */
-function HatchSwatch() {
+/** Exported so the landing page's coverage cards use the identical swatch -- the map legend and the marketing page must agree on what "rules pending" looks like. */
+export function HatchSwatch() {
   return (
     <span
       className="h-2.5 w-2.5 shrink-0 rounded-sm border-2"

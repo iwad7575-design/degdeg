@@ -29,8 +29,15 @@ function summarize(text: string): string {
 
 // Bilingual via a ?lang= query param, same pattern as /o/[id] -- each
 // outlook row already stores both so/en content, so there's no per-row
-// language to pick, just which one to render (defaults to Somali, matching
-// the site-wide Somali-first convention).
+// language to pick, just which one to render.
+// Defaults to English, not Somali: this is a public, linkable surface that
+// reviewers and partner institutions across four countries reach by bare
+// URL, and it matches DEFAULT_LANGUAGE for the rest of the site. Somali is
+// one click away, and every share link generated from a Somali view already
+// carries ?lang=so, so a Somali reader who was sent the link still lands in
+// Somali. (app/a/[id], the per-advisory delivery page, deliberately still
+// defaults to Somali -- that one is sent TO health workers, not to
+// reviewers.)
 export default async function PublicOutlooksPage({
   searchParams,
 }: {
@@ -41,7 +48,7 @@ export default async function PublicOutlooksPage({
   }
 
   const { lang: langParam } = await searchParams;
-  const lang: Language = langParam === "en" ? "en" : "so";
+  const lang: Language = langParam === "so" ? "so" : "en";
   const otherLang: Language = lang === "so" ? "en" : "so";
   const t = dictionaries[lang];
 
@@ -103,7 +110,11 @@ export default async function PublicOutlooksPage({
       </header>
 
       <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold text-foreground">{t.publicOutlooks.title}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="font-heading text-xl font-semibold text-foreground">{t.publicOutlooks.title}</h1>
+          {/* Same Ethiopia-only scope chip as OutlookShell -- see there. */}
+          <span className="shrink-0 rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{t.publicOutlooks.scopeBadge}</span>
+        </div>
         <p className="text-sm text-muted-foreground">{t.publicOutlooks.subtitle}</p>
       </div>
 

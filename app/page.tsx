@@ -2,20 +2,34 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
-import type { WoredaProperties } from "@/components/dashboard/HazardMap";
+import type { CountryIso3, WoredaProperties } from "@/components/dashboard/HazardMap";
+import type { CountryCoverage } from "@/components/landing/LandingPage";
 
 export const metadata = {
-  title: "Degdeg — AI Climate-Health Early Warning | Piloted in Somali Region, Built for Ethiopia",
+  title: "Degdeg — Climate–Health Early Warning for Eastern and Southern Africa",
   description:
-    "Degdeg turns open climate forecasts into anticipated health impacts and plain-Somali advisories — first deployed across 100 woredas in Ethiopia's Somali Region, built to scale nationally. Developed by the AHRI AI Innovation Lab.",
+    "Degdeg turns satellite Earth observation and climate forecasts into anticipated health impacts and protocol-cited advisories. Operational in Ethiopia's Somali Region, with partner districts live in Kenya, Uganda and South Africa. Developed by the AHRI AI Innovation Lab.",
 };
 
 type RegionGeoJsonRow = {
   id: string;
   name_so: string;
   name_en: string;
+  country_iso3: CountryIso3;
+  rules_status: "operational" | "pending_codesign";
   geom: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
 };
+
+/** Leaf administrative levels across all four countries -- ETH's admin3 woredas plus the partner countries' admin1/admin2 units. Same filter the dashboard uses. */
+const LEAF_LEVELS = ["woreda", "admin1", "admin2"] as const;
+
+/**
+ * Names are listed on the coverage card only when there are few enough to
+ * read at a glance; past this, the card shows the count instead. Ethiopia's
+ * 100 woredas obviously exceed it; the partner countries' two districts each
+ * do not, which is exactly the distinction a reviewer wants to see.
+ */
+const MAX_NAMED_DISTRICTS = 4;
 
 type LatestHazardRow = {
   region_id: string;
@@ -36,7 +50,7 @@ export default async function HomePage() {
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
   let previewMapData: PreviewFeatureCollection | null = null;
-  let woredaCount: number | null = null;
+  let coverage: CountryCoverage[] = [];
   let updatedHoursAgo: number | null = null;
   let hasPublishedOutlook = false;
 
@@ -63,22 +77,55 @@ export default async function HomePage() {
       // Built independently from app/dashboard/page.tsx (not imported/shared)
       // so this landing-page-only pass can't regress the dashboard -- the
       // underlying reads are the same public views, just re-fetched here.
-      const [{ data: regions }, { data: hazardStates }, { count }, { data: latest }] =
-        await Promise.all([
-          supabase
-            .from("regions_geojson")
-            .select("id, name_so, name_en, geom")
-            .eq("level", "woreda"),
-          supabase.from("latest_hazard_states").select("region_id, hazard, level"),
-          supabase.from("regions").select("id", { count: "exact", head: true }).eq("level", "woreda"),
-          supabase
-            .from("latest_hazard_states")
-            .select("created_at")
-            .order("created_at", { ascending: false })
-            .limit(1),
-        ]);
+      // All four countries, not just ETH's woredas -- the hero preview opens
+      // on the "All" view, so it has to actually hold the partner districts,
+      // and the coverage cards below are counted from this same read rather
+      // than from any hardcoded figure.
+      const [{ data: regions }, { data: hazardStates }, { data: latest }] = await Promise.all([
+        supabase
+          .from("regions_geojson")
+          .select("id, name_so, name_en, country_iso3, rules_status, geom")
+          .in("level", LEAF_LEVELS),
+        supabase.from("latest_hazard_states").select("region_id, hazard, level"),
+        supabase
+          .from("latest_hazard_states")
+          .select("created_at")
+          .order("created_at", { ascending: false })
+          .limit(1),
+      ]);
 
-      woredaCount = count ?? null;
+      const regionRows = (regions ?? []) as RegionGeoJsonRow[];
+
+      // Coverage, grouped from the rows themselves. A country is
+      // "operational" only when EVERY one of its regions is -- a single
+      // pending region has to pull the whole country back to "rules in
+      // co-design", since the page must never over-claim.
+      const byCountry = new Map<CountryIso3, RegionGeoJsonRow[]>();
+      for (const row of regionRows) {
+        const list = byCountry.get(row.country_iso3) ?? [];
+        list.push(row);
+        byCountry.set(row.country_iso3, list);
+      }
+      coverage = [...byCountry.entries()]
+        .map(([iso3, rows]) => ({
+          iso3,
+          districtCount: rows.length,
+          districtNames:
+            rows.length <= MAX_NAMED_DISTRICTS
+              ? rows
+                  .map((r) => ({ en: r.name_en, so: r.name_so }))
+                  .sort((a, b) => a.en.localeCompare(b.en))
+              : null,
+          rulesStatus: rows.every((r) => r.rules_status === "operational")
+            ? ("operational" as const)
+            : ("pending_codesign" as const),
+        }))
+        // Operational countries first, then by size -- Ethiopia leads because
+        // it is the live deployment, not because of its ISO code.
+        .sort((a, b) => {
+          if (a.rulesStatus !== b.rulesStatus) return a.rulesStatus === "operational" ? -1 : 1;
+          return b.districtCount - a.districtCount;
+        });
 
       const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at;
       if (latestCreatedAt) {
@@ -95,7 +142,7 @@ export default async function HomePage() {
         hazardLevelsByRegion.set(row.region_id, existing);
       }
 
-      const features = ((regions ?? []) as RegionGeoJsonRow[])
+      const features = regionRows
         .filter((region) => region.geom !== null)
         .map((region, index) => {
           const byHazard = hazardLevelsByRegion.get(region.id) ?? {};
@@ -118,11 +165,12 @@ export default async function HomePage() {
               // opens a detail panel, so there's nowhere to show a zone name.
               zone_so: null,
               zone_en: null,
-              // level='woreda' here is always ETH's existing 100 -- see the
-              // regions_geojson query below, unchanged from before the
-              // multi-country demo layer.
-              countryIso3: "ETH" as const,
-              rulesStatus: "operational" as const,
+              // Carried through from the row, not assumed: the preview now
+              // covers all four countries, so the partner districts have to
+              // arrive as pending_codesign or HazardMap would paint them as
+              // operational regions with no hazard level.
+              countryIso3: region.country_iso3,
+              rulesStatus: region.rules_status,
               cdiCoverage: null,
               level: maxLevel(Object.values(byHazard)),
               droughtLevel: byHazard.drought ?? null,
@@ -161,7 +209,7 @@ export default async function HomePage() {
     <LandingPage
       user={user}
       previewMapData={previewMapData}
-      woredaCount={woredaCount}
+      coverage={coverage}
       updatedHoursAgo={updatedHoursAgo}
       hasPublishedOutlook={hasPublishedOutlook}
     />
