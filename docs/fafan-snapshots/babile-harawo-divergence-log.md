@@ -18,3 +18,4 @@ Tracks whether Babile's and Harawo's rainfall anomalies keep diverging from the 
 | 2026-10-06 | +607% | +228% | +461% | no |
 | 2026-10-11 | +326% | -95% | +108% | no |
 | 2026-10-16 | -99% | -97% | -82% | no |
+| 2026-10-21 | +28% | -77% | +87% | no |
