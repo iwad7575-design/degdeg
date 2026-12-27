@@ -62,6 +62,9 @@ LEAF_LEVEL = {"ETH": "woreda", "KEN": "admin1", "UGA": "admin2", "ZAF": "admin2"
 # motivated adding this.
 HTTP_RETRY_DELAYS_S = [3, 6]
 
+# One year of dekads: how far back each run looks for gaps.
+MAX_DEKADS_CHECKED = 36
+
 CdiClass = str  # "none" | "watch" | "warning" | "alert" | "partial_recovery" | "full_recovery"
 
 
@@ -135,19 +138,54 @@ def fetch_hdx_package(year: int) -> list[dict] | None:
     return body["result"]["resources"]
 
 
-def find_latest_resource() -> dict | None:
-    """Checks this year's HDX dataset, falls back to last year's if empty --
-    same rationale as icpac.ts's original: early January can still need last
-    year's file until the new year's first resource is uploaded, given the
-    observed 3-13 week publish lag."""
+def list_resources() -> dict[date, dict]:
+    """Every dekad HDX has a file for, this year and last, keyed by the dekad's
+    start date. Last year is always included: with a 3-13 week publish lag,
+    files for the end of a year appear well into the next one."""
     now = datetime.now(timezone.utc)
-    candidates = fetch_hdx_package(now.year) or []
-    if not candidates:
-        candidates = fetch_hdx_package(now.year - 1) or []
-    if not candidates:
-        return None
-    candidates = sorted(candidates, key=lambda r: r["name"], reverse=True)
-    return candidates[0]
+    resources: dict[date, dict] = {}
+    for year in (now.year - 1, now.year):
+        try:
+            package = fetch_hdx_package(year) or []
+        except RuntimeError as exc:
+            # In January this year's page may not exist yet. At any other time
+            # carrying on would report "no gaps" from an incomplete list.
+            if year == now.year and now.month == 1:
+                print(f"  {exc}")
+                continue
+            raise
+        for resource in package:
+            dekad = parse_dekad_from_filename(resource["name"])
+            if dekad is not None:
+                resources[dekad.dekad_start] = resource
+    if not resources:
+        raise RuntimeError("HDX listed no ICPAC CDI file for this year or last")
+    return resources
+
+
+def find_missing_dekads(supabase: Client, available: list[date], region_count: int) -> list[date]:
+    """Available dekads that aren't fully cached, newest first. Goes back to the
+    oldest cached dekad, no further. HDX publishes dekads in batches (four on
+    3 November 2026), so taking only the newest file skips the others for good."""
+    oldest = (
+        supabase.table("icpac_cdi_readings").select("dekad_start").order("dekad_start").limit(1).execute().data
+    )
+    if not oldest:
+        return [max(available)]
+    oldest_cached = date.fromisoformat(oldest[0]["dekad_start"])
+
+    missing = []
+    for dekad_start in sorted((d for d in available if d >= oldest_cached), reverse=True)[:MAX_DEKADS_CHECKED]:
+        cached = (
+            supabase.table("icpac_cdi_readings")
+            .select("id", count="exact")
+            .eq("dekad_start", dekad_start.isoformat())
+            .limit(1)
+            .execute()
+        )
+        if (cached.count or 0) < region_count:
+            missing.append(dekad_start)
+    return missing
 
 
 def download_to_temp(url: str) -> str:
@@ -244,6 +282,16 @@ def compute_zonal_means(gdf: gpd.GeoDataFrame, raster_path: str) -> dict[str, fl
     return values
 
 
+def measure_resource(gdf: gpd.GeoDataFrame, resource: dict) -> dict[str, float]:
+    url = resource.get("download_url") or resource["url"]
+    print(f"Downloading {url} ...")
+    raster_path = download_to_temp(url)
+    try:
+        return compute_zonal_means(gdf, raster_path)
+    finally:
+        os.remove(raster_path)
+
+
 def log_run(
     supabase: Client,
     checked_at: str,
@@ -288,104 +336,75 @@ def main() -> int:
                 status = "covered" if country in ICPAC_COVERED_COUNTRIES else "source_not_available"
                 mark_source_coverage(supabase, country, status)
 
-        resource = find_latest_resource()
-        if resource is None:
-            print("No ICPAC CDI resource found.")
-            if not dry_run:
-                log_run(supabase, checked_at, outcome="no_data_available")
-            return 0
-
-        resolved_resource = resource["name"]
-        dekad = parse_dekad_from_filename(resource["name"])
-        if dekad is None:
-            raise RuntimeError(f"Could not parse dekad from ICPAC resource filename: {resource['name']}")
-        resolved_period_start = dekad.dekad_start.isoformat()
-
+        resources = list_resources()
+        newest = max(resources)
         gdf = load_region_geodataframe(supabase)
-
-        if not dry_run:
-            existing = (
-                supabase.table("icpac_cdi_readings")
-                .select("id", count="exact")
-                .eq("dekad_start", dekad.dekad_start.isoformat())
-                .execute()
-            )
-            already_cached = existing.count or 0
-            if already_cached >= len(gdf):
-                supabase.table("icpac_cdi_readings").update({"last_checked_at": checked_at}).eq(
-                    "dekad_start", dekad.dekad_start.isoformat()
-                ).execute()
-                print(f"Dekad {resource['name']} already cached for {already_cached} regions -- skipping download.")
-                log_run(
-                    supabase,
-                    checked_at,
-                    outcome="skipped_unchanged",
-                    resource_filename=resolved_resource,
-                    period_start=resolved_period_start,
-                )
-                return 0
-
-        download_url = resource.get("download_url") or resource["url"]
-        print(f"Downloading {download_url} ...")
-        raster_path = download_to_temp(download_url)
-        try:
-            zonal_means = compute_zonal_means(gdf, raster_path)
-        finally:
-            os.remove(raster_path)
-
-        if not zonal_means:
-            if not dry_run:
-                log_run(
-                    supabase,
-                    checked_at,
-                    outcome="no_data_available",
-                    resource_filename=resolved_resource,
-                    period_start=resolved_period_start,
-                )
-            return 0
 
         if dry_run:
             # Print machine-readable output for the comparison script to
             # consume -- never touches the DB.
             import json
 
+            zonal_means = measure_resource(gdf, resources[newest])
+            dekad = parse_dekad_from_filename(resources[newest]["name"])
             print(
                 json.dumps(
                     {
                         "dekad_start": dekad.dekad_start.isoformat(),
                         "dekad_end": dekad.dekad_end.isoformat(),
-                        "source_file": resource["name"],
+                        "source_file": resources[newest]["name"],
                         "zonal_means": zonal_means,
                     }
                 )
             )
             return 0
 
-        rows = [
-            {
-                "region_id": region_id,
-                "dekad_start": dekad.dekad_start.isoformat(),
-                "dekad_end": dekad.dekad_end.isoformat(),
-                "cdi_value": cdi_value,
-                "cdi_class": cdi_value_to_class(cdi_value),
-                "source_file": resource["name"],
-                "published_at": resource.get("last_modified"),
-                "last_checked_at": checked_at,
-            }
-            for region_id, cdi_value in zonal_means.items()
-        ]
+        missing = find_missing_dekads(supabase, list(resources), len(gdf))
+        if not missing:
+            supabase.table("icpac_cdi_readings").update({"last_checked_at": checked_at}).eq(
+                "dekad_start", newest.isoformat()
+            ).execute()
+            print(f"Newest dekad {resources[newest]['name']} is cached and there are no gaps.")
+            log_run(
+                supabase,
+                checked_at,
+                outcome="skipped_unchanged",
+                resource_filename=resources[newest]["name"],
+                period_start=newest.isoformat(),
+            )
+            return 0
 
-        supabase.table("icpac_cdi_readings").upsert(rows, on_conflict="region_id,dekad_start").execute()
-
-        print(f"Ingested {len(rows)} woreda readings for dekad {resource['name']}.")
-        log_run(
-            supabase,
-            checked_at,
-            outcome="ingested",
-            resource_filename=resolved_resource,
-            period_start=resolved_period_start,
-            regions_updated=len(rows),
-        )
+        print(f"{len(missing)} dekad(s) to fetch: {', '.join(d.isoformat() for d in missing)}")
+        for dekad_start in missing:
+            resource = resources[dekad_start]
+            resolved_resource = resource["name"]
+            resolved_period_start = dekad_start.isoformat()
+            dekad = parse_dekad_from_filename(resource["name"])
+            zonal_means = measure_resource(gdf, resource)
+            if zonal_means:
+                rows = [
+                    {
+                        "region_id": region_id,
+                        "dekad_start": dekad.dekad_start.isoformat(),
+                        "dekad_end": dekad.dekad_end.isoformat(),
+                        "cdi_value": cdi_value,
+                        "cdi_class": cdi_value_to_class(cdi_value),
+                        "source_file": resource["name"],
+                        "published_at": resource.get("last_modified"),
+                        "last_checked_at": checked_at,
+                    }
+                    for region_id, cdi_value in zonal_means.items()
+                ]
+                supabase.table("icpac_cdi_readings").upsert(rows, on_conflict="region_id,dekad_start").execute()
+            print(f"Ingested {len(zonal_means)} region readings for {resource['name']}.")
+            log_run(
+                supabase,
+                checked_at,
+                outcome="ingested" if zonal_means else "no_data_available",
+                resource_filename=resolved_resource,
+                period_start=resolved_period_start,
+                regions_updated=len(zonal_means),
+            )
         return 0
 
     except Exception as exc:  # noqa: BLE001 -- top-level job entrypoint, must always log before failing
