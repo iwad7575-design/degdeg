@@ -1,4 +1,5 @@
 import "server-only";
+import type { SeasonRainfall } from "./seasonRainfall";
 
 /** Stable identifiers for registered data sources -- extend when a new source is added. */
 export type DataSourceId = "open-meteo" | "icpac-cdi" | "chirps-rainfall" | "ndvi-eviirs" | "glofas-discharge";
@@ -15,7 +16,7 @@ export type NormalizedSignal = {
   /** Free-form but documented per source (e.g. "precipitation_forecast", "combined_drought_indicator") -- not a closed enum, so a new source can introduce a new variable without a type change here. */
   variable: string;
   /** A scalar, a label, or a small named bundle of numbers/strings (e.g. ForecastSummary, or NDVI's {pctOfMean, ndviValue, status: "interim"|"revised"}) -- whatever shape is natural for the variable. */
-  value: number | string | Record<string, number | string>;
+  value: number | string | Record<string, number | string | SeasonRainfall>;
   unit?: string;
   /** The signal's TRUE validity window -- not necessarily "today". A dekadal reading's period is the dekad it describes, however old that dekad turns out to be by the time it's actually published (see icpac.ts). */
   periodStart: string;

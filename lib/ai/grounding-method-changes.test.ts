@@ -25,10 +25,10 @@ describe("methodChangesInWindow", () => {
     expect(flaggedFor("2027-01-06T12:00:00Z")).toEqual([]);
   });
 
-  it("flags the dry-season cut-offs in any week whose baseline came before the first run with them", () => {
-    expect(flaggedFor("2026-12-28T12:00:00Z")).toContain("chirps-dry-season-cutoffs");
-    expect(flaggedFor("2027-01-03T12:00:00Z")).toContain("chirps-dry-season-cutoffs");
-    expect(flaggedFor("2027-01-05T12:00:00Z")).not.toContain("chirps-dry-season-cutoffs");
+  it.each(["chirps-dry-season-cutoffs", "chirps-season-total"])("flags %s in any week whose baseline came before the first run with it", (id) => {
+    expect(flaggedFor("2026-12-28T12:00:00Z")).toContain(id);
+    expect(flaggedFor("2027-01-03T12:00:00Z")).toContain(id);
+    expect(flaggedFor("2027-01-05T12:00:00Z")).not.toContain(id);
   });
 
   it("still flags a one-off change only when it falls inside the window", () => {

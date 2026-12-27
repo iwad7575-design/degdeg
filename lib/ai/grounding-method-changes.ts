@@ -94,6 +94,13 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     description:
       "Rainfall as a percentage of normal is no longer used for drought where under 3 mm is normal for 5 days, and is treated as unreliable where 3 to 5 mm is normal. In December that covers almost every woreda. Before this, small dry-season differences were read as large deficits, so a lower drought level after this date can come from the new cut-offs and must not be described as an improvement.",
   },
+  {
+    // Same first run as the cut-offs above.
+    date: "2026-12-28",
+    sourceId: "chirps-season-total",
+    description:
+      "Where the 5-day rainfall percentage can't be used, drought assessments now also use the total of the last main rainy season as a percentage of normal. Under 75% can support watch on its own but never warning; a normal or wet season counts against drought. A higher or lower drought level after this date can come from this new evidence rather than from a change in conditions.",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

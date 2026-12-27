@@ -1,4 +1,5 @@
 import { rainfallPctUse, type RainfallPctUse } from "@/lib/data-sources/rainfallNormal";
+import type { SeasonRainfall } from "@/lib/data-sources/seasonRainfall";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatSignedPercent } from "@/lib/map-layers";
 
@@ -10,6 +11,16 @@ export function storedRainfall(value: object) {
     pct: rainfallAnomalyPct,
     pctUse: typeof normalPer5DaysMm === "number" ? rainfallPctUse(normalPer5DaysMm) : null,
   };
+}
+
+/** The last main rainy season's total, for assessments that were given one. */
+export function lastSeasonText(value: object, t: Dictionary): string | null {
+  const { lastSeason } = value as { lastSeason?: SeasonRainfall };
+  if (!lastSeason) return null;
+  return t.panel.lastSeasonTemplate
+    .replace("{season}", t.panel.rainySeasons[lastSeason.season])
+    .replace("{mm}", lastSeason.rainfallMm.toFixed(0))
+    .replace("{pct}", lastSeason.pctOfNormal.toFixed(0));
 }
 
 /**

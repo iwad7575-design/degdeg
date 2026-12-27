@@ -6,6 +6,7 @@ import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 import type { ForecastSummary, RiverBasin } from "../data-sources/openMeteo";
 import type { RainfallPctUse } from "../data-sources/rainfallNormal";
+import { SEASON_DRY_BELOW_PCT, type RainySeasonId, type SeasonRainfall } from "../data-sources/seasonRainfall";
 import { FRESHNESS_LIMITS, type CachedSourceId } from "../data-sources/freshness";
 
 const MAX_ATTEMPTS = 2;
@@ -46,6 +47,8 @@ export type RainfallObservedInput = {
   rainfallAnomalyPct: number | null;
   /** Whether the normal is large enough for the percentage to mean anything (lib/data-sources/rainfallNormal.ts). Null when there is no percentage. */
   pctUse: RainfallPctUse | null;
+  /** Total of the last main rainy season (lib/data-sources/seasonRainfall.ts). Null outside the dry season, or when a reading is missing. */
+  lastSeason: SeasonRainfall | null;
   periodStart: string;
   periodEnd: string;
   publishedAt: string | null;
@@ -183,6 +186,28 @@ function missingReadingText(input: InterpretInput, sourceId: CachedSourceId, nam
   return `The newest ${name} for this woreda is ${excluded.ageDays} days old, past this system's ${FRESHNESS_LIMITS[sourceId].excludeAfterDays}-day limit, so it has been withheld. Say in your reasoning that no up-to-date ${name} was available, and do not cite "${sourceId}" in dataSources.`;
 }
 
+const SEASON_NAMES: Record<RainySeasonId, string> = {
+  gu: "Gu, March-May",
+  karan: "Karan, July-September",
+  deyr: "Deyr, October-December",
+};
+
+function lastSeasonText(s: SeasonRainfall, watchIsHighest: boolean): string[] {
+  const isDry = s.pctOfNormal < SEASON_DRY_BELOW_PCT;
+  return [
+    "",
+    "DROUGHT-SPECIFIC ADDITIONAL INPUT — total rainfall of the last main rainy season (CHIRPS, observed):",
+    `Last main rainy season (${SEASON_NAMES[s.season]}): ${s.rainfallMm.toFixed(0)}mm fell from ${s.firstDay} to ${s.lastDay}, ${s.pctOfNormal.toFixed(0)}% of the 1991-2020 normal for the same days (${s.normalMm.toFixed(0)}mm). This season normally brings ${s.shareOfYearPct.toFixed(0)}% of the year's rain in this woreda. Unlike a dry-season 5-day percentage, this one is reliable.`,
+    isDry
+      ? `That is a poor season (below ${SEASON_DRY_BELOW_PCT}% of normal). It is evidence of drought that lasts into the dry season, because pasture, wells and berkads were not refilled, even though dry weather is normal now. It can support 'watch' by itself, but it must play no part in a 'warning' or 'emergency': choose those only if the other evidence would justify them had you never seen this total. Do not add this total to an old or weak CDI reading to reach 'warning'.`
+      : `That is not a poor season (${SEASON_DRY_BELOW_PCT}% of normal or more), so it does not support a drought level, and the nearer to or above normal it is, the more it counts against one.`,
+    ...(watchIsHighest
+      ? ["Without this total, the other evidence for this woreda did not justify 'warning'. The highest drought level you may choose is therefore 'watch'."]
+      : []),
+    "Weigh it together with vegetation, which shows current conditions. Your drought reasoning MUST name the season, state this percentage and say how it affected the level.",
+  ];
+}
+
 /** Below this, vegetation counts as "below normal" -- the same cut-off as the map legend (NDVI_BUCKETS). */
 const NDVI_BELOW_NORMAL_PCT = 90;
 
@@ -208,7 +233,7 @@ function isRainfallPctWithheld(input: InterpretInput): boolean {
   return use === "ignored" || (use === "unreliable" && !hasOtherDroughtSignal(input));
 }
 
-function buildPrompt(input: InterpretInput): { system: string; user: string } {
+function buildPrompt(input: InterpretInput, watchIsHighest = false): { system: string; user: string } {
   const system = [
     "You are the hazard-interpretation stage (Stage 1) of Degdeg, a climate-health early warning system for the Somali Region of Ethiopia.",
     "Read the 14-day forecast data for one woreda and produce TWO independent structured hazard assessments: one for drought, one for flood. Every woreda gets both, every run — never skip either one just because the signal for it is weak.",
@@ -329,11 +354,12 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
       `${r.rainfallMm.toFixed(1)}mm actually fell over ${r.periodStart} to ${r.periodEnd} (a 5-day CHIRPS pentad)${anomalyText === null ? "" : `, an anomaly of ${anomalyText}`}. ${ageText("chirps-rainfall", r.ageDays)}`,
       "This is an OBSERVATION of what already fell, not a forecast — distinct from the Open-Meteo 14-day outlook above.",
       anomalyText === null
-        ? "Very little rain is normal for this woreda at this time of year, so no percentage of normal is given: it would be misleading. Little or no rain, observed or forecast, is expected in this season and is NOT evidence of drought by itself. Do not call this reading a deficit, below normal or low for the season, and do not state or estimate a percentage for it. Any drought level above 'low' needs evidence from another input."
+        ? "Very little rain is normal for this woreda at this time of year, so no percentage of normal is given: it would be misleading. Little or no rain, observed or forecast, is expected in this season and is NOT evidence of drought by itself. Do not call this reading a deficit, below normal or low for the season, and do not state or estimate a percentage for it. Any drought level above 'low' needs other evidence: the CDI, vegetation, a bulletin or the last rainy season's total."
         : r.pctUse === "unreliable"
           ? "This percentage is UNRELIABLE: so little rain is normal for this woreda at this time of year that a few millimetres change it a lot. If you mention it, call it unreliable. It must not be the main reason for any drought level."
           : "Weight it for the DROUGHT assessment specifically as evidence of already-occurring rainfall deficit or surplus.",
       "Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"chirps-rainfall\".",
+      ...(r.lastSeason ? lastSeasonText(r.lastSeason, watchIsHighest) : []),
     );
   } else {
     system.push(
@@ -408,12 +434,42 @@ function toAssessments(parsed: DualHazardAssessment): DualHazardResult {
   };
 }
 
-/** AI Stage 1 — interpret. See docs/impact-rules-v1.md Part A. */
-export async function interpretHazard(
-  input: InterpretInput,
-): Promise<InterpretResult> {
+const isAboveWatch = (level: string) => level === "warning" || level === "emergency";
+
+/**
+ * AI Stage 1 — interpret. See docs/impact-rules-v1.md Part A.
+ *
+ * A poor rainy season may support watch but never warning. Telling the model
+ * so was not enough: on 27 December 2026 it raised four woredas to warning by
+ * adding the season to a 77-day-old CDI. So a warning reached with a poor
+ * season is assessed again without it, and stands only if it is reached again.
+ */
+export async function interpretHazard(input: InterpretInput): Promise<InterpretResult> {
+  const result = await interpretOnce(input);
+  const season = input.rainfallObserved?.lastSeason;
+  if (
+    result.status !== "ok" ||
+    !input.rainfallObserved ||
+    !season ||
+    season.pctOfNormal >= SEASON_DRY_BELOW_PCT ||
+    !isAboveWatch(result.assessments.drought.level)
+  ) {
+    return result;
+  }
+
+  const withoutSeason = await interpretOnce({
+    ...input,
+    rainfallObserved: { ...input.rainfallObserved, lastSeason: null },
+  });
+  if (withoutSeason.status !== "ok" || isAboveWatch(withoutSeason.assessments.drought.level)) {
+    return withoutSeason;
+  }
+  return interpretOnce(input, true);
+}
+
+async function interpretOnce(input: InterpretInput, watchIsHighest = false): Promise<InterpretResult> {
   const client = createAIClient();
-  const { system, user } = buildPrompt(input);
+  const { system, user } = buildPrompt(input, watchIsHighest);
   const prompt = `${system}\n\n${user}`;
   const failedAttempts: unknown[] = [];
 
@@ -468,6 +524,12 @@ export async function interpretHazard(
       (ndviProvided
         ? parsed.drought.dataSources.includes("ndvi-eviirs")
         : !parsed.drought.dataSources.includes("ndvi-eviirs"));
+    // Checked here because the prompt can only ask for it. interpretHazard()
+    // covers a poor season that adds to other evidence.
+    const droughtLevelBacked =
+      parsed === null ||
+      !isAboveWatch(parsed.drought.level) ||
+      (!watchIsHighest && (!input.rainfallObserved?.lastSeason || hasOtherDroughtSignal(input)));
     const ok =
       parsed !== null &&
       floodConfidenceHonest &&
@@ -475,7 +537,8 @@ export async function interpretHazard(
       floodGlofasCitationHonest &&
       droughtCdiCitationHonest &&
       droughtChirpsCitationHonest &&
-      droughtNdviCitationHonest;
+      droughtNdviCitationHonest &&
+      droughtLevelBacked;
 
     await logAICall({
       stage: "interpret",
@@ -508,7 +571,9 @@ export async function interpretHazard(
               ? "drought dataSources didn't match whether a CDI reading was actually provided"
               : !droughtChirpsCitationHonest
                 ? "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided"
-                : "drought dataSources didn't match whether an NDVI reading was actually provided";
+                : !droughtNdviCitationHonest
+                  ? "drought dataSources didn't match whether an NDVI reading was actually provided"
+                  : "drought was above watch without enough evidence besides the season total";
     failedAttempts.push({ attempt, rawResponse, reason });
   }
 

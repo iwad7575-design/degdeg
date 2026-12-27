@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dictionaries } from "@/lib/i18n/dictionaries";
-import { rainfallText, storedRainfall } from "@/lib/rainfallText";
+import { lastSeasonText, rainfallText, storedRainfall } from "@/lib/rainfallText";
 import { normalPer5Days, rainfallPctUse, rainfallReading } from "./rainfallNormal";
 
 describe("rainfall percentage cut-offs", () => {
@@ -33,6 +33,11 @@ describe("rainfallText", () => {
     expect(show({ rainfallMm: 0.1, rainfallAnomalyPct: -88, normalPer5DaysMm: 0.6 })).not.toContain("88");
     expect(show({ rainfallMm: 1, rainfallAnomalyPct: -75, normalPer5DaysMm: 4 })).toMatch(/1\.0 mm \(-75%.*unreliable/);
     expect(show({ rainfallMm: 9, rainfallAnomalyPct: -10, normalPer5DaysMm: 10 })).toBe("Observed rainfall: 9.0 mm (-10% vs. the 1991–2020 normal)");
+  });
+  it("adds the last rainy season when the assessment was given one", () => {
+    const lastSeason = { season: "karan", rainfallMm: 65.9, pctOfNormal: 53.2 };
+    expect(lastSeasonText({ rainfallMm: 0.3, lastSeason }, dictionaries.en)).toBe("Last main rainy season (July–September): 66 mm, 53% of normal");
+    expect(lastSeasonText({ rainfallMm: 0.3 }, dictionaries.en)).toBeNull();
   });
   it("still shows the percentage an older assessment was made with", () => {
     expect(show({ rainfallMm: 0.1, rainfallAnomalyPct: -88 })).toContain("-88%");

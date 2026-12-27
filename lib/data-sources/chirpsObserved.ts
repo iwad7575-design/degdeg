@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "../supabase/admin";
 import { RAINFALL_COLUMNS, rainfallReading, type RainfallRow } from "./rainfallNormal";
+import { lastRainySeason, type SeasonRainfall } from "./seasonRainfall";
 import type { DataSource, DataSourceFetchResult, NormalizedSignal, RegionInput } from "./types";
 
 const CHIRPS_ATTRIBUTION =
@@ -27,14 +28,25 @@ export const chirpsObservedSource: DataSource = {
     const supabase = createAdminClient();
     const regionIds = regions.map((r) => r.region_id);
 
-    const { data, error } = await supabase
-      .from("chirps_rainfall_readings")
-      .select(`${RAINFALL_COLUMNS}, published_at, fetched_at, source_file`)
-      .in("region_id", regionIds)
-      .order("period_start", { ascending: false });
+    const [{ data, error }, { data: normals, error: normalsError }] = await Promise.all([
+      supabase
+        .from("chirps_rainfall_readings")
+        .select(`${RAINFALL_COLUMNS}, published_at, fetched_at, source_file`)
+        .in("region_id", regionIds)
+        .order("period_start", { ascending: false }),
+      supabase
+        .from("climatology_baselines")
+        .select("region_id, month, mean_value")
+        .eq("variable", "chirps_rainfall_monthly")
+        .in("region_id", regionIds),
+    ]);
 
     if (error) {
       throw new Error(`Failed to read chirps_rainfall_readings: ${error.message}`);
+    }
+
+    if (normalsError) {
+      throw new Error(`Failed to read climatology_baselines: ${normalsError.message}`);
     }
 
     const latestByRegion = new Map<string, ChirpsReadingRow>();
@@ -58,11 +70,21 @@ export const chirpsObservedSource: DataSource = {
       // confused with "zero anomaly."
       // The normal goes along with the percentage, which can't be judged without it.
       const reading = rainfallReading(row);
-      const value: Record<string, number> = { rainfallMm: reading.rainfallMm };
+      const value: Record<string, number | SeasonRainfall> = { rainfallMm: reading.rainfallMm };
       if (reading.anomalyPct !== null && reading.normalPer5DaysMm !== null) {
         value.rainfallAnomalyPct = reading.anomalyPct;
         value.normalPer5DaysMm = reading.normalPer5DaysMm;
       }
+
+      // Only while the 5-day percentage can't be trusted, i.e. in a dry season.
+      const lastSeason =
+        reading.pctUse === "ignored" || reading.pctUse === "unreliable"
+          ? lastRainySeason(
+              ((data ?? []) as unknown as ChirpsReadingRow[]).filter((r) => r.region_id === region.region_id),
+              new Map((normals ?? []).filter((n) => n.region_id === region.region_id).map((n) => [n.month as number, n.mean_value as number])),
+            )
+          : null;
+      if (lastSeason) value.lastSeason = lastSeason;
       signals.push({
         sourceId: "chirps-rainfall",
         variable: "observed_rainfall",

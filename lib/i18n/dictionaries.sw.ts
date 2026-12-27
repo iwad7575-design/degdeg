@@ -203,6 +203,8 @@ export const swOverrides: DeepPartial<Dictionary> = {
     chirpsAnomalyTemplate: "{pct} ikilinganishwa na kawaida ya 1991–2020",
     rainPctIgnored: "kawaida hapa ni chini ya mm 3 kwa siku 5, kwa hiyo hakuna asilimia",
     rainPctUnreliable: "si ya kutegemewa: kawaida hapa ni mm 3–5 tu kwa siku 5",
+    lastSeasonTemplate: "Msimu mkuu wa mvua uliopita ({season}): mm {mm}, {pct}% ya kawaida",
+    rainySeasons: { gu: "Machi–Mei", karan: "Julai–Septemba", deyr: "Oktoba–Desemba" },
     chirpsAnomalyUnavailable: "kawaida bado haijakokotolewa",
     ndviObservedTemplate: "Mimea: {pct}% ya kawaida",
     ndviRawValueTemplate: "NDVI ghafi {value}",

@@ -1,3 +1,4 @@
+import type { RainySeasonId } from "@/lib/data-sources/seasonRainfall";
 import { mergeWithEnglishFallback } from "./fallback";
 import { swOverrides } from "./dictionaries.sw";
 
@@ -239,6 +240,9 @@ export type Dictionary = {
     /** Follow the millimetres when the normal is too small for a percentage, or nearly so (lib/data-sources/rainfallNormal.ts). */
     rainPctIgnored: string;
     rainPctUnreliable: string;
+    /** "{season}" is one of rainySeasons, "{pct}" has no percent sign. */
+    lastSeasonTemplate: string;
+    rainySeasons: Record<RainySeasonId, string>;
     /** "{pct}" is replaced with the NDVI percent-of-2012-2021-mean, e.g. "78". */
     ndviObservedTemplate: string;
     /** "{value}" is replaced with the raw NDVI value, e.g. "0.23". */
@@ -859,6 +863,9 @@ const so: Dictionary = {
     chirpsAnomalyUnavailable: "celceliska wali lama xisaabin",
     rainPctIgnored: "caadiyan halkan 5 maalmood waxaa ka da'a wax ka yar 3 mm, sidaas darteed boqolley lama bixiyo", // TODO(so): translator review
     rainPctUnreliable: "lama isku halleyn karo: caadiyan halkan 5 maalmood waxaa ka da'a 3–5 mm oo keliya", // TODO(so): translator review
+    // TODO(so): translator review
+    lastSeasonTemplate: "Xilli-roobaadkii weynaa ee ugu dambeeyay ({season}): {mm} mm, {pct}% caadiga",
+    rainySeasons: { gu: "Maarso–Maajo", karan: "Luulyo–Sebtembar", deyr: "Oktoobar–Disembar" },
     ndviObservedTemplate: "Dhirta: {pct}% celceliska",
     ndviRawValueTemplate: "NDVI cad {value}",
     ndviInterimTag: "ku meel gaar ah",
@@ -1453,6 +1460,8 @@ const en: Dictionary = {
     chirpsAnomalyUnavailable: "normal not yet computed",
     rainPctIgnored: "under 3 mm is normal here in 5 days, so no percentage is given",
     rainPctUnreliable: "unreliable: only 3–5 mm is normal here in 5 days",
+    lastSeasonTemplate: "Last main rainy season ({season}): {mm} mm, {pct}% of normal",
+    rainySeasons: { gu: "March–May", karan: "July–September", deyr: "October–December" },
     ndviObservedTemplate: "Vegetation: {pct}% of normal",
     ndviRawValueTemplate: "raw NDVI {value}",
     ndviInterimTag: "provisional",

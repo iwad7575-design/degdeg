@@ -211,6 +211,7 @@ describe("interpretHazard", () => {
     rainfallMm: 16.3,
     rainfallAnomalyPct: -28.2,
     pctUse: "reliable" as const,
+    lastSeason: null,
     periodStart: "2026-08-06",
     periodEnd: "2026-08-10",
     publishedAt: "2026-08-12T15:57:20.000Z",
@@ -564,6 +565,81 @@ describe("interpretHazard", () => {
       const prompt = await promptFor(rain("reliable"));
       expect(prompt).toContain("-28% relative");
       expect(prompt).not.toContain("UNRELIABLE");
+    });
+  });
+
+  describe("last main rainy season", () => {
+    const season = (pctOfNormal: number) => ({
+      rainfallObserved: {
+        ...rainfallObserved,
+        pctUse: "ignored" as const,
+        lastSeason: {
+          season: "karan" as const, year: 2026, rainfallMm: 66, normalMm: 124, pctOfNormal, shareOfYearPct: 45,
+          firstDay: "2026-07-01", lastDay: "2026-09-30",
+        },
+      },
+    });
+    const drought = (level: string, dataSources: string[]) =>
+      chatCompletion({ ...validDualAssessment, drought: { ...validDualAssessment.drought, level, dataSources } });
+    const rainOnly = ["open-meteo", "chirps-rainfall"];
+
+    it("tells the model whether the season was poor, on each side of the cut-off", async () => {
+      expect(await promptFor(season(74.9))).toContain("That is a poor season");
+      logAICallMock.mockClear();
+      expect(await promptFor(season(75))).toContain("That is not a poor season");
+    });
+
+    it("accepts watch on a poor season alone", async () => {
+      parseMock.mockResolvedValue(drought("watch", rainOnly));
+      expect((await interpretHazard({ ...baseInput, ...season(53) })).status).toBe("ok");
+    });
+
+    it.each(["warning", "emergency"])("never accepts %s on a poor season alone", async (level) => {
+      parseMock.mockResolvedValue(drought(level, rainOnly));
+      expect((await interpretHazard({ ...baseInput, ...season(53) })).status).toBe("escalated");
+      expect(parseMock).toHaveBeenCalledTimes(2);
+    });
+
+    describe("with an ICPAC warning as well", () => {
+      const withCdi = (pct: number) => ({
+        ...baseInput, ...season(pct), droughtIndicator: { ...droughtIndicator, cdiClass: "warning" as const },
+      });
+      const sources = [...rainOnly, "icpac-cdi"];
+      const systemPrompt = (call: number) => JSON.stringify(parseMock.mock.calls[call]);
+
+      it("keeps a warning that is reached again without the season", async () => {
+        parseMock.mockResolvedValue(drought("warning", sources));
+        const result = await interpretHazard(withCdi(53));
+        expect(result.status === "ok" && result.assessments.drought.level).toBe("warning");
+        expect(parseMock).toHaveBeenCalledTimes(2);
+        expect(systemPrompt(0)).toContain("That is a poor season");
+        expect(systemPrompt(1)).not.toContain("Last main rainy season");
+      });
+
+      it("holds the level at watch when the season is what tipped it to warning", async () => {
+        parseMock
+          .mockResolvedValueOnce(drought("warning", sources))
+          .mockResolvedValueOnce(drought("watch", sources))
+          .mockResolvedValueOnce(drought("watch", sources));
+        const result = await interpretHazard(withCdi(53));
+        expect(result.status === "ok" && result.assessments.drought.level).toBe("watch");
+        expect(systemPrompt(2)).toContain("The highest drought level you may choose is therefore 'watch'");
+      });
+
+      it("escalates rather than publishing a warning the season tipped", async () => {
+        parseMock
+          .mockResolvedValueOnce(drought("warning", sources))
+          .mockResolvedValueOnce(drought("watch", sources))
+          .mockResolvedValue(drought("warning", sources));
+        expect((await interpretHazard(withCdi(53))).status).toBe("escalated");
+        expect(parseMock).toHaveBeenCalledTimes(4);
+      });
+
+      it("does not reassess when the season was not poor", async () => {
+        parseMock.mockResolvedValue(drought("warning", sources));
+        expect((await interpretHazard(withCdi(90))).status).toBe("ok");
+        expect(parseMock).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

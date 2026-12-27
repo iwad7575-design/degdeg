@@ -6,7 +6,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatLongDate } from "@/lib/i18n/formatDate";
 import { Badge } from "@/components/ui/badge";
 import { StaleBadge } from "@/components/dashboard/StaleBadge";
-import { rainfallText, storedRainfall } from "@/lib/rainfallText";
+import { lastSeasonText, rainfallText, storedRainfall } from "@/lib/rainfallText";
 import { daysSince, readingAge } from "@/lib/data-sources/freshness";
 import { LEVEL_ICONS } from "@/lib/hazard-icons";
 import { isActionApplicableAtLevel, LEVEL_BADGE_CLASSES } from "@/lib/hazard-levels";
@@ -41,7 +41,7 @@ function readingText(source: ReviewSource, t: Dictionary): string | null {
   if (forecastMm !== null) return t.admin.forecastRainTemplate.replace("{mm}", forecastMm.toFixed(1));
 
   const rainfall = rainfallText(storedRainfall(value), t);
-  if (rainfall) return rainfall;
+  if (rainfall) return [rainfall, lastSeasonText(value, t)].filter(Boolean).join(". ");
 
   const pctOfMean = number("pctOfMean");
   if (pctOfMean !== null) return t.panel.ndviObservedTemplate.replace("{pct}", pctOfMean.toFixed(0));

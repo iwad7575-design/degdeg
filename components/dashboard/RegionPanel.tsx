@@ -44,7 +44,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkline } from "./Sparkline";
 import { readingAge, type ReadingAge } from "@/lib/data-sources/freshness";
 import type { RainfallPctUse } from "@/lib/data-sources/rainfallNormal";
-import { rainfallText, storedRainfall } from "@/lib/rainfallText";
+import { lastSeasonText, rainfallText, storedRainfall } from "@/lib/rainfallText";
 import { retryOnce } from "@/lib/supabase/retryOnce";
 import { PrepareChecklists } from "./PrepareChecklists";
 import { checklistsAtWatch, type ReadinessChecklist } from "@/lib/readiness";
@@ -506,7 +506,8 @@ export function RegionPanel({
                         const periodText = t.panel.chirpsPeriodTemplate
                           .replace("{start}", formatLongDate(s.periodStart, lang))
                           .replace("{end}", formatLongDate(s.periodEnd, lang));
-                        chirpsLabel = rainText ? `${rainText}, ${periodText}` : null;
+                        const seasonText = lastSeasonText(s.value, t);
+                        chirpsLabel = rainText ? `${rainText}, ${periodText}${seasonText ? `. ${seasonText}` : ""}` : null;
                       }
 
                       // NDVI: pctOfMean (FEWS NET's own precomputed anomaly)
