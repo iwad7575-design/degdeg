@@ -292,6 +292,22 @@ export type Dictionary = {
     staleForecastFlag: string;
     staleForecastNote: string;
     loadError: string;
+    /** Shown above the review list when the details of what confirming publishes are missing. The Confirm buttons are off then. */
+    detailsLoadError: string;
+    dataUsedTitle: string;
+    dataNotUsedTitle: string;
+    noSources: string;
+    openMeteoName: string;
+    /** "{mm}" is the total over the 14-day forecast. */
+    forecastRainTemplate: string;
+    readingAgeTemplate: string;
+    forecastAgeTemplate: string;
+    risksTitle: string;
+    noRisks: string;
+    /** On an emergency-level health risk, which confirming the hazard does not publish. */
+    emergencyRiskStaysHidden: string;
+    /** On a rule cited before rule conditions were checked. */
+    ruleNotChecked: string;
   };
   reviewQueue: {
     title: string;
@@ -867,6 +883,19 @@ const so: Dictionary = {
     staleForecastFlag: "Waxay ku salaysan tahay saadaal waqtigeedii dhaafay",
     staleForecastNote: "Saadaasha webiga ee digniintan lagu saleeyay taariikhdeedii way dhaaftay markii qiimaynta la sameeyay. Hubi xaaladda hadda ka hor intaadan go'aan gaarin.",
     loadError: "Xaaladaha khatarta lama soo dejin karin, markaa liiska hoose ma dhammaystirna. Dib u soo deji bogga.",
+    // TODO(so): translator review -- new strings.
+    detailsLoadError: "Faahfaahinta waxa la daabici doono lama soo dejin karin, markaa waxba lama xaqiijin karo hadda. Dib u soo deji bogga.",
+    dataUsedTitle: "Xogta la isticmaalay",
+    dataNotUsedTitle: "Aan la isticmaalin, aad bay u duugowday",
+    noSources: "Xog lama diiwaangelin.",
+    openMeteoName: "Saadaasha roobka (Open-Meteo)",
+    forecastRainTemplate: "{mm} mm wadarta 14 maalmood",
+    readingAgeTemplate: "da'da maanta: {days} maalmood",
+    forecastAgeTemplate: "la soo qaatay {days} maalmood ka hor",
+    risksTitle: "Khataraha caafimaadka ee xaqiijintu daabici doonto",
+    noRisks: "Ma jiraan. Xaqiijintu waxay daabacaysaa heerka khatarta oo keliya.",
+    emergencyRiskStaysHidden: "Waa heer xaalad degdeg ah: way qarsoonaanaysaa xitaa haddii aad xaqiijiso.",
+    ruleNotChecked: "Shuruudaha xeerkan lama hubin. Khatartan waxaa la sameeyay ka hor intaan hubintu bilaaban.",
   },
   reviewQueue: {
     title: "Safka Baaritaanka",
@@ -1434,6 +1463,18 @@ const en: Dictionary = {
     staleForecastFlag: "Based on an out-of-date forecast",
     staleForecastNote: "The river forecast behind this warning was already past its date when the assessment was made. Check current conditions before deciding.",
     loadError: "Hazard states could not be loaded, so the lists below are incomplete. Reload the page.",
+    detailsLoadError: "The details of what would be published could not be loaded, so nothing can be confirmed right now. Reload the page.",
+    dataUsedTitle: "Data used",
+    dataNotUsedTitle: "Not used, too old",
+    noSources: "No data sources recorded.",
+    openMeteoName: "Rainfall forecast (Open-Meteo)",
+    forecastRainTemplate: "{mm} mm in total over 14 days",
+    readingAgeTemplate: "age today: {days} days",
+    forecastAgeTemplate: "fetched {days} days ago",
+    risksTitle: "Health risks that confirming will publish",
+    noRisks: "None. Confirming publishes only the hazard level.",
+    emergencyRiskStaysHidden: "Emergency level: stays hidden even after you confirm.",
+    ruleNotChecked: "This rule's conditions were not checked. The risk was made before the checks began.",
   },
   reviewQueue: {
     title: "Review Queue",

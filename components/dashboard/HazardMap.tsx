@@ -11,7 +11,8 @@ import {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { LEVEL_COLORS, LEVEL_ICONS, type HazardLevel, type HeldStatus } from "@/lib/hazard-levels";
+import { LEVEL_ICONS } from "@/lib/hazard-icons";
+import { LEVEL_COLORS, type HazardLevel, type HeldStatus } from "@/lib/hazard-levels";
 import {
   buildFillColorExpression,
   buildFillOpacityExpression,

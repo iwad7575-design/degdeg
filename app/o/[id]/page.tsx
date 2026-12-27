@@ -20,6 +20,7 @@ import { LEVEL_BADGE_CLASSES, HAZARD_LEVELS } from "@/lib/hazard-levels";
 import { HtmlLang } from "@/components/i18n/HtmlLang";
 import { NotConfigured } from "@/components/NotConfigured";
 import { PrintButton } from "@/components/advisories/PrintButton";
+import { heldNote } from "@/lib/ai/heldNote";
 import type { OutlookOutput, GenerateOutlookInput } from "@/lib/ai/outlook";
 
 type WeeklyOutlookRow = {
@@ -79,6 +80,8 @@ export default async function PublicOutlookPage({
   }
 
   const facts = outlook.facts;
+  // Outlooks from before 27 December 2026 have no count.
+  const held = heldNote(facts.heldWarnings ?? 0);
   const publishedDate = formatLongDate(outlook.published_at, lang);
 
   return (
@@ -149,6 +152,7 @@ export default async function PublicOutlookPage({
 
           <section className="flex flex-col gap-1.5 border-t border-border pt-4">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t.outlook.highestRiskTitle}</h2>
+            {held && <p className="text-xs font-medium text-foreground">{held[contentLanguage(lang)]}</p>}
             {facts.highestRiskWoredas.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t.outlook.noHighestRisk}</p>
             ) : (

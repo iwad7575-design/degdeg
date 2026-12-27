@@ -1,5 +1,5 @@
-import { CircleCheck, CircleDashed, Eye, TriangleAlert, Siren, type LucideIcon } from "lucide-react";
-
+// Keep this file free of UI imports: the AI pipeline and scripts load it outside
+// the browser, where the icon library crashes. Icons are in lib/hazard-icons.ts.
 export const HAZARD_LEVELS = ["low", "watch", "warning", "emergency"] as const;
 export type HazardLevel = (typeof HAZARD_LEVELS)[number];
 
@@ -44,20 +44,6 @@ export const LEVEL_BADGE_CLASSES: Record<HazardLevel | "none", string> = {
   watch: "bg-yellow-100 text-yellow-900 dark:bg-yellow-950 dark:text-yellow-300",
   warning: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-300",
   emergency: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-300",
-};
-
-/**
- * Small severity glyph so level is never conveyed by color alone at a
- * glance (legend, map hover tooltip). "none" gets its own dashed-circle
- * glyph, distinct from "low"'s solid checkmark -- "not yet assessed" and
- * "assessed as low risk" are different claims and must never look the same.
- */
-export const LEVEL_ICONS: Record<HazardLevel | "none", LucideIcon> = {
-  none: CircleDashed,
-  low: CircleCheck,
-  watch: Eye,
-  warning: TriangleAlert,
-  emergency: Siren,
 };
 
 /**

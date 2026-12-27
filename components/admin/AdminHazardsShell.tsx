@@ -6,9 +6,9 @@ import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
+import { LEVEL_ICONS } from "@/lib/hazard-icons";
 import {
   LEVEL_BADGE_CLASSES,
-  LEVEL_ICONS,
   type HazardLevel,
   type HazardType,
 } from "@/lib/hazard-levels";
@@ -16,8 +16,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HazardForm } from "./HazardForm";
+import { ReviewDetailsPanel } from "./ReviewDetailsPanel";
 import { reviewHazardStates, type ReviewDecision } from "@/app/admin/hazards/actions";
 import type { CurrentUser } from "@/lib/auth/types";
+import type { ReviewDetails } from "@/lib/reviewDetails";
 
 type Woreda = { id: string; name_so: string; name_en: string };
 
@@ -43,9 +45,12 @@ type HazardStateRow = {
  */
 function NeedsReviewSection({
   rows,
+  details,
   woredaById,
 }: {
   rows: HazardStateRow[];
+  /** Null when they could not be loaded: nothing can be confirmed then. */
+  details: ReviewDetails | null;
   woredaById: Map<string, Woreda>;
 }) {
   const { lang, t } = useLanguage();
@@ -100,7 +105,7 @@ function NeedsReviewSection({
           <Button
             size="sm"
             className="h-9"
-            disabled={pendingIds.size > 0}
+            disabled={pendingIds.size > 0 || !details}
             onClick={() => handleDecision([...selected], "confirmed")}
           >
             {t.admin.confirmSelected} ({selected.size})
@@ -117,8 +122,15 @@ function NeedsReviewSection({
         </p>
       )}
 
+      {!details && (
+        <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm text-destructive">
+          {t.admin.detailsLoadError}
+        </p>
+      )}
+
       <div className="flex flex-col gap-2">
         {rows.map((row) => {
+          const detail = details?.byHazardId[row.id];
           const woreda = woredaById.get(row.region_id);
           const Icon = LEVEL_ICONS[row.level];
           const isRowPending = pendingIds.has(row.id);
@@ -167,11 +179,16 @@ function NeedsReviewSection({
                 {row.reasoning && (
                   <p className="pl-6 text-xs leading-relaxed text-muted-foreground">{row.reasoning}</p>
                 )}
+                {details && detail && (
+                  <div className="pl-6">
+                    <ReviewDetailsPanel detail={detail} rules={details.rules} actions={details.actions} />
+                  </div>
+                )}
                 <div className="flex gap-2 pl-6">
                   <Button
                     size="sm"
                     className="h-9"
-                    disabled={isRowPending}
+                    disabled={isRowPending || !detail}
                     onClick={() => handleDecision([row.id], "confirmed")}
                   >
                     {isRowPending ? t.admin.confirming : t.admin.confirmAction}
@@ -199,12 +216,14 @@ function AdminContent({
   woredas,
   hazardStates,
   loadFailed,
+  reviewDetails,
   user,
   reviewQueuePendingCount,
 }: {
   woredas: Woreda[];
   hazardStates: HazardStateRow[];
   loadFailed: boolean;
+  reviewDetails: ReviewDetails | null;
   user: CurrentUser;
   reviewQueuePendingCount: number;
 }) {
@@ -213,8 +232,8 @@ function AdminContent({
   const needsReviewRows = hazardStates.filter((r) => r.needs_review && !r.review_decision);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <header className="flex items-center justify-between gap-3">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <Link
             href="/dashboard"
@@ -225,7 +244,7 @@ function AdminContent({
           </Link>
           <h1 className="truncate font-heading text-lg font-semibold text-foreground">{t.admin.title}</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/alerts"
             className="rounded-md px-2 py-1 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -280,7 +299,7 @@ function AdminContent({
         </p>
       )}
 
-      <NeedsReviewSection rows={needsReviewRows} woredaById={woredaById} />
+      <NeedsReviewSection rows={needsReviewRows} details={reviewDetails} woredaById={woredaById} />
 
       <section>
         <h2 className="mb-2 text-sm font-medium text-muted-foreground">
@@ -343,6 +362,7 @@ export function AdminHazardsShell(props: {
   woredas: Woreda[];
   hazardStates: HazardStateRow[];
   loadFailed: boolean;
+  reviewDetails: ReviewDetails | null;
   user: CurrentUser;
   reviewQueuePendingCount: number;
 }) {

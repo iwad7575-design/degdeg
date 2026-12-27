@@ -4,6 +4,7 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { createAIClient, AI_MODEL } from "./client";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
+import { heldPromptRules, withHeldNote } from "./heldNote";
 import type { HazardLevel } from "../hazard-levels";
 
 const MAX_ATTEMPTS = 2;
@@ -94,6 +95,8 @@ export type GenerateOutlookInput = {
    * week-over-week conditions. See the matching hard rule below.
    */
   methodChangeCaveats: string[];
+  /** Warnings waiting for review, so missing from every count and list above (countHeldWarnings()). */
+  heldWarnings: number;
 };
 
 export type GenerateOutlookResult =
@@ -118,6 +121,7 @@ function buildPrompt(input: GenerateOutlookInput): { system: string; user: strin
     "  - memo: the full formal bulletin -- a heading, the reporting period, and every section (regional hazard picture, highest-risk woredas, changes since last week, anticipated health risks with citations, recommended actions, and the uncertainty/data-vintage statement).",
     "- Write natural Somali, not a literal word-for-word translation of the English version.",
     "- If a section has no facts (e.g. no woredas currently elevated), say so plainly rather than fabricating content for it.",
+    ...heldPromptRules(input.heldWarnings),
   ].join("\n");
 
   // healthRisks' own rationale text is dropped from the prompt (kept in the
@@ -199,7 +203,7 @@ export async function generateWeeklyOutlook(
     });
 
     if (ok) {
-      return { status: "ok", content: parsed as OutlookOutput };
+      return { status: "ok", content: withHeldNote(parsed as OutlookOutput, input.heldWarnings) };
     }
 
     failedAttempts.push({ attempt, rawResponse });

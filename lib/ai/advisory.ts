@@ -4,6 +4,7 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { createAIClient, AI_MODEL } from "./client";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
+import { heldPromptRules, withHeldNote } from "./heldNote";
 
 const MAX_ATTEMPTS = 2;
 
@@ -60,6 +61,8 @@ export type GenerateAdvisoryInput = {
   hazardFacts: AdvisoryHazardFact[];
   healthRiskFacts: AdvisoryHealthRiskFact[];
   actionFacts: AdvisoryActionFact[];
+  /** Warnings for this woreda waiting for review, so missing from the facts above (countHeldWarnings()). */
+  heldWarnings: number;
 };
 
 export type GenerateAdvisoryResult =
@@ -81,6 +84,7 @@ function buildPrompt(input: GenerateAdvisoryInput): { system: string; user: stri
     "  - memo: a formal official memo with a heading, a date placeholder, and clear, concrete action items for health/DRM staff drawn from the recommended actions list below.",
     "- Write natural Somali, not a literal word-for-word translation of the English version.",
     "- If there is nothing to report (no facts below), say so plainly rather than fabricating a hazard.",
+    ...heldPromptRules(input.heldWarnings),
   ].join("\n");
 
   const user = [
@@ -140,7 +144,7 @@ export async function generateAdvisory(
     });
 
     if (ok) {
-      return { status: "ok", content: parsed as AdvisoryOutput };
+      return { status: "ok", content: withHeldNote(parsed as AdvisoryOutput, input.heldWarnings) };
     }
 
     failedAttempts.push({ attempt, rawResponse });

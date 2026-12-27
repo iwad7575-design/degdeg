@@ -10,12 +10,12 @@ import { formatLongDate, formatDateTime } from "@/lib/i18n/formatDate";
 import { classifyOutcome } from "@/lib/ai/validators";
 import { hasRole, type CurrentUser } from "@/lib/auth/types";
 import { createAlertFromHealthRisk } from "@/app/alerts/actions";
+import { LEVEL_ICONS } from "@/lib/hazard-icons";
 import {
   HAZARD_TYPES,
   isActionApplicableAtLevel,
   LEVEL_BADGE_CLASSES,
   LEVEL_COLORS,
-  LEVEL_ICONS,
   LEVEL_SEVERITY,
   type HazardLevel,
   type HazardType,

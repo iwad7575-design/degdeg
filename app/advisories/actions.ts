@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { AI_MODEL } from "@/lib/ai/client";
 import { isActionApplicableAtLevel } from "@/lib/hazard-levels";
+import { countHeldWarnings } from "@/lib/heldAssessments";
 import {
   generateAdvisory,
   type AdvisoryActionFact,
@@ -68,7 +69,7 @@ export async function generateAdvisoryForRegion(
     return { status: "rules_pending_codesign" };
   }
 
-  const [hazardRes, riskRes] = await Promise.all([
+  const [hazardRes, riskRes, heldWarnings] = await Promise.all([
     supabase
       .from("latest_hazard_states")
       .select("hazard, level, confidence, reasoning, valid_from, valid_to")
@@ -79,10 +80,14 @@ export async function generateAdvisoryForRegion(
       .select("disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
       .eq("region_id", regionId)
       .eq("needs_review", false),
+    countHeldWarnings([regionId]),
   ]);
 
   if (hazardRes.error) return { status: "error", message: hazardRes.error.message };
   if (riskRes.error) return { status: "error", message: riskRes.error.message };
+  if (heldWarnings === null) {
+    return { status: "error", message: "Could not check for warnings awaiting review, so nothing was generated. Try again." };
+  }
 
   const risksWithCodes = (riskRes.data ?? []) as (AdvisoryHealthRiskFact & {
     cited_rule_codes: string[];
@@ -139,6 +144,7 @@ export async function generateAdvisoryForRegion(
     hazardFacts,
     healthRiskFacts,
     actionFacts,
+    heldWarnings,
   });
 
   if (result.status === "escalated") {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, FileEdit } from "lucide-react";
 import { LanguageProvider, useLanguage } from "@/lib/i18n/LanguageProvider";
-import { showsEnglishContentNote } from "@/lib/i18n/dictionaries";
+import { contentLanguage, showsEnglishContentNote } from "@/lib/i18n/dictionaries";
 import { LanguageToggle } from "@/components/dashboard/LanguageToggle";
 import { UserMenu } from "@/components/nav/UserMenu";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
   approveOutlook,
   type WeeklyOutlookRow,
 } from "@/app/outlook/actions";
+import { heldNote } from "@/lib/ai/heldNote";
 import type { OutlookFormat, OutlookLang } from "@/lib/ai/outlook";
 import type { CurrentUser } from "@/lib/auth/types";
 
@@ -34,6 +35,8 @@ function OutlookDetail({ outlook, user, onApproved }: { outlook: WeeklyOutlookRo
 
   const canApprove = user.role === "admin" || user.role === "health_officer";
   const facts = outlook.facts;
+  // Outlooks from before 27 December 2026 have no count.
+  const held = heldNote(facts.heldWarnings ?? 0);
 
   async function handleApprove() {
     setApproving(true);
@@ -109,6 +112,7 @@ function OutlookDetail({ outlook, user, onApproved }: { outlook: WeeklyOutlookRo
       <Card>
         <CardContent className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold text-foreground">{t.outlook.highestRiskTitle}</h2>
+            {held && <p className="text-xs font-medium text-foreground">{held[contentLanguage(lang)]}</p>}
           {facts.highestRiskWoredas.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t.outlook.noHighestRisk}</p>
           ) : (

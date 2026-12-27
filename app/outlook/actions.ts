@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { countHeldWarnings } from "@/lib/heldAssessments";
 import { AI_MODEL } from "@/lib/ai/client";
 import { HAZARD_LEVELS, LEVEL_SEVERITY, isActionApplicableAtLevel, maxLevel, type HazardLevel } from "@/lib/hazard-levels";
 import { CHIRPS_BUCKETS, NDVI_BUCKETS } from "@/lib/map-layers";
@@ -236,6 +237,11 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
     return parentId ? (zoneById.get(parentId)?.name_en ?? null) : null;
   };
 
+  const heldWarnings = await countHeldWarnings([...regionById.keys()]);
+  if (heldWarnings === null) {
+    return { status: "error", message: "Could not check for warnings awaiting review, so nothing was generated. Try again." };
+  }
+
   const hazardRows = (currentHazards ?? []) as LatestHazardRow[];
   if (hazardRows.length === 0) return { status: "no_data" };
 
@@ -399,6 +405,7 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
     actions,
     dataVintage,
     methodChangeCaveats,
+    heldWarnings,
   };
 
   const result = await generateWeeklyOutlook(facts);

@@ -35,6 +35,7 @@
 import { createAdminClient } from "../lib/supabase/admin";
 import { generateAdvisory, type AdvisoryFormat, type AdvisoryLang } from "../lib/ai/advisory";
 import { AI_MODEL } from "../lib/ai/client";
+import { countHeldWarnings } from "../lib/heldAssessments";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -282,7 +283,7 @@ async function seedWoreda(
 }
 
 async function seedSampleAdvisory(supabase: AdminClient, woreda: WoredaRow) {
-  const [hazardRes, riskRes] = await Promise.all([
+  const [hazardRes, riskRes, heldWarnings] = await Promise.all([
     supabase
       .from("latest_hazard_states")
       .select("hazard, level, confidence, reasoning, valid_from, valid_to")
@@ -293,9 +294,11 @@ async function seedSampleAdvisory(supabase: AdminClient, woreda: WoredaRow) {
       .select("disease, risk_level, window_start, window_end, rationale")
       .eq("region_id", woreda.id)
       .eq("needs_review", false),
+    countHeldWarnings([woreda.id]),
   ]);
   if (hazardRes.error) throw new Error(hazardRes.error.message);
   if (riskRes.error) throw new Error(riskRes.error.message);
+  if (heldWarnings === null) throw new Error("Could not check for warnings awaiting review.");
 
   const result = await generateAdvisory({
     regionId: woreda.id,
@@ -303,6 +306,7 @@ async function seedSampleAdvisory(supabase: AdminClient, woreda: WoredaRow) {
     hazardFacts: hazardRes.data as never,
     healthRiskFacts: riskRes.data as never,
     actionFacts: [],
+    heldWarnings,
   });
 
   if (result.status === "escalated") {

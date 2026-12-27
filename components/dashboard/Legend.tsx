@@ -7,7 +7,8 @@ import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { formatLongDate } from "@/lib/i18n/formatDate";
 import type { ReadingAge } from "@/lib/data-sources/freshness";
 import { StaleBadge } from "./StaleBadge";
-import { HAZARD_LEVELS, LEVEL_COLORS, LEVEL_ICONS } from "@/lib/hazard-levels";
+import { LEVEL_ICONS } from "@/lib/hazard-icons";
+import { HAZARD_LEVELS, LEVEL_COLORS } from "@/lib/hazard-levels";
 import {
   CDI_CLASS_COLORS,
   CDI_CLASSES,

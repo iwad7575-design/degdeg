@@ -5,6 +5,7 @@ import { hasRole } from "@/lib/auth/types";
 import { AdminHazardsShell } from "@/components/admin/AdminHazardsShell";
 import { AccessDenied } from "@/components/AccessDenied";
 import { NotConfigured } from "@/components/NotConfigured";
+import { getReviewDetails } from "@/lib/reviewDetails";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,8 @@ export default async function AdminHazardsPage() {
   // policy for this table.
   if (!hasRole(user, ["admin", "health_officer"])) return <AccessDenied />;
 
-  // Session-scoped client: any authenticated user already reads all
-  // hazard_states rows (including needs_review) per the MS2 policy, so this
-  // works identically to the old admin-client read, minus the reliance on
-  // the service-role key for a page that's now properly gated anyway.
+  // Session-scoped client: RLS lets only admins and health officers read rows
+  // that are waiting for review.
   const supabase = await createClient();
 
   const [{ data: woredas }, { data: hazardStates, error: hazardError }, { count: reviewQueuePendingCount }] =
@@ -44,11 +43,17 @@ export default async function AdminHazardsPage() {
 
   if (hazardError) console.error("admin hazard states: query failed", hazardError.code, hazardError.message);
 
+  const reviewDetails = await getReviewDetails(
+    supabase,
+    (hazardStates ?? []).filter((row) => row.needs_review && !row.review_decision).map((row) => row.id),
+  );
+
   return (
     <AdminHazardsShell
       woredas={woredas ?? []}
       hazardStates={hazardStates ?? []}
       loadFailed={hazardError !== null}
+      reviewDetails={reviewDetails}
       user={user}
       reviewQueuePendingCount={reviewQueuePendingCount ?? 0}
     />

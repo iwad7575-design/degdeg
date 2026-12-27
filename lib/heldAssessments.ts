@@ -18,6 +18,8 @@ type HeldRow = { region_id: string; hazard: HazardType; review_decision: string 
 export async function getHeldAssessments(): Promise<{
   failed: boolean;
   statusOf: (regionId: string, hazard: HazardType) => HeldStatus | null;
+  /** Region of each assessment waiting for review; a region appears once per hazard. */
+  pendingRegionIds: string[];
 }> {
   const admin = createAdminClient();
   const { data, error } = await retryOnce("held assessments", (signal) =>
@@ -27,11 +29,28 @@ export async function getHeldAssessments(): Promise<{
       .eq("needs_review", true)
       .abortSignal(signal),
   );
+  const rows = (data ?? []) as HeldRow[];
   const held = new Map(
-    ((data ?? []) as HeldRow[]).map((row): [string, HeldStatus] => [
+    rows.map((row): [string, HeldStatus] => [
       `${row.region_id}:${row.hazard}`,
       row.review_decision === "rejected" ? "rejected" : "pending",
     ]),
   );
-  return { failed: error !== null, statusOf: (regionId, hazard) => held.get(`${regionId}:${hazard}`) ?? null };
+  return {
+    failed: error !== null,
+    statusOf: (regionId, hazard) => held.get(`${regionId}:${hazard}`) ?? null,
+    pendingRegionIds: rows.filter((row) => row.review_decision !== "rejected").map((row) => row.region_id),
+  };
+}
+
+/**
+ * How many of these regions' newest assessments are waiting for review. Null if
+ * that could not be read: the caller must then stop, because text written
+ * without the count would look complete.
+ */
+export async function countHeldWarnings(regionIds: string[]): Promise<number | null> {
+  const { failed, pendingRegionIds } = await getHeldAssessments();
+  if (failed) return null;
+  const wanted = new Set(regionIds);
+  return pendingRegionIds.filter((id) => wanted.has(id)).length;
 }
