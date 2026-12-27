@@ -7,7 +7,13 @@ for a one-off proof or backfill -- see scripts/gis/README.md.
 Mirrors lib/data-sources/icpac.ts's shape deliberately:
   - idempotent by period (unique(region_id, period_start) in the DB)
   - a no-op skip still bumps last_checked_at, distinct from fetched_at
-  - every invocation logs one row to eo_ingestion_runs regardless of outcome
+  - every invocation logs to eo_ingestion_runs regardless of outcome: one row
+    per pentad ingested, or a single row when nothing was
+  - every published-but-missing pentad in the lookback window is ingested, not
+    just the newest (the source can publish several at once after a gap)
+  - a source outage is logged as "source_unavailable" and exits 0; the job
+    fails only once an outage has lasted OUTAGE_ALERT_DAYS, or the newest
+    stored rainfall is older than MAX_DATA_AGE_DAYS
   - the heavy raster work (download, zonal stats) lives entirely here, off
     Vercel; the TypeScript app only ever reads the cache tables this writes
 
@@ -32,6 +38,7 @@ import calendar
 import os
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
@@ -108,10 +115,22 @@ CLIMATOLOGY_SOURCE_ARCHIVE = "CHPclim2 v2 monthly climatology, data.chc.ucsb.edu
 SOURCE_ID = "chirps-rainfall"
 VARIABLE_RAINFALL_MONTHLY_CLIMATOLOGY = "chirps_rainfall_monthly"
 
-# How many pentads back to probe if the most-recent one isn't published yet
-# (mirrors icpac.ts's "check this year, fall back to last year" idea, scaled
-# to CHIRPS's much shorter/more predictable publish lag).
-MAX_PENTAD_LOOKBACK = 4
+# How many pentads back to look for published files we don't have yet (~40
+# days). Was 4, and only the newest hit was ingested: when the source
+# published nothing from 27 November to 26 December 2026 and then released
+# five pentads at once, that would have skipped four of them for good.
+MAX_PENTAD_LOOKBACK = 8
+
+# Fail the job (so GitHub sends its email) once the source has been
+# unavailable on this many days in a row.
+OUTAGE_ALERT_DAYS = 3
+
+# Fail the job if the newest stored pentad ended longer ago than this. Normal
+# is about 2-8 days (published ~2 days after a pentad ends, next one 5 days
+# later). Catches what the outage rule can't: the server answering normally
+# while nothing new is published, which stayed green for two weeks in
+# December 2026.
+MAX_DATA_AGE_DAYS = 15
 
 # A single real production failure (2026-08-26, run 32954396472) was a
 # TLS-handshake read timeout hitting data.chc.ucsb.edu -- confirmed via the
@@ -122,6 +141,12 @@ MAX_PENTAD_LOOKBACK = 4
 # class of problem, so a repeat of this exact blip doesn't cost a failed CI
 # run and an email over one bad connection attempt.
 HTTP_RETRY_DELAYS_S = [3, 6]
+
+
+class SourceUnavailable(RuntimeError):
+    """data.chc.ucsb.edu couldn't be reached, or answered with something other
+    than the file or a 404, on every attempt. An outage on their side, not a
+    bug or a missing file."""
 
 
 @dataclass
@@ -160,56 +185,51 @@ def previous_pentad(p: Pentad) -> Pentad:
     return pentad_containing(prior_day)
 
 
-def _head_with_retry(url: str, timeout: int) -> requests.Response:
+def _request_with_retry(method: str, url: str, timeout: int) -> requests.Response:
+    """Returns a 200 or a 404. Anything else (timeout, dropped connection,
+    5xx, 403...) is retried, then raised as SourceUnavailable -- it must never
+    be mistaken for "not published yet", which only a 404 means."""
     last_error: Exception | None = None
-    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
+    for delay in [0, *HTTP_RETRY_DELAYS_S]:
         if delay:
-            import time
-
             time.sleep(delay)
         try:
-            return requests.head(url, timeout=timeout)
+            resp = requests.request(method, url, timeout=timeout)
+            if resp.status_code in (200, 404):
+                return resp
+            last_error = RuntimeError(f"HTTP {resp.status_code}")
         except requests.exceptions.RequestException as exc:
             last_error = exc
-            print(f"  HEAD {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
-    raise RuntimeError(f"HEAD {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
+        print(f"  {method} {url} failed ({last_error}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
+    raise SourceUnavailable(
+        f"{method} {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts: {last_error}"
+    ) from last_error
 
 
-def find_latest_published_pentad() -> tuple[Pentad, str] | None:
-    """Probes backwards from today's pentad for the newest one that's
-    actually published -- mirrors icpac.ts's findLatestResource() dynamic
-    discovery instead of assuming today's pentad is already up. Returns the
-    pentad plus the server's Last-Modified header (the file's true publish
-    time -- distinct from, and not to be confused with, whenever Degdeg
-    happens to fetch it)."""
+def find_published_pentads() -> list[tuple[Pentad, str | None]]:
+    """Every published pentad in the lookback window, oldest first, so an
+    interrupted backfill resumes in order. Each comes with the server's
+    Last-Modified header (the file's true publish time -- distinct from, and
+    not to be confused with, whenever Degdeg happens to fetch it)."""
+    published: list[tuple[Pentad, str | None]] = []
     candidate = pentad_containing(date.today())
     for _ in range(MAX_PENTAD_LOOKBACK):
-        resp = _head_with_retry(candidate.url, timeout=30)
+        resp = _request_with_retry("HEAD", candidate.url, timeout=30)
         if resp.status_code == 200:
-            published_at = resp.headers.get("Last-Modified")
-            return candidate, published_at
+            published.append((candidate, resp.headers.get("Last-Modified")))
         candidate = previous_pentad(candidate)
-    return None
+    published.reverse()
+    return published
 
 
 def download_to_temp(url: str, suffix: str = ".tif") -> str:
-    last_error: Exception | None = None
-    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
-        if delay:
-            import time
-
-            time.sleep(delay)
-        try:
-            resp = requests.get(url, timeout=300)
-            resp.raise_for_status()
-            fd, path = tempfile.mkstemp(suffix=suffix)
-            with os.fdopen(fd, "wb") as f:
-                f.write(resp.content)
-            return path
-        except requests.exceptions.RequestException as exc:
-            last_error = exc
-            print(f"  GET {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
-    raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
+    resp = _request_with_retry("GET", url, timeout=300)
+    if resp.status_code == 404:
+        raise RuntimeError(f"GET {url} returned 404 -- expected this file to exist")
+    fd, path = tempfile.mkstemp(suffix=suffix)
+    with os.fdopen(fd, "wb") as f:
+        f.write(resp.content)
+    return path
 
 
 def load_region_geodataframe(supabase: Client) -> gpd.GeoDataFrame:
@@ -372,133 +392,192 @@ def log_run(
     ).execute()
 
 
+def ingest_pentad(
+    supabase: Client, gdf: gpd.GeoDataFrame, pentad: Pentad, published_at: str | None, checked_at: str
+) -> int:
+    """Downloads one pentad and upserts a reading per region. Returns the
+    number of rows written (0 if no region had a valid pixel)."""
+    print(f"Downloading {pentad.url} ...")
+    raster_path = download_to_temp(pentad.url)
+    try:
+        rainfall_by_region = compute_zonal_means(gdf, raster_path)
+    finally:
+        os.remove(raster_path)
+
+    if not rainfall_by_region:
+        return 0
+
+    climatology_by_region = ensure_monthly_climatology(supabase, gdf, pentad.month)
+
+    rows = []
+    for region_id, rainfall_mm in rainfall_by_region.items():
+        baseline = climatology_by_region.get(region_id)
+        anomaly_pct = None
+        baseline_id = None
+        if baseline is not None and baseline["mean_value"]:
+            expected_mm = prorate_climatology_to_pentad(baseline["mean_value"], pentad)
+            if expected_mm > 0:
+                anomaly_pct = (rainfall_mm / expected_mm - 1) * 100
+            baseline_id = baseline["id"]
+
+        rows.append(
+            {
+                "region_id": region_id,
+                "period_start": pentad.period_start.isoformat(),
+                "period_end": pentad.period_end.isoformat(),
+                "rainfall_mm": rainfall_mm,
+                "rainfall_anomaly_pct": anomaly_pct,
+                "climatology_baseline_id": baseline_id,
+                "source_file": pentad.filename,
+                "published_at": published_at,
+                "last_checked_at": checked_at,
+            }
+        )
+
+    supabase.table("chirps_rainfall_readings").upsert(rows, on_conflict="region_id,period_start").execute()
+    return len(rows)
+
+
+def is_prolonged_outage(runs: list[dict]) -> bool:
+    """`runs` is recent eo_ingestion_runs rows (checked_at, outcome). True when
+    every run on each of the last OUTAGE_ALERT_DAYS days was
+    source_unavailable. Counts days, not runs: GitHub sometimes starts the
+    daily job twice in one day, and sometimes skips a day entirely."""
+    outcomes_by_day: dict[str, set[str]] = {}
+    for run in runs:
+        outcomes_by_day.setdefault(run["checked_at"][:10], set()).add(run["outcome"])
+    last_days = sorted(outcomes_by_day, reverse=True)[:OUTAGE_ALERT_DAYS]
+    return len(last_days) == OUTAGE_ALERT_DAYS and all(
+        outcomes_by_day[day] == {"source_unavailable"} for day in last_days
+    )
+
+
+def find_alerts(supabase: Client) -> list[str]:
+    """Reasons this run should fail even though it finished cleanly."""
+    alerts: list[str] = []
+
+    # A week is enough to find the last 3 days that ran, skipped days included.
+    since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    runs = (
+        supabase.table("eo_ingestion_runs")
+        .select("checked_at,outcome")
+        .eq("source_id", SOURCE_ID)
+        .gte("checked_at", since)
+        .execute()
+        .data
+    )
+    if is_prolonged_outage(runs):
+        alerts.append(f"CHIRPS source has been unavailable for {OUTAGE_ALERT_DAYS} days in a row")
+
+    newest = (
+        supabase.table("chirps_rainfall_readings")
+        .select("period_end")
+        .order("period_end", desc=True)
+        .limit(1)
+        .execute()
+        .data
+    )
+    if not newest:
+        alerts.append("No CHIRPS rainfall is stored at all")
+    else:
+        age_days = (datetime.now(timezone.utc).date() - date.fromisoformat(newest[0]["period_end"])).days
+        if age_days > MAX_DATA_AGE_DAYS:
+            alerts.append(
+                f"Newest CHIRPS rainfall ended {newest[0]['period_end']}, {age_days} days ago (limit {MAX_DATA_AGE_DAYS})"
+            )
+    return alerts
+
+
+def run_ingest(supabase: Client, checked_at: str) -> None:
+    published = find_published_pentads()
+    if not published:
+        print("No published CHIRPS pentad found within lookback window.")
+        log_run(supabase, checked_at, outcome="no_data_available")
+        return
+
+    gdf = load_region_geodataframe(supabase)
+
+    # Diagnostic only -- see compute_district_bboxes' docstring; CHIRPS
+    # never clips its own raster by these.
+    for country in ENABLED_COUNTRIES:
+        if country == "ETH":
+            continue
+        for name, bbox in compute_district_bboxes(supabase, country):
+            print(f"  {country}/{name} district bbox (unused today): {bbox}")
+
+    # Explicit, stored coverage determination for every new demo region
+    # -- verified empirically (see ENABLED_COUNTRIES comment above) that
+    # CHIRPS's Africa raster covers all three. ETH's existing 100
+    # woredas are left alone (never ambiguous, no need to backfill).
+    for country in ENABLED_COUNTRIES:
+        if country != "ETH":
+            mark_source_coverage(supabase, country, "covered")
+
+    ingested_any = False
+    for pentad, published_at in published:
+        period_start = pentad.period_start.isoformat()
+        existing = (
+            supabase.table("chirps_rainfall_readings")
+            .select("id", count="exact")
+            .eq("period_start", period_start)
+            .execute()
+        )
+        already_cached = existing.count or 0
+        if already_cached >= len(gdf):
+            supabase.table("chirps_rainfall_readings").update({"last_checked_at": checked_at}).eq(
+                "period_start", period_start
+            ).execute()
+            print(f"Pentad {pentad.filename} already cached for {already_cached} regions -- skipping download.")
+            continue
+
+        rows_written = ingest_pentad(supabase, gdf, pentad, published_at, checked_at)
+        print(f"Ingested {rows_written} region readings for pentad {pentad.filename}.")
+        log_run(
+            supabase,
+            checked_at,
+            outcome="ingested" if rows_written else "no_data_available",
+            resource_filename=pentad.filename,
+            period_start=period_start,
+            regions_updated=rows_written or None,
+        )
+        ingested_any = True
+
+    if not ingested_any:
+        newest = published[-1][0]
+        log_run(
+            supabase,
+            checked_at,
+            outcome="skipped_unchanged",
+            resource_filename=newest.filename,
+            period_start=newest.period_start.isoformat(),
+        )
+
+
 def main() -> int:
     supabase_url = os.environ["SUPABASE_URL"]
     supabase_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     supabase = create_client(supabase_url, supabase_key)
 
     checked_at = datetime.now(timezone.utc).isoformat()
-    resolved_resource: str | None = None
-    resolved_period_start: str | None = None
 
     try:
-        found = find_latest_published_pentad()
-        if found is None:
-            print("No published CHIRPS pentad found within lookback window.")
-            log_run(supabase, checked_at, outcome="no_data_available")
-            return 0
-        pentad, published_at = found
-
-        resolved_resource = pentad.filename
-        resolved_period_start = pentad.period_start.isoformat()
-
-        gdf = load_region_geodataframe(supabase)
-
-        # Diagnostic only -- see compute_district_bboxes' docstring; CHIRPS
-        # never clips its own raster by these.
-        for country in ENABLED_COUNTRIES:
-            if country == "ETH":
-                continue
-            for name, bbox in compute_district_bboxes(supabase, country):
-                print(f"  {country}/{name} district bbox (unused today): {bbox}")
-
-        # Explicit, stored coverage determination for every new demo region
-        # -- verified empirically (see ENABLED_COUNTRIES comment above) that
-        # CHIRPS's Africa raster covers all three. ETH's existing 100
-        # woredas are left alone (never ambiguous, no need to backfill).
-        for country in ENABLED_COUNTRIES:
-            if country != "ETH":
-                mark_source_coverage(supabase, country, "covered")
-
-        existing = (
-            supabase.table("chirps_rainfall_readings")
-            .select("id", count="exact")
-            .eq("period_start", pentad.period_start.isoformat())
-            .execute()
-        )
-        already_cached = existing.count or 0
-        if already_cached >= len(gdf):
-            supabase.table("chirps_rainfall_readings").update({"last_checked_at": checked_at}).eq(
-                "period_start", pentad.period_start.isoformat()
-            ).execute()
-            print(f"Pentad {pentad.filename} already cached for {already_cached} regions -- skipping download.")
-            log_run(
-                supabase,
-                checked_at,
-                outcome="skipped_unchanged",
-                resource_filename=resolved_resource,
-                period_start=resolved_period_start,
-            )
-            return 0
-
-        print(f"Downloading {pentad.url} ...")
-        raster_path = download_to_temp(pentad.url)
         try:
-            rainfall_by_region = compute_zonal_means(gdf, raster_path)
-        finally:
-            os.remove(raster_path)
+            run_ingest(supabase, checked_at)
+        except SourceUnavailable as exc:
+            # "::warning::" / "::error::" show up as annotations on the
+            # GitHub Actions run page.
+            print(f"::warning::CHIRPS source unavailable: {exc}")
+            log_run(supabase, checked_at, outcome="source_unavailable", error=str(exc))
 
-        if not rainfall_by_region:
-            log_run(
-                supabase,
-                checked_at,
-                outcome="no_data_available",
-                resource_filename=resolved_resource,
-                period_start=resolved_period_start,
-            )
-            return 0
-
-        climatology_by_region = ensure_monthly_climatology(supabase, gdf, pentad.month)
-
-        rows = []
-        for region_id, rainfall_mm in rainfall_by_region.items():
-            baseline = climatology_by_region.get(region_id)
-            anomaly_pct = None
-            baseline_id = None
-            if baseline is not None and baseline["mean_value"]:
-                expected_mm = prorate_climatology_to_pentad(baseline["mean_value"], pentad)
-                if expected_mm > 0:
-                    anomaly_pct = (rainfall_mm / expected_mm - 1) * 100
-                baseline_id = baseline["id"]
-
-            rows.append(
-                {
-                    "region_id": region_id,
-                    "period_start": pentad.period_start.isoformat(),
-                    "period_end": pentad.period_end.isoformat(),
-                    "rainfall_mm": rainfall_mm,
-                    "rainfall_anomaly_pct": anomaly_pct,
-                    "climatology_baseline_id": baseline_id,
-                    "source_file": pentad.filename,
-                    "published_at": published_at,
-                    "last_checked_at": checked_at,
-                }
-            )
-
-        supabase.table("chirps_rainfall_readings").upsert(rows, on_conflict="region_id,period_start").execute()
-
-        print(f"Ingested {len(rows)} woreda readings for pentad {pentad.filename}.")
-        log_run(
-            supabase,
-            checked_at,
-            outcome="ingested",
-            resource_filename=resolved_resource,
-            period_start=resolved_period_start,
-            regions_updated=len(rows),
-        )
-        return 0
+        alerts = find_alerts(supabase)
+        for alert in alerts:
+            print(f"::error::{alert}")
+        return 1 if alerts else 0
 
     except Exception as exc:  # noqa: BLE001 -- top-level job entrypoint, must always log before failing
         print(f"ERROR: {exc}", file=sys.stderr)
         try:
-            log_run(
-                supabase,
-                checked_at,
-                outcome="error",
-                resource_filename=resolved_resource,
-                period_start=resolved_period_start,
-                error=str(exc),
-            )
+            log_run(supabase, checked_at, outcome="error", error=str(exc))
         except Exception as log_exc:  # noqa: BLE001 -- a failure writing the error row (e.g. the same Supabase problem that caused exc) must never mask exc or crash with a different, confusing traceback
             print(f"ERROR: also failed to write the error row to eo_ingestion_runs: {log_exc}", file=sys.stderr)
         raise
