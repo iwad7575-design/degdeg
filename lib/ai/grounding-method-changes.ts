@@ -108,6 +108,18 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     description:
       "The AI that sets drought and flood levels now runs at temperature 0, so the same data gives the same drought level far more often. In tests on borderline woredas, drought changed in 8 of 30 repeat runs before and 0 of 30 after; flood still changed in 5 of 30. A level that changes across this date in a borderline woreda may come from this setting rather than from conditions.",
   },
+  {
+    date: "2026-12-29",
+    sourceId: "health-risk-checks-fixed",
+    description:
+      "Health risks are no longer rejected because of two faults. The AI misread each rule's time window by one week, which rejected about 2,380 health risks between July and December 2026 and left many flood warnings with none. Rules DR-06 (excess deaths) and XC-02 (mental health) were rejected even when quoted exactly. This AI step also now runs at temperature 0. More health risks after this date comes from the fix, not from worse conditions.",
+  },
+  {
+    date: "2026-12-29",
+    sourceId: "model-version-pinned",
+    description:
+      "Every AI step that writes or assesses now names a fixed model version (gpt-4.1-2025-04-14) instead of a name that can change. It is the version already in use, so no level should change because of this.",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

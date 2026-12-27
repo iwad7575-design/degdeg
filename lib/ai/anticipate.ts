@@ -1,12 +1,12 @@
 import "server-only";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { createAIClient, AI_MODEL } from "./client";
+import { createAIClient, AI_MODEL, ASSESSMENT_TEMPERATURE } from "./client";
 import {
   healthRiskBatchSchema,
   type HazardAssessment,
   type HealthRiskCandidate,
 } from "./schemas";
-import { partitionHealthRisks, type ImpactRuleRow } from "./validators";
+import { parseIntRange, partitionHealthRisks, type ImpactRuleRow } from "./validators";
 import { checkRuleConditions, failedConditions, type ConditionStatuses } from "./ruleTriggers";
 import { sustainedDrought, type CdiDekad, type SustainedDrought } from "./sustainedDrought";
 import { describeAIError, invalidOutput, NO_USABLE_ANSWER } from "./callError";
@@ -32,6 +32,12 @@ export type AnticipateResult = {
   accepted: AcceptedHealthRisk[];
   escalatedCount: number;
 };
+
+/** The stored form "[1,5)" means weeks 1 to 4, but the model read it as 1 to 5 and its rows were then rejected. */
+function weeksText(leadTimeWeeks: string): string {
+  const { min, max } = parseIntRange(leadTimeWeeks);
+  return `${min} to ${max}, both included`;
+}
 
 function buildPrompt(
   input: AnticipateInput,
@@ -62,6 +68,7 @@ function buildPrompt(
     `Impact rules table: ${JSON.stringify(
       applicableRules.map(({ condition: _condition, ...rule }) => ({
         ...rule,
+        lead_time_weeks: weeksText(rule.lead_time_weeks),
         conditions: conditionsByCode.get(rule.code),
       })),
     )}`,
@@ -111,6 +118,7 @@ export async function anticipateHealthRisks(
     try {
       const response = await client.chat.completions.parse({
         model: AI_MODEL,
+        temperature: ASSESSMENT_TEMPERATURE,
         max_completion_tokens: 4096,
         messages: [
           { role: "system", content: system },

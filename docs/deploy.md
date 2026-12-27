@@ -89,7 +89,7 @@ Set in **Vercel → Project → Settings → Environment Variables**. `NEXT_PUBL
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase → Project Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase → Project Settings → API (keep secret — server-only, bypasses RLS) |
 | `OPENAI_API_KEY` | Yes | OpenAI Platform — single key for both generation (`lib/ai/client.ts`) and embeddings (`lib/ai/embeddings.ts`) |
-| `AI_MODEL` | No | Defaults to `gpt-4.1` |
+| `AI_MODEL` | No | Defaults to `gpt-4.1-2025-04-14`. Keep it a dated version, not the alias `gpt-4.1`, which can change |
 | `ADVISOR_SIMILARITY_THRESHOLD` | No | Defaults to `0.3` |
 | `CRON_SECRET` | Recommended | Any random string you generate — see below |
 

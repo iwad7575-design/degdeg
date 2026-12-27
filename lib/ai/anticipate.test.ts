@@ -7,6 +7,7 @@ const parseMock = vi.fn();
 vi.mock("./client", () => ({
   createAIClient: () => ({ chat: { completions: { parse: parseMock } } }),
   AI_MODEL: "gpt-test-model",
+  ASSESSMENT_TEMPERATURE: 0,
 }));
 
 const logAICallMock = vi.fn(async (_input: AILogInput) => undefined);
@@ -58,6 +59,17 @@ const validRow = {
   cited_rule_codes: ["FL-01"],
   rationale: "Flood contaminates shallow wells.",
 };
+
+describe("anticipateHealthRisks: what the model is asked", () => {
+  it("states the time window in plain weeks and asks for the most repeatable answer", async () => {
+    parseMock.mockResolvedValue(chatCompletion([validRow]));
+    await anticipateHealthRisks(baseInput);
+    const request = parseMock.mock.calls[0][0];
+    expect(request.temperature).toBe(0);
+    expect(request.messages[1].content).toContain('"lead_time_weeks":"1 to 4, both included"');
+    expect(request.messages[1].content).not.toContain("[1,5)");
+  });
+});
 
 describe("anticipateHealthRisks: only rules that apply", () => {
   const DR01 = {

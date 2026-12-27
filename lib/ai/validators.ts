@@ -47,16 +47,18 @@ const CATEGORY_KEYWORDS: [string, RegExp][] = [
   ["measles", /measles/i],
   ["enteric_hepE", /enteric fever|hepatitis|typhoid/i],
   ["wound_lepto", /wound|leptospirosis|snakebite|skin disease/i],
+  // Before service_disruption: rule XC-02 also mentions chronic care.
+  ["mhpss", /mental health|psychosocial|\bmhpss\b/i],
   ["service_disruption", /health service disruption|interrupted.*(care|service)|chronic care/i],
+  // Before malnutrition: rule DR-06 also mentions it.
+  ["excess_mortality", /excess.*mortality|mortality.*spiral/i],
   ["malnutrition", /malnutrition|wasting|\bsam\b|\bmam\b|\bgam\b|milk[- ]deficit/i],
   ["scabies_trachoma", /scabies|trachoma|hygiene-related/i],
-  ["excess_mortality", /excess.*mortality|mortality.*spiral/i],
   ["heat_illness", /heat illness|heat stress|dehydration/i],
   ["communicable_displacement", /communicable disease amplification|displacement.*disease/i],
-  ["mhpss", /mental health|psychosocial|\bmhpss\b/i],
 ];
 
-/** Classifies free-text disease/outcome wording into a RULE_OUTCOME_CATEGORY key, or null if unrecognized. */
+/** The first match wins, so the order matters. Classifies free-text disease/outcome wording into a RULE_OUTCOME_CATEGORY key, or null if unrecognized. */
 export function classifyOutcome(text: string): string | null {
   for (const [category, pattern] of CATEGORY_KEYWORDS) {
     if (pattern.test(text)) return category;

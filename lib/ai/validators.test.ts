@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseIntRange, partitionHealthRisks, validateHealthRisk } from "./validators";
+import { classifyOutcome, parseIntRange, partitionHealthRisks, RULE_OUTCOME_CATEGORY, validateHealthRisk } from "./validators";
 import type { HealthRiskCandidate } from "./schemas";
 import type { ImpactRuleRow } from "./validators";
 import type { ConditionStatuses } from "./ruleTriggers";
@@ -225,5 +225,34 @@ describe("partitionHealthRisks", () => {
       'cited rule "ZZ-99" does not exist',
       "lead-time window falls outside every cited rule's range",
     ]);
+  });
+});
+
+/** Every rule's outcome exactly as stored in impact_rules. */
+const RULE_OUTCOMES: Record<string, string> = {
+  "DR-01": "SAM/MAM admissions surge",
+  "DR-02": "AWD from unsafe water",
+  "DR-03": "Measles and epidemic-prone disease importation",
+  "DR-04": "Child malnutrition via milk-deficit pathway",
+  "DR-05": "Scabies, trachoma, hygiene-related disease",
+  "DR-06": "Excess under-5 and maternal mortality; disease-malnutrition spiral",
+  "DR-07": "Heat illness and dehydration in vulnerable groups",
+  "FL-01": "AWD / cholera outbreak risk",
+  "FL-02": "Malaria upsurge",
+  "FL-03": "Measles outbreak risk",
+  "FL-04": "Enteric fevers and hepatitis E",
+  "FL-05": "Wound infections, skin disease, snakebite, leptospirosis",
+  "FL-06": "Health service disruption; interrupted chronic care",
+  "XC-01": "Communicable disease amplification in displacement sites",
+  "XC-02": "MHPSS burden; chronic care disruption",
+};
+
+describe("every rule can be cited in its own words", () => {
+  it("covers every rule", () => {
+    expect(Object.keys(RULE_OUTCOMES).sort()).toEqual(Object.keys(RULE_OUTCOME_CATEGORY).sort());
+  });
+
+  it.each(Object.entries(RULE_OUTCOMES))("%s", (code, outcome) => {
+    expect(classifyOutcome(outcome)).toBe(RULE_OUTCOME_CATEGORY[code]);
   });
 });

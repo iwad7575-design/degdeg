@@ -1,7 +1,8 @@
 import "server-only";
 import OpenAI from "openai";
 
-export const AI_MODEL = process.env.AI_MODEL || "gpt-4.1";
+/** A dated version, not the alias "gpt-4.1", which OpenAI can point at a new model without notice. */
+export const AI_MODEL = process.env.AI_MODEL || "gpt-4.1-2025-04-14";
 
 /**
  * For stages that decide a level: the same data should give the same level.
