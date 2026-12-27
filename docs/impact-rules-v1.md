@@ -74,6 +74,25 @@ Lead times are from hazard onset/threshold, expressed in weeks. `[min–max]`.
 | XC-01 | Any hazard ≥ warning AND displacement into sites/host communities | Communicable disease amplification + protection-linked health needs | 2–8 wks | Crowding, WASH gaps, service overload at receiving sites | Rapid health needs assessment trigger; site health service minimum package; disease surveillance (EWARS-style weekly reporting) activation | Sphere; WHO EWARS |
 | XC-02 | Any hazard ≥ warning | Mental health & psychosocial burden; disruption of chronic NCD/TB/HIV care | 0–ongoing | Loss, displacement and livelihood shock; treatment interruption risk rises with access barriers | mhGAP-trained staff mapping; buffer stocks and multi-month dispensing for chronic patients; defaulter tracing | WHO mhGAP-HIG; WHO NCDs in emergencies |
 
+### How the trigger conditions are checked (from 27 December 2026)
+
+Code decides whether a rule applies, before the AI sees it (`lib/ai/ruleTriggers.ts`). A rule that doesn't apply can't be cited.
+
+| Condition | Rules | How it is decided |
+|---|---|---|
+| Hazard and minimum level | all 15 | Compared with the assessment |
+| Sustained for 2 dekads | DR-01 | The two latest ICPAC CDI dekads are both at warning or alert. Readings count for up to 100 days. If a dekad is missing the answer is "unknown" and the rule can't be cited. The "failed/poor seasonal forecast" alternative is not checked, because Degdeg has no seasonal forecast. |
+| Displacement | FL-03, XC-01 | Assumed |
+| Migration | DR-03 | Assumed |
+| Livestock stress | DR-04 | Assumed |
+| Facility in the catchment | FL-06 | Assumed |
+| Inundation | FL-05 | Assumed |
+| Heatwave | DR-07 | Assumed. Degdeg has forecast temperatures but no normal values to compare them with. |
+
+"Assumed" means Degdeg has no data on it. It is stored with the health risk and shown in the district panel.
+
+Of the 4,434 rule citations made from 1 to 27 December 2026, 3,738 (84%) would have failed this check: 3,719 were below the rule's minimum level and 19 were DR-01 without a sustained drought. None had the wrong hazard. Those records are unchanged.
+
 ### Notes for v2 (after Health Bureau review)
 - Calibrate lead times against regional surveillance data (PHEM weekly reports) once a data-sharing agreement exists — this calibration is itself a fundable research output.
 - Add woreda-specific modifiers: cholera-history woredas (shorter FL-01 lead), trachoma-endemic list for DR-05, malaria stratification map for FL-02.

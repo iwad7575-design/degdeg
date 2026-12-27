@@ -23,7 +23,7 @@ async function main() {
 
   const { data: rules, error: rulesError } = await supabase
     .from("impact_rules")
-    .select("code, hazard, lead_time_weeks, disease");
+    .select("code, hazard, lead_time_weeks, disease, condition");
   if (rulesError || !rules) throw new Error(`Failed to load impact_rules: ${rulesError?.message}`);
 
   for (const name of woredaNames) {
@@ -62,16 +62,21 @@ async function main() {
       dataSources: ["open-meteo"],
     };
 
-    const relevantRules = (rules as ImpactRuleRow[]).filter(
-      (rule) => rule.hazard === assessment.hazard || rule.hazard === "any",
-    );
+    const { data: cdi, error: cdiError } = await supabase
+      .from("icpac_cdi_readings")
+      .select("dekad_start, dekad_end, cdi_class")
+      .eq("region_id", region.id)
+      .order("dekad_start", { ascending: false })
+      .limit(12);
+    if (cdiError) throw new Error(`Failed to load CDI readings for ${name}: ${cdiError.message}`);
 
     console.log(`\n=== ${name} (${assessment.hazard}/${assessment.level}) ===`);
     const result = await anticipateHealthRisks({
       regionId: region.id,
       regionName: name,
       hazardAssessment: assessment,
-      rules: relevantRules,
+      rules: rules as ImpactRuleRow[],
+      cdiDekads: (cdi ?? []).map((r) => ({ dekadStart: r.dekad_start, dekadEnd: r.dekad_end, cdiClass: r.cdi_class })),
     });
 
     if (result.accepted.length === 0) {
@@ -100,6 +105,7 @@ async function main() {
         derived_from_hazard_id: hazardState.id,
         rationale: risk.rationale,
         cited_rule_codes: risk.cited_rule_codes,
+        rule_conditions: risk.rule_conditions,
         needs_review: risk.risk_level === "emergency",
       };
     });

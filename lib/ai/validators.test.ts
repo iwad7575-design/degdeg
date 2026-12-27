@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { parseIntRange, partitionHealthRisks, validateHealthRisk } from "./validators";
 import type { HealthRiskCandidate } from "./schemas";
 import type { ImpactRuleRow } from "./validators";
+import type { ConditionStatuses } from "./ruleTriggers";
+
+const ALL_MET = new Map<string, ConditionStatuses>(
+  ["FL-01", "DR-01", "DR-02", "DR-04", "DR-05"].map((code) => [code, { hazard: "met", min_level: "met" }]),
+);
 
 const FL01: ImpactRuleRow = {
   code: "FL-01",
@@ -9,6 +14,7 @@ const FL01: ImpactRuleRow = {
   disease: "AWD / cholera outbreak risk",
   // Postgres canonicalizes int4range to `[)` on storage — [1,4] inclusive becomes [1,5).
   lead_time_weeks: "[1,5)",
+  condition: { min_level: "warning" },
 };
 
 const DR01: ImpactRuleRow = {
@@ -16,6 +22,7 @@ const DR01: ImpactRuleRow = {
   hazard: "drought",
   disease: "SAM/MAM admissions surge",
   lead_time_weeks: "[4,13)",
+  condition: { min_level: "warning" },
 };
 
 const DR04: ImpactRuleRow = {
@@ -23,6 +30,7 @@ const DR04: ImpactRuleRow = {
   hazard: "drought",
   disease: "Child malnutrition via milk-deficit pathway",
   lead_time_weeks: "[8,17)",
+  condition: { min_level: "warning" },
 };
 
 const DR05: ImpactRuleRow = {
@@ -30,6 +38,7 @@ const DR05: ImpactRuleRow = {
   hazard: "drought",
   disease: "Scabies, trachoma, hygiene-related disease",
   lead_time_weeks: "[4,13)",
+  condition: { min_level: "warning" },
 };
 
 function risk(overrides: Partial<HealthRiskCandidate>): HealthRiskCandidate {
@@ -61,7 +70,7 @@ describe("parseIntRange", () => {
 describe("validateHealthRisk", () => {
   // FL-01 flood -> AWD: window [1,4] cites FL-01 whose range is [1,4] -> accepted.
   it("accepts a risk whose window falls inside its cited rule's range (FL-01 flood -> AWD)", () => {
-    const result = validateHealthRisk(risk({}), new Map([["FL-01", FL01]]));
+    const result = validateHealthRisk(risk({}), new Map([["FL-01", FL01]]), ALL_MET);
     expect(result).toEqual({ valid: true });
   });
 
@@ -70,6 +79,7 @@ describe("validateHealthRisk", () => {
     const result = validateHealthRisk(
       risk({ cited_rule_codes: ["ZZ-99"] }),
       new Map([["FL-01", FL01]]),
+      ALL_MET,
     );
     expect(result).toEqual({ valid: false, reason: 'cited rule "ZZ-99" does not exist' });
   });
@@ -78,6 +88,7 @@ describe("validateHealthRisk", () => {
     const result = validateHealthRisk(
       risk({ cited_rule_codes: [] }),
       new Map([["FL-01", FL01]]),
+      ALL_MET,
     );
     expect(result.valid).toBe(false);
   });
@@ -87,6 +98,7 @@ describe("validateHealthRisk", () => {
     const result = validateHealthRisk(
       risk({ window_start_weeks: 10, window_end_weeks: 12, cited_rule_codes: ["FL-01"] }),
       new Map([["FL-01", FL01]]),
+      ALL_MET,
     );
     expect(result).toEqual({
       valid: false,
@@ -108,6 +120,7 @@ describe("validateHealthRisk", () => {
         ["DR-01", DR01],
         ["DR-04", DR04],
       ]),
+      ALL_MET,
     );
     expect(result).toEqual({ valid: true });
   });
@@ -124,6 +137,7 @@ describe("validateHealthRisk", () => {
         cited_rule_codes: ["DR-05"],
       }),
       new Map([["DR-05", DR05]]),
+      ALL_MET,
     );
     expect(result).toEqual({
       valid: false,
@@ -146,9 +160,10 @@ describe("validateHealthRisk", () => {
       }),
       new Map([
         ["DR-01", DR01],
-        ["DR-02", { code: "DR-02", hazard: "drought", disease: "AWD from unsafe water", lead_time_weeks: "[2,9)" }],
+        ["DR-02", { code: "DR-02", hazard: "drought", disease: "AWD from unsafe water", lead_time_weeks: "[2,9)", condition: { min_level: "warning" } }],
         ["DR-05", DR05],
       ]),
+      ALL_MET,
     );
     expect(result.valid).toBe(false);
     if (!result.valid) {
@@ -162,11 +177,35 @@ describe("validateHealthRisk", () => {
     const result = validateHealthRisk(
       risk({ disease: "General ill health", cited_rule_codes: ["FL-01"] }),
       new Map([["FL-01", FL01]]),
+      ALL_MET,
     );
     expect(result).toEqual({
       valid: false,
       reason: 'disease "General ill health" does not match a recognized outcome category',
     });
+  });
+});
+
+describe("validateHealthRisk: the cited rule has to apply", () => {
+  const rules = new Map([["FL-01", FL01]]);
+
+  it("rejects a rule whose minimum level is not met", () => {
+    const conditions = new Map<string, ConditionStatuses>([["FL-01", { hazard: "met", min_level: "not_met" }]]);
+    expect(validateHealthRisk(risk({}), rules, conditions)).toEqual({
+      valid: false,
+      reason: 'cited rule "FL-01" does not apply: min_level not met',
+    });
+  });
+
+  it("rejects a rule nobody checked", () => {
+    expect(validateHealthRisk(risk({}), rules, new Map()).valid).toBe(false);
+  });
+
+  it("accepts a rule whose extra condition is assumed", () => {
+    const conditions = new Map<string, ConditionStatuses>([
+      ["FL-01", { hazard: "met", min_level: "met", displacement: "assumed" }],
+    ]);
+    expect(validateHealthRisk(risk({}), rules, conditions).valid).toBe(true);
   });
 });
 
@@ -178,7 +217,7 @@ describe("partitionHealthRisks", () => {
       risk({ window_start_weeks: 10, window_end_weeks: 12 }), // out of range
     ];
 
-    const { valid, invalid } = partitionHealthRisks(rows, [FL01]);
+    const { valid, invalid } = partitionHealthRisks(rows, [FL01], ALL_MET);
 
     expect(valid).toHaveLength(1);
     expect(invalid).toHaveLength(2);

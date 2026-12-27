@@ -208,6 +208,10 @@ export type Dictionary = {
     healthImpactsTitle: string;
     noHealthImpacts: string;
     windowLabel: string;
+    /** "{conditions}" -> a comma-separated list from assumedConditions. Shown on a health risk whose rule needs something nobody has checked. */
+    assumedTemplate: string;
+    /** Keyed by the condition names in impact_rules.condition. */
+    assumedConditions: Record<string, string>;
     weeksFromNow: string;
     close: string;
     confidence: string;
@@ -789,6 +793,16 @@ const so: Dictionary = {
     healthImpactsTitle: "Saameynta Caafimaadka la Filayo",
     noHealthImpacts: "Wax saameyn caafimaad oo la filayo lama diiwaangelin.",
     windowLabel: "Muddo la filayo",
+    // TODO(so): translator review -- new strings.
+    assumedTemplate: "Waa la malaynayaa, lama hubin: {conditions}",
+    assumedConditions: {
+      displacement: "dad barakacay",
+      migration: "guuritaanka xoolo-dhaqatada",
+      livestock_stress: "xoolo xaaladdoodu liidato",
+      facility_in_catchment: "xarun caafimaad oo ku taalla aagga daadku saameeyay",
+      inundation: "dhul biyo qariyeen",
+      heatwave: "kulayl aad u daran",
+    },
     weeksFromNow: "toddobaad",
     close: "Xir",
     confidence: "Kalsoonida AI",
@@ -1347,6 +1361,15 @@ const en: Dictionary = {
     healthImpactsTitle: "Anticipated Health Impacts",
     noHealthImpacts: "No anticipated health impacts on record.",
     windowLabel: "Anticipated window",
+    assumedTemplate: "Assumed, not checked: {conditions}",
+    assumedConditions: {
+      displacement: "people displaced",
+      migration: "pastoral migration",
+      livestock_stress: "livestock in poor condition",
+      facility_in_catchment: "a health facility in the flooded area",
+      inundation: "land under water",
+      heatwave: "a heatwave",
+    },
     weeksFromNow: "weeks from now",
     close: "Close",
     confidence: "AI confidence",

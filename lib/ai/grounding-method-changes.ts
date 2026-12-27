@@ -81,6 +81,12 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     description:
       "Every warning and emergency now waits for human review before it is published. Before 27 December 2026 only the ones with low AI confidence did. A district with a warning still waiting is missing from the published levels, so fewer warnings after this date does not mean conditions improved.",
   },
+  {
+    date: "2026-12-27",
+    sourceId: "rule-conditions-checked",
+    description:
+      "Health risks can now only cite an impact rule whose hazard, minimum level and drought duration are met. In December 2026 before this, 84% of citations were for hazards below the rule's minimum level. Far fewer health risks after this date comes from the check, not from better conditions.",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

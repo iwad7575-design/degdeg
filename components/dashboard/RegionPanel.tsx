@@ -130,6 +130,8 @@ type HealthRiskRow = {
   window_end: string;
   rationale: string;
   cited_rule_codes: string[];
+  /** Null for risks made before rule conditions were checked. See lib/ai/ruleTriggers.ts. */
+  rule_conditions: Record<string, Record<string, string>> | null;
 };
 
 type RecommendedActionRow = {
@@ -190,9 +192,21 @@ function dedupeHealthRisks(risks: HealthRiskRow[]): HealthRiskRow[] {
       window_start: existing.window_start < risk.window_start ? existing.window_start : risk.window_start,
       window_end: existing.window_end > risk.window_end ? existing.window_end : risk.window_end,
       cited_rule_codes: Array.from(new Set([...existing.cited_rule_codes, ...risk.cited_rule_codes])),
+      rule_conditions: { ...existing.rule_conditions, ...risk.rule_conditions },
     };
   }
   return merged;
+}
+
+/** Rule conditions Degdeg has no data on, so the risk only holds if they are true. */
+function assumedConditions(risk: HealthRiskRow): string[] {
+  return Array.from(
+    new Set(
+      Object.values(risk.rule_conditions ?? {}).flatMap((conditions) =>
+        Object.keys(conditions).filter((name) => conditions[name] === "assumed"),
+      ),
+    ),
+  );
 }
 
 /**
@@ -293,7 +307,7 @@ export function RegionPanel({
       retryOnce("panel health risks", (signal) =>
         supabase
           .from("latest_published_health_risks")
-          .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
+          .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes, rule_conditions")
           .eq("region_id", region.id)
           .abortSignal(signal),
       ),
@@ -676,6 +690,7 @@ export function RegionPanel({
               <div className="flex flex-col gap-2">
                 {healthRisks.map((risk) => {
                   const Icon = LEVEL_ICONS[risk.risk_level];
+                  const assumed = assumedConditions(risk);
                   const applicableActions = recommendedActions.filter(
                     (action) =>
                       risk.cited_rule_codes.includes(action.rule_code) &&
@@ -715,6 +730,15 @@ export function RegionPanel({
                               </span>
                             ))}
                           </div>
+                        )}
+
+                        {assumed.length > 0 && (
+                          <p className="mt-1.5 text-foreground">
+                            {t.panel.assumedTemplate.replace(
+                              "{conditions}",
+                              assumed.map((name) => t.panel.assumedConditions[name] ?? name).join(", "),
+                            )}
+                          </p>
                         )}
 
                         {/* action_text/responsible_actor/timeframe are

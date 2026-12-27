@@ -8,6 +8,7 @@ import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
+import type { CdiDekad } from "@/lib/ai/sustainedDrought";
 import { computeHazardNeedsReview } from "@/lib/hazard-levels";
 
 /** The audit-relevant subset of a signal, embedded in hazard_states.raw_data.sources -- not the full raw payload (that's already the base of raw_data for open-meteo). `value` IS included (unlike the rest of `raw`) since the woreda panel needs the actual reading -- e.g. CHIRPS rainfall_mm/anomaly -- not just the attribution text; the Phase 7 "observed vs. forecast" requirement is a real number with a source and date, not prose alone. */
@@ -89,6 +90,7 @@ async function processHazardAssessment(
   signalsExcluded: NormalizedSignal[],
   validFrom: Date,
   validTo: Date,
+  cdiDekads: CdiDekad[],
 ): Promise<HazardOutcome> {
   const needsReview = computeHazardNeedsReview(assessment.level);
 
@@ -134,15 +136,12 @@ async function processHazardAssessment(
     console.error(`supersede_earlier_reviews failed for ${woreda.name_en} ${assessment.hazard}`, supersedeError.message);
   }
 
-  const relevantRules = rules.filter(
-    (rule) => rule.hazard === assessment.hazard || rule.hazard === "any",
-  );
-
   const anticipation = await anticipateHealthRisks({
     regionId: woreda.region_id,
     regionName: woreda.name_en,
     hazardAssessment: assessment,
-    rules: relevantRules,
+    rules,
+    cdiDekads,
   });
 
   const baseDate = new Date(hazardState.valid_from as string);
@@ -155,6 +154,7 @@ async function processHazardAssessment(
     derived_from_hazard_id: hazardState.id,
     rationale: risk.rationale,
     cited_rule_codes: risk.cited_rule_codes,
+    rule_conditions: risk.rule_conditions,
     needs_review: needsReview || risk.risk_level === "emergency",
   }));
 
@@ -235,6 +235,8 @@ async function processWoreda(
     // never a hard failure.
     const icpacOutcome = sourceOutcomes.find((o) => o.sourceId === "icpac-cdi");
     const icpacSignal = icpacOutcome?.status === "ok" ? icpacOutcome.signals[0] : undefined;
+
+    const cdiDekads = (icpacSignal?.raw as { recentDekads?: CdiDekad[] } | undefined)?.recentDekads ?? [];
 
     let droughtIndicator: DroughtIndicatorInput | undefined;
     if (icpacSignal) {
@@ -397,7 +399,7 @@ async function processWoreda(
           signalsExcluded: expiredSignals.filter((s) => FLOOD_ONLY_SOURCES.has(s.sourceId)),
         },
       ].map(({ assessment, signalsUsed, signalsExcluded }) =>
-        processHazardAssessment(supabase, woreda, assessment, rules, raw, signalsUsed, signalsExcluded, validFrom, validTo),
+        processHazardAssessment(supabase, woreda, assessment, rules, raw, signalsUsed, signalsExcluded, validFrom, validTo, cdiDekads),
       ),
     );
 
@@ -462,7 +464,7 @@ export async function GET(request: Request) {
 
   const { data: rules, error: rulesError } = await supabase
     .from("impact_rules")
-    .select("code, hazard, lead_time_weeks, disease");
+    .select("code, hazard, lead_time_weeks, disease, condition");
   if (rulesError) {
     return NextResponse.json({ error: rulesError.message }, { status: 500 });
   }

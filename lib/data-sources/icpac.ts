@@ -48,17 +48,16 @@ export const icpacSource: DataSource = {
       throw new Error(`Failed to read icpac_cdi_readings: ${error.message}`);
     }
 
-    const latestByRegion = new Map<string, CdiReadingRow>();
+    const rowsByRegion = new Map<string, CdiReadingRow[]>();
     for (const row of (data ?? []) as CdiReadingRow[]) {
-      if (!latestByRegion.has(row.region_id)) {
-        latestByRegion.set(row.region_id, row);
-      }
+      rowsByRegion.set(row.region_id, [...(rowsByRegion.get(row.region_id) ?? []), row]);
     }
 
     const signals: NormalizedSignal[] = [];
     const warnings: string[] = [];
     for (const region of regions) {
-      const row = latestByRegion.get(region.region_id);
+      const rows = rowsByRegion.get(region.region_id) ?? [];
+      const row = rows[0];
       if (!row) {
         warnings.push(`No cached CDI reading for region ${region.region_id} yet`);
         continue;
@@ -74,7 +73,14 @@ export const icpacSource: DataSource = {
         attribution: ICPAC_ATTRIBUTION,
         publishedAt: row.published_at ?? undefined,
         fetchedAt: row.fetched_at,
-        raw: { cdi_value: row.cdi_value, source_file: row.source_file },
+        raw: {
+          cdi_value: row.cdi_value,
+          source_file: row.source_file,
+          /** Newest first, for rules that need a sustained drought (lib/ai/sustainedDrought.ts). */
+          recentDekads: rows
+            .slice(0, 12)
+            .map((r) => ({ dekadStart: r.dekad_start, dekadEnd: r.dekad_end, cdiClass: r.cdi_class })),
+        },
       });
     }
 

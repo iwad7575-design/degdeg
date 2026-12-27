@@ -7,6 +7,8 @@ import {
   type HealthRiskCandidate,
 } from "./schemas";
 import { partitionHealthRisks, type ImpactRuleRow } from "./validators";
+import { checkRuleConditions, failedConditions, type ConditionStatuses } from "./ruleTriggers";
+import { sustainedDrought, type CdiDekad, type SustainedDrought } from "./sustainedDrought";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 
@@ -16,16 +18,26 @@ export type AnticipateInput = {
   regionId: string;
   regionName: string;
   hazardAssessment: HazardAssessment;
-  /** impact_rules rows relevant to this hazard (hazard match or 'any'). */
+  /** The impact_rules table. Rules that don't apply to this assessment are never shown to the AI. */
   rules: ImpactRuleRow[];
+  /** Stored drought indicator readings, for rules that need a sustained drought. Empty when there are none. */
+  cdiDekads: CdiDekad[];
 };
 
+/** `rule_conditions`: per cited rule, which conditions code found met and which are only assumed. */
+export type AcceptedHealthRisk = HealthRiskCandidate & { rule_conditions: Record<string, ConditionStatuses> };
+
 export type AnticipateResult = {
-  accepted: HealthRiskCandidate[];
+  accepted: AcceptedHealthRisk[];
   escalatedCount: number;
 };
 
-function buildPrompt(input: AnticipateInput): { system: string; user: string } {
+function buildPrompt(
+  input: AnticipateInput,
+  applicableRules: ImpactRuleRow[],
+  conditionsByCode: Map<string, ConditionStatuses>,
+  drought: SustainedDrought,
+): { system: string; user: string } {
   const system = [
     "You are the health-impact anticipation stage (Stage 2) of Degdeg.",
     "You receive a hazard assessment for one woreda and the relevant rows of the impact-rules table.",
@@ -37,13 +49,21 @@ function buildPrompt(input: AnticipateInput): { system: string; user: string } {
     "- cited_rule_codes must contain ONLY rules whose own `outcome` field is the SAME condition as the `disease` you are reporting for that row. Map outcome -> rule one at a time: pick the disease/outcome first, then cite the specific rule(s) that describe that exact outcome. Never cite a rule whose outcome is a different disease just because it's also triggered by the same hazard -- e.g. if you are reporting a measles risk, cite only the rule about measles, never a scabies/trachoma or AWD rule just because it's also a drought rule.",
     "- Do not bulk-cite multiple loosely related rules on one row 'to be safe'. Every rule code you cite is a claim that THAT SPECIFIC rule's outcome matches THIS SPECIFIC row's disease -- an unrelated citation is a fabrication, not extra grounding.",
     "- If two rules genuinely share the same outcome (e.g. two malnutrition rules with different lead times), you may cite both -- but only when their outcomes actually match, not as a hedge.",
+    "- The table holds only rules whose hazard, minimum level and drought duration were already checked and are met. A condition marked \"assumed\" was NOT checked: there is no data on it. If you cite such a rule, say in the rationale that the condition is assumed. Never write that it is happening.",
+    "- If you mention the drought indicator (CDI), state its age in days exactly as given.",
     "- If no rule plausibly applies given the hazard assessment, return an empty array rather than fabricating a risk.",
   ].join("\n");
 
   const user = [
     `Woreda: ${input.regionName} (region_id ${input.regionId})`,
     `Hazard assessment: ${JSON.stringify(input.hazardAssessment)}`,
-    `Impact rules table: ${JSON.stringify(input.rules)}`,
+    ...(input.hazardAssessment.hazard === "drought" ? [`Drought duration, checked by code: ${drought.text}`] : []),
+    `Impact rules table: ${JSON.stringify(
+      applicableRules.map(({ condition: _condition, ...rule }) => ({
+        ...rule,
+        conditions: conditionsByCode.get(rule.code),
+      })),
+    )}`,
   ].join("\n");
 
   return { system, user };
@@ -61,8 +81,20 @@ function buildPrompt(input: AnticipateInput): { system: string; user: string } {
 export async function anticipateHealthRisks(
   input: AnticipateInput,
 ): Promise<AnticipateResult> {
+  const drought = sustainedDrought(input.cdiDekads);
+  const facts = {
+    hazard: input.hazardAssessment.hazard,
+    level: input.hazardAssessment.level,
+    sustainedDrought: drought,
+  };
+  const conditionsByCode = new Map(input.rules.map((rule) => [rule.code, checkRuleConditions(rule, facts)]));
+  const applicableRules = input.rules.filter((rule) => failedConditions(conditionsByCode.get(rule.code)!).length === 0);
+  // Most days most woredas are at low or watch, where no rule applies. There is
+  // nothing to ask the AI about then: any risk it returned would be rejected.
+  if (applicableRules.length === 0) return { accepted: [], escalatedCount: 0 };
+
   const client = createAIClient();
-  const { system, user } = buildPrompt(input);
+  const { system, user } = buildPrompt(input, applicableRules, conditionsByCode, drought);
   const prompt = `${system}\n\n${user}`;
 
   let lastInvalidCount = 0;
@@ -91,7 +123,7 @@ export async function anticipateHealthRisks(
       rawResponse = JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
     }
 
-    const { valid, invalid } = partitionHealthRisks(rows, input.rules);
+    const { valid, invalid } = partitionHealthRisks(rows, input.rules, conditionsByCode);
 
     await logAICall({
       stage: "anticipate",
@@ -119,7 +151,13 @@ export async function anticipateHealthRisks(
           payload: failure.risk,
         });
       }
-      return { accepted: valid, escalatedCount: invalid.length };
+      return {
+        accepted: valid.map((risk) => ({
+          ...risk,
+          rule_conditions: Object.fromEntries(risk.cited_rule_codes.map((code) => [code, conditionsByCode.get(code)!])),
+        })),
+        escalatedCount: invalid.length,
+      };
     }
 
     // Parse failed, or every row failed grounding — worth a retry.

@@ -27,6 +27,7 @@ const FL01 = {
   hazard: "flood",
   disease: "AWD / cholera outbreak risk",
   lead_time_weeks: "[1,5)",
+  condition: { min_level: "warning" },
 };
 
 const baseInput = {
@@ -40,6 +41,7 @@ const baseInput = {
     dataSources: ["open-meteo" as const],
   },
   rules: [FL01],
+  cdiDekads: [],
 };
 
 beforeEach(() => {
@@ -56,6 +58,78 @@ const validRow = {
   cited_rule_codes: ["FL-01"],
   rationale: "Flood contaminates shallow wells.",
 };
+
+describe("anticipateHealthRisks: only rules that apply", () => {
+  const DR01 = {
+    code: "DR-01",
+    hazard: "drought",
+    disease: "SAM/MAM admissions surge",
+    lead_time_weeks: "[4,13)",
+    condition: { min_level: "warning", sustained_dekads: 2 },
+  };
+  const DR03 = {
+    code: "DR-03",
+    hazard: "drought",
+    disease: "Measles and epidemic-prone disease importation",
+    lead_time_weeks: "[4,13)",
+    condition: { min_level: "warning", migration: true },
+  };
+  const drought = (level: "watch" | "warning") => ({
+    ...baseInput,
+    hazardAssessment: { ...baseInput.hazardAssessment, hazard: "drought" as const, level },
+    rules: [FL01, DR01, DR03],
+  });
+  const promptText = () => parseMock.mock.calls[0][0].messages[1].content as string;
+
+  it("does not call the AI when no rule applies", async () => {
+    const result = await anticipateHealthRisks(drought("watch"));
+    expect(result).toEqual({ accepted: [], escalatedCount: 0 });
+    expect(parseMock).not.toHaveBeenCalled();
+    expect(enqueueReviewMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the AI only applicable rules, and records assumed conditions", async () => {
+    parseMock.mockResolvedValueOnce(
+      chatCompletion([
+        {
+          disease: "Measles importation",
+          risk_level: "warning",
+          window_start_weeks: 4,
+          window_end_weeks: 12,
+          cited_rule_codes: ["DR-03"],
+          rationale: "Assuming migration.",
+        },
+      ]),
+    );
+    const result = await anticipateHealthRisks(drought("warning"));
+    expect(promptText()).toContain("DR-03");
+    expect(promptText()).toContain('"migration":"assumed"');
+    expect(promptText()).not.toContain("DR-01");
+    expect(promptText()).not.toContain("FL-01");
+    expect(promptText()).toContain("Drought duration, checked by code: Unknown");
+    expect(result.accepted[0].rule_conditions).toEqual({
+      "DR-03": { hazard: "met", min_level: "met", migration: "assumed" },
+    });
+  });
+
+  it("offers DR-01 when two dekads in a row are at warning, and tells the AI the age", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-27T12:00:00Z") });
+    try {
+      parseMock.mockResolvedValueOnce(chatCompletion([]));
+      await anticipateHealthRisks({
+        ...drought("warning"),
+        cdiDekads: [
+          { dekadStart: "2026-10-11", dekadEnd: "2026-10-20", cdiClass: "warning" },
+          { dekadStart: "2026-10-01", dekadEnd: "2026-10-10", cdiClass: "alert" },
+        ],
+      });
+      expect(promptText()).toContain("DR-01");
+      expect(promptText()).toContain("2 dekads in a row, latest 2026-10-11 to 2026-10-20, 77 days old");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe("anticipateHealthRisks", () => {
   it("accepts a fully valid batch on the first attempt, without retrying", async () => {

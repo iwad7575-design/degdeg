@@ -1,4 +1,5 @@
 import type { HealthRiskCandidate } from "./schemas";
+import { failedConditions, type ConditionStatuses } from "./ruleTriggers";
 
 /** Shape of an impact_rules row as returned by supabase-js. */
 export type ImpactRuleRow = {
@@ -8,6 +9,8 @@ export type ImpactRuleRow = {
   disease: string;
   /** Postgres int4range, serialized as text (e.g. "[1,5)") by PostgREST. */
   lead_time_weeks: string;
+  /** What has to be true before the rule applies: always min_level, sometimes more. See ruleTriggers.ts for what code can check. */
+  condition: { min_level?: string; sustained_dekads?: number; [other: string]: unknown };
 };
 
 export type ValidationFailure = { risk: HealthRiskCandidate; reason: string };
@@ -85,12 +88,14 @@ export function parseIntRange(raw: string): { min: number; max: number } {
 
 /**
  * Rule 1 (grounding, not freestyling): a health-risk candidate is only
- * accepted if it cites at least one real impact_rules.code, and its
- * lead-time window falls entirely inside that cited rule's range.
+ * accepted if it cites at least one real impact_rules.code, every rule it
+ * cites applies to this assessment, and its lead-time window falls entirely
+ * inside that cited rule's range.
  */
 export function validateHealthRisk(
   risk: HealthRiskCandidate,
   rulesByCode: Map<string, ImpactRuleRow>,
+  conditionsByCode: Map<string, ConditionStatuses>,
 ): { valid: true } | { valid: false; reason: string } {
   if (risk.cited_rule_codes.length === 0) {
     return { valid: false, reason: "no rule citation" };
@@ -99,6 +104,13 @@ export function validateHealthRisk(
   for (const code of risk.cited_rule_codes) {
     if (!rulesByCode.has(code)) {
       return { valid: false, reason: `cited rule "${code}" does not exist` };
+    }
+  }
+
+  for (const code of risk.cited_rule_codes) {
+    const failed = failedConditions(conditionsByCode.get(code) ?? { conditions: "unknown" });
+    if (failed.length > 0) {
+      return { valid: false, reason: `cited rule "${code}" does not apply: ${failed.join(", ")}` };
     }
   }
 
@@ -139,13 +151,14 @@ export function validateHealthRisk(
 export function partitionHealthRisks(
   risks: HealthRiskCandidate[],
   rules: ImpactRuleRow[],
+  conditionsByCode: Map<string, ConditionStatuses>,
 ): { valid: HealthRiskCandidate[]; invalid: ValidationFailure[] } {
   const rulesByCode = new Map(rules.map((rule) => [rule.code, rule]));
   const valid: HealthRiskCandidate[] = [];
   const invalid: ValidationFailure[] = [];
 
   for (const risk of risks) {
-    const result = validateHealthRisk(risk, rulesByCode);
+    const result = validateHealthRisk(risk, rulesByCode, conditionsByCode);
     if (result.valid) {
       valid.push(risk);
     } else {
