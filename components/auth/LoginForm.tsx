@@ -9,9 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+/** What Supabase returns for an address without an account, or invited but not yet confirmed. */
+const NO_ACCOUNT_CODES = ["otp_disabled", "signup_disabled"];
+
 type Status = "idle" | "sending" | "sent" | "error";
 
-function LoginFormContent({ redirectTo }: { redirectTo: string }) {
+type Props = { redirectTo: string; inviteLinkFailed: boolean };
+
+function LoginFormContent({ redirectTo, inviteLinkFailed }: Props) {
   const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
@@ -26,13 +31,15 @@ function LoginFormContent({ redirectTo }: { redirectTo: string }) {
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
+        // New accounts come from an administrator's invitation, never from this form.
+        shouldCreateUser: false,
         emailRedirectTo: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectTo)}`,
       },
     });
 
     if (error) {
       setStatus("error");
-      setErrorMessage(error.message);
+      setErrorMessage(NO_ACCOUNT_CODES.includes(error.code ?? "") ? t.auth.noAccount : error.message);
     } else {
       setStatus("sent");
     }
@@ -69,6 +76,11 @@ function LoginFormContent({ redirectTo }: { redirectTo: string }) {
             </p>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+              {inviteLinkFailed && status === "idle" && (
+                <p className="text-sm text-destructive" role="alert">
+                  {t.auth.inviteLinkFailed}
+                </p>
+              )}
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="email" className="text-sm font-medium text-foreground">
                   {t.auth.emailLabel}
@@ -91,6 +103,7 @@ function LoginFormContent({ redirectTo }: { redirectTo: string }) {
                   {errorMessage}
                 </p>
               )}
+              <p className="text-xs text-muted-foreground">{t.auth.inviteOnly}</p>
             </form>
           )}
         </CardContent>
@@ -99,10 +112,10 @@ function LoginFormContent({ redirectTo }: { redirectTo: string }) {
   );
 }
 
-export function LoginForm({ redirectTo }: { redirectTo: string }) {
+export function LoginForm(props: Props) {
   return (
     <LanguageProvider>
-      <LoginFormContent redirectTo={redirectTo} />
+      <LoginFormContent {...props} />
     </LanguageProvider>
   );
 }

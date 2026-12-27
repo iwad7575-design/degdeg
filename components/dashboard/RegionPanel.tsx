@@ -44,6 +44,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkline } from "./Sparkline";
 import { readingAge, type ReadingAge } from "@/lib/data-sources/freshness";
 import { retryOnce } from "@/lib/supabase/retryOnce";
+import { PrepareChecklists } from "./PrepareChecklists";
+import { checklistsAtWatch, type ReadinessChecklist } from "@/lib/readiness";
 import { StaleBadge } from "./StaleBadge";
 import { HeldUpdate } from "./HeldUpdate";
 import { HazardLoadError } from "./HazardLoadError";
@@ -274,6 +276,7 @@ export function RegionPanel({
   const [recommendedActions, setRecommendedActions] = useState<RecommendedActionRow[]>([]);
   /** Only ever populated for a pending_codesign region (see the fetch below) -- an operational region's rainfall sparkline keeps reading rainfallSource (hazard_states-derived) exactly as before. */
   const [pendingForecast, setPendingForecast] = useState<OpenMeteoForecastRow | null>(null);
+  const [checklists, setChecklists] = useState<ReadinessChecklist[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -317,7 +320,8 @@ export function RegionPanel({
       region.rulesStatus === "pending_codesign"
         ? supabase.from("latest_openmeteo_forecast").select("raw_data, fetched_at").eq("region_id", region.id).maybeSingle()
         : Promise.resolve({ data: null }),
-    ]).then(([hazardRes, riskRes, actionsRes, forecastRes]) => {
+      supabase.from("readiness_checklists").select("rule_code, hazard, title_so, title_en, steps").order("rule_code"),
+    ]).then(([hazardRes, riskRes, actionsRes, forecastRes, checklistRes]) => {
       if (cancelled) return;
       setLoadFailed(Boolean(hazardRes.error || riskRes.error));
       setHazardStates((hazardRes.data as HazardStateRow[] | null) ?? []);
@@ -327,6 +331,8 @@ export function RegionPanel({
         ),
       );
       setRecommendedActions((actionsRes.data as RecommendedActionRow[] | null) ?? []);
+      if (checklistRes.error) console.error("panel checklists: query failed", checklistRes.error.message);
+      setChecklists((checklistRes.data as ReadinessChecklist[] | null) ?? []);
       setPendingForecast((forecastRes.data as OpenMeteoForecastRow | null) ?? null);
       setLoading(false);
     });
@@ -339,6 +345,8 @@ export function RegionPanel({
   const rainfallSource = hazardStates.find(
     (h) => h.raw_data?.daily?.precipitation_sum?.length,
   );
+
+  const prepare = checklistsAtWatch(checklists, hazardStates);
 
   const zoneName = region ? (lang === "so" ? region.zone_so : region.zone_en) : null;
   // Each country's own term for what these regions are -- a Kenyan county and
@@ -794,6 +802,13 @@ export function RegionPanel({
               </div>
             )}
           </section>
+          )}
+
+          {!isPendingCodesign && !hazardsUnknown && !loading && prepare.length > 0 && (
+            <>
+              <Separator />
+              <PrepareChecklists checklists={prepare} isHeld={prepare.some((c) => region?.held[c.hazard])} />
+            </>
           )}
         </div>
       </SheetContent>

@@ -57,9 +57,20 @@ npm run ingest:docs
 
 Reads PDFs from `corpus/` (gitignored). Requires `OPENAI_API_KEY` set (same key used for generation).
 
-### 1e. Promote your first admin
+### 1e. Inviting people
 
-New signups default to `role='viewer'`. After you've signed in once via magic link with the account you want as admin:
+Sign-up is off (Supabase, Authentication, "Allow new users to sign up"), so every account starts with an invitation:
+
+1. Set up custom SMTP first (Authentication, Emails, SMTP Settings). Supabase's built-in email only delivers to members of your Supabase organisation, for invitations and for sign-in links.
+2. Supabase dashboard, Authentication, Users, "Invite user".
+3. The "Invite user" email template must link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`. With Supabase's default link the person arrives signed out.
+4. They start as `viewer`. Change the role with the SQL below.
+
+An invited person can't sign in from `/login` until they have opened the invitation link.
+
+### 1f. Promote your first admin
+
+New accounts default to `role='viewer'`. After the account you want as admin has signed in once:
 
 ```sql
 update public.users set role = 'admin'

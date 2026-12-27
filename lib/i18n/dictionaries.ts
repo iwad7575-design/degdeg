@@ -207,6 +207,10 @@ export type Dictionary = {
     rainfallUnit: string;
     healthImpactsTitle: string;
     noHealthImpacts: string;
+    /** Readiness checklists at watch (components/dashboard/PrepareChecklists.tsx). */
+    prepareTitle: string;
+    prepareIntro: string;
+    prepareHeldNote: string;
     windowLabel: string;
     /** "{conditions}" -> a comma-separated list from assumedConditions. Shown on a health risk whose rule needs something nobody has checked. */
     assumedTemplate: string;
@@ -647,6 +651,11 @@ export type Dictionary = {
     sendLink: string;
     sending: string;
     checkEmail: string;
+    inviteOnly: string;
+    /** The address has no account, or was invited but the invitation was never opened. */
+    noAccount: string;
+    /** After following an invitation link that no longer works. */
+    inviteLinkFailed: string;
     signIn: string;
     signOut: string;
     roles: { admin: string; health_officer: string; drm: string; viewer: string };
@@ -808,6 +817,10 @@ const so: Dictionary = {
     rainfallUnit: "mm",
     healthImpactsTitle: "Saameynta Caafimaadka la Filayo",
     noHealthImpacts: "Wax saameyn caafimaad oo la filayo lama diiwaangelin.",
+    // TODO(so): translator review -- new strings.
+    prepareTitle: "Diyaargarow",
+    prepareIntro: "Tallaabooyin diyaargarow oo loogu talagalay heerka “Digniin” (jaalle). Ma aha saadaal cudur.",
+    prepareHeldNote: "Waxay ku salaysan yihiin heerkii ugu dambeeyay ee la daabacay. Waxaa jirta qiimayn ka cusub oo aan halkan lagu muujin.",
     windowLabel: "Muddo la filayo",
     // TODO(so): translator review -- new strings.
     assumedTemplate: "Waa la malaynayaa, lama hubin: {conditions}",
@@ -1226,6 +1239,10 @@ const so: Dictionary = {
     sendLink: "Dir Xiriirinta Sixirka",
     sending: "Waa la dirayaa...",
     checkEmail: "Hubi iimaylkaaga — waxaan kuu dirnay xiriir aad ku geli karto.",
+    // TODO(so): translator review -- new strings.
+    inviteOnly: "Waxaa geli kara oo keliya dadka la casuumay. Haddii aad u baahan tahay, casuumaad weydii kooxda Degdeg.",
+    noAccount: "Iimaylkan ma laha akoon shaqaynaya. Haddii lagu casuumay, marka hore fur xiriirka ku jira iimaylka casuumaadda. Haddii kale, casuumaad weydii kooxda Degdeg.",
+    inviteLinkFailed: "Xiriirka casuumaaddu wuu dhacay ama horay ayaa loo isticmaalay. Isku day inaad iimaylkaaga hoos ku gasho. Haddii ay shaqayn weydo, weydii casuumaad cusub.",
     signIn: "Gal",
     signOut: "Ka bax",
     roles: {
@@ -1389,6 +1406,9 @@ const en: Dictionary = {
     rainfallUnit: "mm",
     healthImpactsTitle: "Anticipated Health Impacts",
     noHealthImpacts: "No anticipated health impacts on record.",
+    prepareTitle: "Prepare",
+    prepareIntro: "Readiness steps for the Watch level. They are not a prediction of disease.",
+    prepareHeldNote: "Based on the last published level. There is a newer assessment that is not shown here.",
     windowLabel: "Anticipated window",
     assumedTemplate: "Assumed, not checked: {conditions}",
     assumedConditions: {
@@ -1801,6 +1821,9 @@ const en: Dictionary = {
     sendLink: "Send magic link",
     sending: "Sending...",
     checkEmail: "Check your email — we sent you a sign-in link.",
+    inviteOnly: "Access is by invitation only. If you need access, ask the Degdeg team for an invitation.",
+    noAccount: "There is no active account for this email. If you were invited, open the link in the invitation email first. Otherwise, ask the Degdeg team for an invitation.",
+    inviteLinkFailed: "This invitation link has expired or was already used. Try signing in with your email below. If that doesn't work, ask for a new invitation.",
     signIn: "Sign in",
     signOut: "Sign out",
     roles: {

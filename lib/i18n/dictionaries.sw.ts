@@ -173,6 +173,9 @@ export const swOverrides: DeepPartial<Dictionary> = {
     rainfallUnit: "mm",
     healthImpactsTitle: "Athari za Kiafya Zinazotarajiwa",
     noHealthImpacts: "Hakuna athari za kiafya zinazotarajiwa kwenye kumbukumbu.",
+    prepareTitle: "Jiandae",
+    prepareIntro: "Hatua za utayari kwa kiwango cha Angalizo. Si utabiri wa ugonjwa.",
+    prepareHeldNote: "Zinatokana na kiwango cha mwisho kilichochapishwa. Kuna tathmini mpya zaidi ambayo haionyeshwi hapa.",
     windowLabel: "Kipindi kinachotarajiwa",
     assumedTemplate: "Inadhaniwa, haijathibitishwa: {conditions}",
     assumedConditions: {
@@ -288,6 +291,9 @@ export const swOverrides: DeepPartial<Dictionary> = {
     sendLink: "Tuma kiungo cha kuingia",
     sending: "Inatuma...",
     checkEmail: "Angalia barua pepe yako — tumekutumia kiungo cha kuingia.",
+    inviteOnly: "Ufikiaji ni kwa mwaliko pekee. Ukihitaji ufikiaji, omba mwaliko kutoka kwa timu ya Degdeg.",
+    noAccount: "Hakuna akaunti inayotumika kwa barua pepe hii. Ikiwa ulialikwa, fungua kwanza kiungo kilicho katika barua pepe ya mwaliko. Vinginevyo, omba mwaliko kutoka kwa timu ya Degdeg.",
+    inviteLinkFailed: "Kiungo hiki cha mwaliko kimeisha muda au kimeshatumika. Jaribu kuingia kwa barua pepe yako hapa chini. Isipofanya kazi, omba mwaliko mpya.",
     signIn: "Ingia",
     signOut: "Toka",
     roles: {

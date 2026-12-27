@@ -12,11 +12,10 @@ downloads or parses anything itself, exactly as before.
 
 Data source: ICPAC (IGAD Climate Prediction and Applications Centre), a
 WMO-accredited regional climate centre. No live API -- one GeoTIFF raster per
-dekad (10-day period), uploaded to a yearly HDX (Humanitarian Data Exchange)
-dataset page. See docs/data-sources.md for the full source writeup, including
-the real-world 3-13 week publish lag (unrelated to this migration -- that gap
-is about HDX's own publish timing, not about how Degdeg samples the raster
-once it exists).
+dekad (10-day period). ICPAC's own file server is tried first; HDX
+(Humanitarian Data Exchange) carries the same files a few days later and is
+the fallback, both for a dekad the server doesn't list and for a download that
+fails. See docs/data-sources.md, including the real-world publish lag.
 
 Nodata handling differs from ingest_chirps.py on purpose, not by oversight:
 the ICPAC raster DOES correctly encode its nodata value in GeoTIFF metadata
@@ -29,16 +28,23 @@ src.nodata here is deliberate and verified, not an inconsistency.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
 
 import geopandas as gpd
+import rasterio
 import requests
 from rasterstats import zonal_stats
 from supabase import Client, create_client
 
+PORTAL_BASE = "https://droughtwatch.icpac.net/ftp/dekadal/geotif"
+PORTAL_FILE_PATTERN = re.compile(r'href="(eadw-cdi-data-\d{4}-\d{2}-(?:01|11|21)\.tif)"')
 HDX_DATASET_BASE = "https://data.humdata.org/api/3/action/package_show"
 CDI_DATASET_PREFIX = "igad-region-dekadal-combined-drought-indicator-cdi-"
 USER_AGENT = "Degdeg/1.0 (climate-health early warning; +https://www.degdegai.com)"
@@ -91,11 +97,18 @@ class Dekad:
     dekad_end: date
 
 
+@dataclass
+class DekadFile:
+    name: str
+    # Where to download it, best first.
+    urls: list[str]
+    # Only HDX's listing gives a date. For the portal it comes from the download.
+    hdx_modified: str | None = None
+
+
 def parse_dekad_from_filename(filename: str) -> Dekad | None:
     """Port of icpac.ts's parseDekadFromFilename(). Each month has exactly 3
     dekads: day 1-10, 11-20, and 21 to the last day of the month."""
-    import re
-
     match = re.search(r"(\d{4})-(\d{2})-(\d{2})", filename)
     if not match:
         return None
@@ -113,23 +126,36 @@ def parse_dekad_from_filename(filename: str) -> Dekad | None:
     return Dekad(dekad_start=date(year, month, day), dekad_end=end)
 
 
-def fetch_hdx_package(year: int) -> list[dict] | None:
-    url = f"{HDX_DATASET_BASE}?id={CDI_DATASET_PREFIX}{year}"
+def get_with_retry(url: str) -> requests.Response:
     last_error: Exception | None = None
-    resp = None
-    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
+    for delay in [0, *HTTP_RETRY_DELAYS_S]:
         if delay:
-            import time
-
             time.sleep(delay)
         try:
-            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
-            break
+            return requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
         except requests.exceptions.RequestException as exc:
             last_error = exc
             print(f"  GET {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
-    if resp is None:
-        raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
+    raise RuntimeError(f"GET {url} failed after {len(HTTP_RETRY_DELAYS_S) + 1} attempts") from last_error
+
+
+def fetch_portal_files(year: int) -> list[str]:
+    """File names in one year's folder on ICPAC's own server."""
+    url = f"{PORTAL_BASE}/{year}/"
+    resp = get_with_retry(url)
+    if not resp.ok:
+        raise RuntimeError(f"ICPAC portal listing failed ({resp.status_code}) for year {year}")
+    names = PORTAL_FILE_PATTERN.findall(resp.text)
+    if not names:
+        # A folder with no recognisable file means the page changed, which must
+        # not pass for "nothing new".
+        raise RuntimeError(f"ICPAC portal listed no CDI file for year {year}")
+    return names
+
+
+def fetch_hdx_package(year: int) -> list[dict] | None:
+    url = f"{HDX_DATASET_BASE}?id={CDI_DATASET_PREFIX}{year}"
+    resp = get_with_retry(url)
     if not resp.ok:
         raise RuntimeError(f"HDX package_show failed ({resp.status_code}) for year {year}")
     body = resp.json()
@@ -138,15 +164,14 @@ def fetch_hdx_package(year: int) -> list[dict] | None:
     return body["result"]["resources"]
 
 
-def list_resources() -> dict[date, dict]:
-    """Every dekad HDX has a file for, this year and last, keyed by the dekad's
-    start date. Last year is always included: with a 3-13 week publish lag,
-    files for the end of a year appear well into the next one."""
+def list_both_years(fetch: Callable[[int], list]) -> list:
+    """Last year is always included: with a publish lag of weeks, files for the
+    end of a year appear well into the next one."""
     now = datetime.now(timezone.utc)
-    resources: dict[date, dict] = {}
+    found = []
     for year in (now.year - 1, now.year):
         try:
-            package = fetch_hdx_package(year) or []
+            found.extend(fetch(year))
         except RuntimeError as exc:
             # In January this year's page may not exist yet. At any other time
             # carrying on would report "no gaps" from an incomplete list.
@@ -154,19 +179,45 @@ def list_resources() -> dict[date, dict]:
                 print(f"  {exc}")
                 continue
             raise
-        for resource in package:
+    return found
+
+
+def list_resources() -> dict[date, DekadFile]:
+    """Every dekad ICPAC's server or HDX has a file for, this year and last,
+    keyed by the dekad's start date. One of the two may be down; if both are,
+    this fails."""
+    files: dict[date, DekadFile] = {}
+    errors = []
+
+    try:
+        for name in list_both_years(fetch_portal_files):
+            dekad = parse_dekad_from_filename(name)
+            files[dekad.dekad_start] = DekadFile(name, [f"{PORTAL_BASE}/{dekad.dekad_start.year}/{name}"])
+    except RuntimeError as exc:
+        errors.append(str(exc))
+        print(f"::warning::ICPAC portal unavailable, using HDX only: {exc}")
+
+    try:
+        for resource in list_both_years(lambda year: fetch_hdx_package(year) or []):
             dekad = parse_dekad_from_filename(resource["name"])
-            if dekad is not None:
-                resources[dekad.dekad_start] = resource
-    if not resources:
-        raise RuntimeError("HDX listed no ICPAC CDI file for this year or last")
-    return resources
+            if dekad is None:
+                continue
+            file = files.setdefault(dekad.dekad_start, DekadFile(resource["name"], []))
+            file.urls.append(resource.get("download_url") or resource["url"])
+            file.hdx_modified = resource.get("last_modified")
+    except RuntimeError as exc:
+        errors.append(str(exc))
+        print(f"::warning::HDX unavailable, using the ICPAC portal only: {exc}")
+
+    if not files:
+        raise RuntimeError("No ICPAC CDI file found. " + "; ".join(errors))
+    return files
 
 
 def find_missing_dekads(supabase: Client, available: list[date], region_count: int) -> list[date]:
     """Available dekads that aren't fully cached, newest first. Goes back to the
-    oldest cached dekad, no further. HDX publishes dekads in batches (four on
-    3 November 2026), so taking only the newest file skips the others for good."""
+    oldest cached dekad, no further. Dekads are published in batches (four reached
+    HDX on 3 November 2026), so taking only the newest file skips the others for good."""
     oldest = (
         supabase.table("icpac_cdi_readings").select("dekad_start").order("dekad_start").limit(1).execute().data
     )
@@ -188,20 +239,25 @@ def find_missing_dekads(supabase: Client, available: list[date], region_count: i
     return missing
 
 
-def download_to_temp(url: str) -> str:
+def download_to_temp(url: str) -> tuple[str, str | None]:
+    """Returns the file's path and the server's Last-Modified date."""
     last_error: Exception | None = None
-    for attempt, delay in enumerate([0, *HTTP_RETRY_DELAYS_S]):
+    for delay in [0, *HTTP_RETRY_DELAYS_S]:
         if delay:
-            import time
-
             time.sleep(delay)
         try:
             resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=300)
             resp.raise_for_status()
+            # A cut-off GeoTIFF still opens, and only fails (or reads as empty)
+            # for the part that is missing.
+            expected = resp.headers.get("Content-Length")
+            if expected and "Content-Encoding" not in resp.headers and len(resp.content) != int(expected):
+                raise requests.exceptions.ConnectionError(f"got {len(resp.content)} of {expected} bytes")
             fd, path = tempfile.mkstemp(suffix=".tif")
             with os.fdopen(fd, "wb") as f:
                 f.write(resp.content)
-            return path
+            modified = resp.headers.get("Last-Modified")
+            return path, parsedate_to_datetime(modified).isoformat() if modified else None
         except requests.exceptions.RequestException as exc:
             last_error = exc
             print(f"  GET {url} failed ({exc}), {'retrying' if delay != HTTP_RETRY_DELAYS_S[-1] else 'giving up'}...")
@@ -255,8 +311,6 @@ def mark_source_coverage(supabase: Client, country: str, status: str) -> None:
 
 
 def compute_zonal_means(gdf: gpd.GeoDataFrame, raster_path: str) -> dict[str, float]:
-    import rasterio
-
     with rasterio.open(raster_path) as src:
         nodata = src.nodata  # Confirmed correctly encoded (nan) by direct inspection -- trusted, not hardcoded.
 
@@ -282,14 +336,26 @@ def compute_zonal_means(gdf: gpd.GeoDataFrame, raster_path: str) -> dict[str, fl
     return values
 
 
-def measure_resource(gdf: gpd.GeoDataFrame, resource: dict) -> dict[str, float]:
-    url = resource.get("download_url") or resource["url"]
-    print(f"Downloading {url} ...")
-    raster_path = download_to_temp(url)
-    try:
-        return compute_zonal_means(gdf, raster_path)
-    finally:
-        os.remove(raster_path)
+def measure_resource(gdf: gpd.GeoDataFrame, file: DekadFile) -> tuple[dict[str, float], str | None]:
+    """Region means, and when the file was published where it was downloaded from."""
+    for url in file.urls:
+        print(f"Downloading {url} ...")
+        raster_path = None
+        try:
+            raster_path, modified = download_to_temp(url)
+            means = compute_zonal_means(gdf, raster_path)
+        # RasterioIOError: the server had a complete response but a broken file,
+        # for example one still being uploaded.
+        except (RuntimeError, rasterio.errors.RasterioIOError) as exc:
+            if url == file.urls[-1]:
+                raise
+            print(f"::warning::{exc}. Trying the next source.")
+            continue
+        finally:
+            if raster_path:
+                os.remove(raster_path)
+        return means, modified if url.startswith(PORTAL_BASE) else file.hdx_modified
+    raise RuntimeError(f"No download address for {file.name}")
 
 
 def log_run(
@@ -345,14 +411,15 @@ def main() -> int:
             # consume -- never touches the DB.
             import json
 
-            zonal_means = measure_resource(gdf, resources[newest])
-            dekad = parse_dekad_from_filename(resources[newest]["name"])
+            zonal_means, published_at = measure_resource(gdf, resources[newest])
+            dekad = parse_dekad_from_filename(resources[newest].name)
             print(
                 json.dumps(
                     {
                         "dekad_start": dekad.dekad_start.isoformat(),
                         "dekad_end": dekad.dekad_end.isoformat(),
-                        "source_file": resources[newest]["name"],
+                        "source_file": resources[newest].name,
+                        "published_at": published_at,
                         "zonal_means": zonal_means,
                     }
                 )
@@ -364,12 +431,12 @@ def main() -> int:
             supabase.table("icpac_cdi_readings").update({"last_checked_at": checked_at}).eq(
                 "dekad_start", newest.isoformat()
             ).execute()
-            print(f"Newest dekad {resources[newest]['name']} is cached and there are no gaps.")
+            print(f"Newest dekad {resources[newest].name} is cached and there are no gaps.")
             log_run(
                 supabase,
                 checked_at,
                 outcome="skipped_unchanged",
-                resource_filename=resources[newest]["name"],
+                resource_filename=resources[newest].name,
                 period_start=newest.isoformat(),
             )
             return 0
@@ -377,10 +444,10 @@ def main() -> int:
         print(f"{len(missing)} dekad(s) to fetch: {', '.join(d.isoformat() for d in missing)}")
         for dekad_start in missing:
             resource = resources[dekad_start]
-            resolved_resource = resource["name"]
+            resolved_resource = resource.name
             resolved_period_start = dekad_start.isoformat()
-            dekad = parse_dekad_from_filename(resource["name"])
-            zonal_means = measure_resource(gdf, resource)
+            dekad = parse_dekad_from_filename(resource.name)
+            zonal_means, published_at = measure_resource(gdf, resource)
             if zonal_means:
                 rows = [
                     {
@@ -389,14 +456,14 @@ def main() -> int:
                         "dekad_end": dekad.dekad_end.isoformat(),
                         "cdi_value": cdi_value,
                         "cdi_class": cdi_value_to_class(cdi_value),
-                        "source_file": resource["name"],
-                        "published_at": resource.get("last_modified"),
+                        "source_file": resource.name,
+                        "published_at": published_at,
                         "last_checked_at": checked_at,
                     }
                     for region_id, cdi_value in zonal_means.items()
                 ]
                 supabase.table("icpac_cdi_readings").upsert(rows, on_conflict="region_id,dekad_start").execute()
-            print(f"Ingested {len(zonal_means)} region readings for {resource['name']}.")
+            print(f"Ingested {len(zonal_means)} region readings for {resource.name}.")
             log_run(
                 supabase,
                 checked_at,
