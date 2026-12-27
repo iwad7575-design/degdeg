@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { resolveReviewQueueItem, type ReviewQueueResolution } from "@/app/admin/review-queue/actions";
 import type { CurrentUser } from "@/lib/auth/types";
 
-type ReviewQueueStage = "interpret" | "anticipate" | "advisor" | "advisory";
+type ReviewQueueStage = "interpret" | "anticipate" | "advisor" | "advisory" | "outlook";
 type ReviewQueueStatus = "pending" | "resolved" | "dismissed";
 
 type ReviewQueueRow = {
@@ -24,6 +24,7 @@ type ReviewQueueRow = {
   status: ReviewQueueStatus;
   resolved_by: string | null;
   resolved_at: string | null;
+  resolution_reason: "superseded" | null;
   created_at: string;
 };
 
@@ -134,6 +135,10 @@ function ReviewQueueRowCard({
           </div>
         )}
 
+        {row.resolution_reason === "superseded" && (
+          <p className="text-xs text-muted-foreground">{t.reviewQueue.supersededReason}</p>
+        )}
+
         {row.status !== "pending" && row.resolved_at && (
           <p className="text-xs text-muted-foreground">
             {new Date(row.resolved_at).toLocaleString(lang === "so" ? "so" : "en", {
@@ -152,10 +157,12 @@ function ReviewQueueRowCard({
 function ReviewQueueContent({
   rows,
   regions,
+  decidedLimit,
   user,
 }: {
   rows: ReviewQueueRow[];
   regions: Region[];
+  decidedLimit: number;
   user: CurrentUser;
 }) {
   const { t } = useLanguage();
@@ -232,6 +239,7 @@ function ReviewQueueContent({
             <option value="anticipate">{t.reviewQueue.anticipate}</option>
             <option value="advisor">{t.reviewQueue.advisor}</option>
             <option value="advisory">{t.reviewQueue.advisory}</option>
+            <option value="outlook">{t.reviewQueue.outlook}</option>
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -244,6 +252,10 @@ function ReviewQueueContent({
           />
         </label>
       </div>
+
+      <p className="text-xs text-muted-foreground">
+        {t.reviewQueue.decidedLimitNote.replace("{count}", String(decidedLimit))}
+      </p>
 
       {filteredRows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t.reviewQueue.empty}</p>
@@ -261,6 +273,7 @@ function ReviewQueueContent({
 export function ReviewQueueShell(props: {
   rows: ReviewQueueRow[];
   regions: Region[];
+  decidedLimit: number;
   user: CurrentUser;
 }) {
   return (

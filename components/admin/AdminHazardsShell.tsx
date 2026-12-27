@@ -31,7 +31,7 @@ type HazardStateRow = {
   source: string;
   valid_from: string;
   needs_review: boolean;
-  review_decision: "confirmed" | "rejected" | null;
+  review_decision: "confirmed" | "rejected" | "superseded" | null;
   review_flag: "stale_forecast" | null;
 };
 
@@ -319,6 +319,8 @@ function AdminContent({
                         <span className="text-xs text-success">{t.admin.decisionConfirmed}</span>
                       ) : row.review_decision === "rejected" ? (
                         <span className="text-xs text-destructive">{t.admin.decisionRejected}</span>
+                      ) : row.review_decision === "superseded" ? (
+                        <span className="text-xs text-muted-foreground">{t.admin.decisionSuperseded}</span>
                       ) : row.needs_review ? (
                         <TriangleAlert
                           className="h-4 w-4 text-destructive"

@@ -8,6 +8,10 @@ import { NotConfigured } from "@/components/NotConfigured";
 
 export const dynamic = "force-dynamic";
 
+/** The table keeps every decided item. Listing them all would pass the API's 1,000-row limit and push pending ones out. */
+const DECIDED_LIMIT = 200;
+const COLUMNS = "id, stage, region_id, reason, payload, status, resolved_by, resolved_at, resolution_reason, created_at";
+
 export default async function AdminReviewQueuePage() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     return <NotConfigured missingVar="NEXT_PUBLIC_SUPABASE_URL" />;
@@ -22,13 +26,28 @@ export default async function AdminReviewQueuePage() {
 
   const supabase = await createClient();
 
-  const [{ data: rows }, { data: regions }] = await Promise.all([
+  const [{ data: pending }, { data: decided }, { data: regions }] = await Promise.all([
     supabase
       .from("review_queue")
-      .select("id, stage, region_id, reason, payload, status, resolved_by, resolved_at, created_at")
+      .select(COLUMNS)
+      .eq("status", "pending")
       .order("created_at", { ascending: false }),
+    supabase
+      .from("review_queue")
+      .select(COLUMNS)
+      .neq("status", "pending")
+      .order("resolved_at", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(DECIDED_LIMIT),
     supabase.from("regions").select("id, name_so, name_en"),
   ]);
 
-  return <ReviewQueueShell rows={rows ?? []} regions={regions ?? []} user={user} />;
+  return (
+    <ReviewQueueShell
+      rows={[...(pending ?? []), ...(decided ?? [])]}
+      regions={regions ?? []}
+      decidedLimit={DECIDED_LIMIT}
+      user={user}
+    />
+  );
 }

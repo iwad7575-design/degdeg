@@ -264,6 +264,8 @@ export type Dictionary = {
     tableDecision: string;
     decisionConfirmed: string;
     decisionRejected: string;
+    /** A newer assessment replaced this one before anyone reviewed it. Not a judgement about whether it was right. */
+    decisionSuperseded: string;
     needsReviewTitle: string;
     needsReviewEmpty: string;
     confirmSelected: string;
@@ -301,6 +303,9 @@ export type Dictionary = {
     statusPending: string;
     statusResolved: string;
     statusDismissed: string;
+    supersededReason: string;
+    /** "{count}" is how many decided items are listed. */
+    decidedLimitNote: string;
     empty: string;
     resolvedMessage: string;
     dismissedMessage: string;
@@ -818,6 +823,7 @@ const so: Dictionary = {
     tableDecision: "Go'aanka",
     decisionConfirmed: "La xaqiijiyay",
     decisionRejected: "La diiday",
+    decisionSuperseded: "Waxaa beddelay qiimeyn ka cusub",
     needsReviewTitle: "Baaritaan u Baahan",
     needsReviewEmpty: "Wax safar u baahan lama hayo.",
     confirmSelected: "Xaqiiji Kuwa la Doortay",
@@ -855,6 +861,8 @@ const so: Dictionary = {
     statusPending: "Sugaya",
     statusResolved: "La xaliyay",
     statusDismissed: "La xaayay",
+    supersededReason: "Sababta: waxaa beddelay qiimeyn ka cusub",
+    decidedLimitNote: "Waxaa la muujiyay dhammaan kuwa sugaya iyo {count}-kii ugu dambeeyay ee la go'aamiyay.",
     empty: "Safka baaritaanku waa faaruq — wax lama gudbin.",
     resolvedMessage: "Waa la calaamadeeyay in la xaliyay.",
     dismissedMessage: "Waa la xaayay.",
@@ -1367,6 +1375,7 @@ const en: Dictionary = {
     tableDecision: "Decision",
     decisionConfirmed: "Confirmed",
     decisionRejected: "Rejected",
+    decisionSuperseded: "Replaced by a newer assessment",
     needsReviewTitle: "Needs Review",
     needsReviewEmpty: "Nothing pending review.",
     confirmSelected: "Confirm Selected",
@@ -1404,6 +1413,8 @@ const en: Dictionary = {
     statusPending: "Pending",
     statusResolved: "Resolved",
     statusDismissed: "Dismissed",
+    supersededReason: "Reason: superseded by a newer assessment",
+    decidedLimitNote: "Showing every pending item and the latest {count} decided items.",
     empty: "The review queue is empty — nothing has been escalated.",
     resolvedMessage: "Marked as resolved.",
     dismissedMessage: "Dismissed.",
