@@ -48,6 +48,8 @@ yarn-error.log*
 # scripts/gis/submit_glofas_historical.py / fetch_glofas_historical.py
 /glofas_historical_requests.json
 /glofas_historical/
+/glofas_historical_v5_requests.json
+/glofas_historical_v5/
 
 # python
 __pycache__/

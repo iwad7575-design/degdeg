@@ -55,8 +55,15 @@ from ecmwf.datastores import Client
 from supabase import create_client
 
 DATASET = "cems-glofas-historical"
-FIRST_YEAR = 1979
-LAST_YEAR = 2026
+# Must be the version ingest_glofas.py forecasts with (GLOFAS_SYSTEM_VERSION).
+# The 14 years downloaded in August 2026 (glofas_historical/ and
+# glofas_historical_requests.json) are version 4 and can't be used with
+# version 5 forecasts, so version 5 has its own folder and manifest.
+SYSTEM_VERSION = "version_5_0"
+# Version 5 history starts in 1980. 2026 is left out because it is incomplete,
+# and thresholds are fitted from each year's highest value.
+FIRST_YEAR = 1980
+LAST_YEAR = 2025
 # Hard EWDS cost ceiling (confirmed via client.estimate_costs(), see module
 # docstring): cost = requested days, limit = 500. One calendar year (365-366)
 # is the largest chunk that reliably fits.
@@ -78,7 +85,7 @@ DAYS = [f"{d:02d}" for d in range(1, 32)]
 # one-time backfill, not durable app config. Defaults to CWD so a manual run
 # from the repo root drops it there for easy discovery; override via the
 # GLOFAS_MANIFEST_PATH env var (e.g. to point at a scratch directory).
-MANIFEST_PATH = os.environ.get("GLOFAS_MANIFEST_PATH", "glofas_historical_requests.json")
+MANIFEST_PATH = os.environ.get("GLOFAS_MANIFEST_PATH", "glofas_historical_v5_requests.json")
 
 
 def compute_riverine_bbox(supabase) -> list[float]:
@@ -152,6 +159,10 @@ def main() -> int:
     if os.path.exists(MANIFEST_PATH):
         with open(MANIFEST_PATH) as f:
             manifest = json.load(f)
+    other_versions = [e["year"] for e in manifest if e.get("system_version") != SYSTEM_VERSION]
+    if other_versions:
+        print(f"{MANIFEST_PATH} holds years that are not {SYSTEM_VERSION}: {other_versions}. Use a separate manifest per version.")
+        return 1
     manifest = [e for e in manifest if e.get("status") != "rejected"]
     already_submitted = {entry["year"] for entry in manifest}
 
@@ -171,7 +182,7 @@ def main() -> int:
             time.sleep(SUBMIT_DELAY_SECONDS)
 
         request = {
-            "system_version": "version_4_0",
+            "system_version": SYSTEM_VERSION,
             "hydrological_model": "lisflood",
             "product_type": "consolidated",
             "timespan": "time_mean",
@@ -187,6 +198,7 @@ def main() -> int:
         remote = client.submit(DATASET, request)
         entry = {
             "year": year_str,
+            "system_version": SYSTEM_VERSION,
             "request_id": remote.request_id,
             "submitted_at": datetime.now(timezone.utc).isoformat(),
             "area": area,

@@ -1,4 +1,4 @@
-"""One-off: check on and download the results of the 48 single-year GloFAS-
+"""One-off: check on and download the results of the single-year GloFAS-
 ERA5 historical requests submitted by scripts/gis/submit_glofas_historical.py
 -- reads their request_ids from the manifest and retrieves by ID
 (client.get_remote()), never resubmits.
@@ -10,9 +10,9 @@ by this script -- scripts/gis/compute_glofas_thresholds.py (not yet built)
 consumes them from wherever GLOFAS_HISTORICAL_DIR points.
 
 Usage: python scripts/gis/fetch_glofas_historical.py
-Env: GLOFAS_MANIFEST_PATH (default: glofas_historical_requests.json, must
+Env: GLOFAS_MANIFEST_PATH (default: glofas_historical_v5_requests.json, must
 match what submit_glofas_historical.py used), GLOFAS_HISTORICAL_DIR (default:
-glofas_historical/, where downloaded GRIBs land, one per year).
+glofas_historical_v5/, where downloaded GRIBs land, one per year).
 """
 
 from __future__ import annotations
@@ -22,8 +22,10 @@ import os
 
 from ecmwf.datastores import Client
 
-MANIFEST_PATH = os.environ.get("GLOFAS_MANIFEST_PATH", "glofas_historical_requests.json")
-DOWNLOAD_DIR = os.environ.get("GLOFAS_HISTORICAL_DIR", "glofas_historical")
+MANIFEST_PATH = os.environ.get("GLOFAS_MANIFEST_PATH", "glofas_historical_v5_requests.json")
+DOWNLOAD_DIR = os.environ.get("GLOFAS_HISTORICAL_DIR", "glofas_historical_v5")
+# Same as submit_glofas_historical.py: never put two model versions in one folder.
+SYSTEM_VERSION = "version_5_0"
 
 
 def main() -> int:
@@ -33,6 +35,11 @@ def main() -> int:
 
     with open(MANIFEST_PATH) as f:
         manifest = json.load(f)
+
+    other_versions = [e["year"] for e in manifest if e.get("system_version") != SYSTEM_VERSION]
+    if other_versions:
+        print(f"{MANIFEST_PATH} holds years that are not {SYSTEM_VERSION}: {other_versions}. Nothing downloaded.")
+        return 1
 
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     client = Client()

@@ -77,6 +77,14 @@ from supabase import Client, create_client
 SOURCE_ID = "glofas-discharge"
 THRESHOLD_VARIABLE = "glofas_discharge_threshold"
 GLOFAS_DATASET = "cems-glofas-forecast"
+# The provider withdrew the floating name "operational" on 10 December 2026, so
+# the model version is now stated. Versions 4 and 5 share the same grid and
+# river network but give very different discharge at the same point (checked
+# 27 December 2026, see docs/data-sources.md): values and thresholds from one
+# version must never be compared with the other.
+GLOFAS_SYSTEM_VERSION = "version_5_0"
+# Only thresholds fitted from the same version's history are ever loaded.
+THRESHOLD_SOURCE_ARCHIVE = f"cems-glofas-historical/{GLOFAS_SYSTEM_VERSION}"
 
 # How many days back to probe if today's forecast cycle genuinely isn't
 # published yet -- GloFAS's real publish lag after the nominal 00 UTC cycle
@@ -302,6 +310,7 @@ def load_thresholds(supabase: Client, region_ids: list[str]) -> dict[str, dict[i
         supabase.table("climatology_baselines")
         .select("region_id,return_period_years,mean_value")
         .eq("variable", THRESHOLD_VARIABLE)
+        .eq("source_archive", THRESHOLD_SOURCE_ARCHIVE)
         .in_("region_id", region_ids)
         .execute()
     )
@@ -338,10 +347,13 @@ def find_latest_available_forecast(client: EcmwfClient, area: list[float]) -> tu
     candidate = date.today()
     for _ in range(MAX_FORECAST_LOOKBACK_DAYS):
         request = {
-            "system_version": "operational",
-            "hydrological_model": "lisflood",
+            "system_version": GLOFAS_SYSTEM_VERSION,
             "product_type": "control_forecast",
-            "variable": "river_discharge_in_the_last_24_hours",
+            # forcing and timespan are required since version 5: without them
+            # the provider answers MultiAdaptorNoDataError.
+            "forcing": "ecmwf_ifs",
+            "timespan": "time_mean",
+            "variable": "average_river_discharge_in_the_last_24_hours",
             "year": f"{candidate.year:04d}",
             "month": f"{candidate.month:02d}",
             "day": f"{candidate.day:02d}",
@@ -527,7 +539,7 @@ def run_ingest(supabase: Client, checked_at: str) -> None:
                 "threshold_20yr_cms": thresholds.get(20),
                 "plausibility_flag": flagged,
                 "plausibility_note": note,
-                "source_dataset": GLOFAS_DATASET,
+                "source_dataset": f"{GLOFAS_DATASET}/{GLOFAS_SYSTEM_VERSION}",
                 "published_at": None,  # GloFAS doesn't expose a distinct publish timestamp per file, unlike CHIRPS/NDVI's HTTP Last-Modified
                 "last_checked_at": checked_at,
             }

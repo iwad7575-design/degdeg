@@ -69,6 +69,12 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     description:
       "Readings past an age limit are no longer given to the AI, and it is told the age of every reading it does get. From 12 December until this change, flood assessments for riverine woredas used a river forecast issued for 9 December.",
   },
+  {
+    date: "2026-12-27",
+    sourceId: "glofas-version-5",
+    description:
+      "River forecasts switched from GloFAS version 4 to version 5. Version 5 gives much lower discharge on the large rivers and higher discharge on several small ones, so a change in river level or flood level across this date may come from the new model rather than from the river.",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
