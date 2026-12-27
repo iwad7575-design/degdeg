@@ -9,6 +9,7 @@ const parseMock = vi.fn();
 vi.mock("./client", () => ({
   createAIClient: () => ({ chat: { completions: { parse: parseMock } } }),
   AI_MODEL: "gpt-test-model",
+  ASSESSMENT_TEMPERATURE: 0,
 }));
 
 const logAICallMock = vi.fn(async (_input: AILogInput) => undefined);
@@ -575,6 +576,12 @@ describe("interpretHazard", () => {
       expect(prompt).toContain("-28% relative");
       expect(prompt).not.toContain("UNRELIABLE");
     });
+  });
+
+  it("asks for the most repeatable answer", async () => {
+    parseMock.mockResolvedValue(chatCompletion(validDualAssessment));
+    await interpretHazard(baseInput);
+    expect(parseMock.mock.calls[0][0]).toMatchObject({ temperature: 0 });
   });
 
   describe("last main rainy season", () => {

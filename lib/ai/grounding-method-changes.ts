@@ -101,6 +101,13 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     description:
       "Where the 5-day rainfall percentage can't be used, drought assessments now also use the total of the last main rainy season as a percentage of normal. Under 75% can support watch on its own but never warning; a normal or wet season counts against drought. A higher or lower drought level after this date can come from this new evidence rather than from a change in conditions.",
   },
+  {
+    // First run with it: 29 December, deployed after the 28 December run.
+    date: "2026-12-29",
+    sourceId: "interpret-temperature-0",
+    description:
+      "The AI that sets drought and flood levels now runs at temperature 0, so the same data gives the same drought level far more often. In tests on borderline woredas, drought changed in 8 of 30 repeat runs before and 0 of 30 after; flood still changed in 5 of 30. A level that changes across this date in a borderline woreda may come from this setting rather than from conditions.",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

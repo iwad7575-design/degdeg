@@ -1,6 +1,6 @@
 import "server-only";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { createAIClient, AI_MODEL } from "./client";
+import { createAIClient, AI_MODEL, ASSESSMENT_TEMPERATURE } from "./client";
 import { dualHazardAssessmentSchema, type DualHazardAssessment, type HazardAssessment } from "./schemas";
 import { describeAIError, invalidOutput, NO_USABLE_ANSWER } from "./callError";
 import { logAICall } from "./log";
@@ -483,6 +483,7 @@ async function interpretOnce(input: InterpretInput, watchIsHighest = false): Pro
     try {
       const response = await client.chat.completions.parse({
         model: AI_MODEL,
+        temperature: ASSESSMENT_TEMPERATURE,
         max_completion_tokens: 2048,
         messages: [
           { role: "system", content: system },

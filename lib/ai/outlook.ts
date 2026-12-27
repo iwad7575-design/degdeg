@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { createAIClient, AI_MODEL } from "./client";
+import { createAIClient, AI_MODEL, WRITING_TEMPERATURE } from "./client";
 import { describeAIError, NO_USABLE_ANSWER } from "./callError";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
@@ -175,6 +175,7 @@ export async function generateWeeklyOutlook(
     try {
       const response = await client.chat.completions.parse({
         model: AI_MODEL,
+        temperature: WRITING_TEMPERATURE,
         max_completion_tokens: 6144,
         messages: [
           { role: "system", content: system },
