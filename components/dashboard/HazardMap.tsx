@@ -21,7 +21,6 @@ import {
   formatCdiReading,
   formatGlofasReading,
   formatPercentOfMean,
-  formatSignedPercent,
   isRuleDrivenLayer,
   type CdiClass,
   type MapLayerId,
@@ -30,6 +29,8 @@ import type { SelectedRegion } from "./RegionPanel";
 import { StaleBadge } from "./StaleBadge";
 import { HeldUpdate } from "./HeldUpdate";
 import { layerReadingAge } from "./layerReadingAge";
+import type { RainfallPctUse } from "@/lib/data-sources/rainfallNormal";
+import { rainfallText } from "@/lib/rainfallText";
 
 // maplibre-gl locates its own GeoJSON-parsing worker script via
 // `import.meta.url` at runtime. When bundled by Next.js's Vercel build, that
@@ -74,6 +75,9 @@ export type WoredaProperties = {
   floodHeld: HeldStatus | null;
   /** Whether a major HydroRIVERS reach intersects this woreda -- gates the GloFAS layer's "not applicable" vs. "no usable data" distinction. */
   isRiverine: boolean;
+  chirpsRainfallMm: number | null;
+  chirpsPctUse: RainfallPctUse | null;
+  /** Null too when the normal is too small for a percentage (chirpsPctUse is "ignored"). */
   chirpsAnomalyPct: number | null;
   chirpsPeriodStart: string | null;
   chirpsPeriodEnd: string | null;
@@ -532,6 +536,8 @@ export function HazardMap({
           // pending_codesign region's RegionPanel can show them without a
           // separate client fetch (they'd otherwise have no hazard_states/
           // health_risks rows to derive a display from at all).
+          chirpsRainfallMm: props.chirpsRainfallMm,
+          chirpsPctUse: props.chirpsPctUse,
           chirpsAnomalyPct: props.chirpsAnomalyPct,
           ndviPctOfMean: props.ndviPctOfMean,
           ndviCoverage: props.ndviCoverage,
@@ -675,20 +681,12 @@ function HoverBody({
   // showsRulesPending. Reuses the legend's own pendingCodesignLabel so the
   // tooltip and the legend swatch can never drift apart.
   if (showsRulesPending(props, activeLayer)) {
-    const rainfall = formatSignedPercent(props.chirpsAnomalyPct);
+    const rainfall = rainfallText({ mm: props.chirpsRainfallMm, pct: props.chirpsAnomalyPct, pctUse: props.chirpsPctUse }, t);
     return (
       <>
         <p className="text-muted-foreground">{t.mapLayers.pendingCodesignLabel}</p>
-        {/* One real reading alongside it, so the tooltip shows these regions
-            do have data -- labelled, unlike the rainfall layer's own bare
-            "+34%", because here the active layer is a hazard layer and an
-            unlabelled percentage would be ambiguous. */}
-        {rainfall.kind === "value" && (
-          <p>
-            {t.mapLayers.layerNames.rainfall_anomaly} {rainfall.text}
-            {t.mapLayers.unitsShort.rainfallAnomaly}
-          </p>
-        )}
+        {/* One real reading alongside it, so the tooltip shows these regions do have data. */}
+        {rainfall && <p>{rainfall}</p>}
       </>
     );
   }
@@ -706,14 +704,11 @@ function HoverBody({
   }
 
   if (activeLayer === "rainfall_anomaly") {
-    const status = formatSignedPercent(props.chirpsAnomalyPct);
-    if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
+    const rainfall = rainfallText({ mm: props.chirpsRainfallMm, pct: props.chirpsAnomalyPct, pctUse: props.chirpsPctUse }, t);
+    if (!rainfall) return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
     return (
       <>
-        <p>
-          {status.text}
-          {t.mapLayers.unitsShort.rainfallAnomaly}
-        </p>
+        <p>{rainfall}</p>
         <LayerStaleBadge layer={activeLayer} props={props} />
       </>
     );

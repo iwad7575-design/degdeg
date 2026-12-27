@@ -93,6 +93,8 @@ export const swOverrides: DeepPartial<Dictionary> = {
     revisedLabel: "iliyorekebishwa",
     cdiVintageTemplate: "Dekadi ya ICPAC {start} — huchapishwa kwa ucheleweshaji wa wiki 3–13",
     glofasVintageTemplate: "Utabiri wa GloFAS kwa {date} (+saa 24 mbele)",
+    rainPctIgnoredLabel: "Kawaida ni chini ya mm 3 kwa siku 5: hakuna asilimia",
+    rainPctUnreliableCaption: "Mahali kawaida ni mm 3–5 kwa siku 5, asilimia si ya kutegemewa",
     glofasInterimCaption:
       "Imeonyeshwa dhidi ya wastani wa muda mrefu — vizingiti vya kipindi cha kurudia bado havijakokotolewa",
     units: {
@@ -175,6 +177,9 @@ export const swOverrides: DeepPartial<Dictionary> = {
     noHealthImpacts: "Hakuna athari za kiafya zinazotarajiwa kwenye kumbukumbu.",
     prepareTitle: "Jiandae",
     prepareIntro: "Hatua za utayari kwa kiwango cha Angalizo. Si utabiri wa ugonjwa.",
+    prepareReviewedTemplate: "Imepitiwa na {name}, {date}",
+    prepareBureauPendingTemplate: "v{version} — inasubiri mapitio ya Ofisi ya Afya ya Mkoa",
+    prepareBureauReviewedTemplate: "v{version} — imepitiwa na Ofisi ya Afya ya Mkoa, {date}",
     prepareHeldNote: "Zinatokana na kiwango cha mwisho kilichochapishwa. Kuna tathmini mpya zaidi ambayo haionyeshwi hapa.",
     windowLabel: "Kipindi kinachotarajiwa",
     assumedTemplate: "Inadhaniwa, haijathibitishwa: {conditions}",
@@ -196,6 +201,8 @@ export const swOverrides: DeepPartial<Dictionary> = {
     chirpsObservedTemplate: "Mvua iliyopimwa: {mm} mm",
     chirpsPeriodTemplate: "{start} hadi {end}",
     chirpsAnomalyTemplate: "{pct} ikilinganishwa na kawaida ya 1991–2020",
+    rainPctIgnored: "kawaida hapa ni chini ya mm 3 kwa siku 5, kwa hiyo hakuna asilimia",
+    rainPctUnreliable: "si ya kutegemewa: kawaida hapa ni mm 3–5 tu kwa siku 5",
     chirpsAnomalyUnavailable: "kawaida bado haijakokotolewa",
     ndviObservedTemplate: "Mimea: {pct}% ya kawaida",
     ndviRawValueTemplate: "NDVI ghafi {value}",

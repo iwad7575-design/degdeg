@@ -5,6 +5,7 @@ import { dualHazardAssessmentSchema, type DualHazardAssessment, type HazardAsses
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 import type { ForecastSummary, RiverBasin } from "../data-sources/openMeteo";
+import type { RainfallPctUse } from "../data-sources/rainfallNormal";
 import { FRESHNESS_LIMITS, type CachedSourceId } from "../data-sources/freshness";
 
 const MAX_ATTEMPTS = 2;
@@ -43,6 +44,8 @@ export type RainfallObservedInput = {
   rainfallMm: number;
   /** Percent deviation from the CHPclim2 1991-2020 monthly normal, pro-rated to this pentad's length -- null when no climatology exists yet for this woreda/month. */
   rainfallAnomalyPct: number | null;
+  /** Whether the normal is large enough for the percentage to mean anything (lib/data-sources/rainfallNormal.ts). Null when there is no percentage. */
+  pctUse: RainfallPctUse | null;
   periodStart: string;
   periodEnd: string;
   publishedAt: string | null;
@@ -180,6 +183,31 @@ function missingReadingText(input: InterpretInput, sourceId: CachedSourceId, nam
   return `The newest ${name} for this woreda is ${excluded.ageDays} days old, past this system's ${FRESHNESS_LIMITS[sourceId].excludeAfterDays}-day limit, so it has been withheld. Say in your reasoning that no up-to-date ${name} was available, and do not cite "${sourceId}" in dataSources.`;
 }
 
+/** Below this, vegetation counts as "below normal" -- the same cut-off as the map legend (NDVI_BUCKETS). */
+const NDVI_BELOW_NORMAL_PCT = 90;
+
+function hasOtherDroughtSignal(input: InterpretInput): boolean {
+  const cdi = input.droughtIndicator?.cdiClass;
+  const ndvi = input.ndviObserved?.pctOfMean ?? null;
+  return (
+    cdi === "watch" ||
+    cdi === "warning" ||
+    cdi === "alert" ||
+    (ndvi !== null && ndvi < NDVI_BELOW_NORMAL_PCT) ||
+    Boolean(input.manualBulletinText)
+  );
+}
+
+/**
+ * The model never sees a percentage that must not count: one with too small a
+ * normal, or an unreliable one that nothing else supports. Withholding it is
+ * what guarantees it is never the sole reason for a level; asking would not.
+ */
+function isRainfallPctWithheld(input: InterpretInput): boolean {
+  const use = input.rainfallObserved?.pctUse;
+  return use === "ignored" || (use === "unreliable" && !hasOtherDroughtSignal(input));
+}
+
 function buildPrompt(input: InterpretInput): { system: string; user: string } {
   const system = [
     "You are the hazard-interpretation stage (Stage 1) of Degdeg, a climate-health early warning system for the Somali Region of Ethiopia.",
@@ -290,15 +318,22 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
 
   if (input.rainfallObserved) {
     const r = input.rainfallObserved;
-    const anomalyText =
-      r.rainfallAnomalyPct !== null
+    const anomalyText = isRainfallPctWithheld(input)
+      ? null
+      : r.rainfallAnomalyPct !== null
         ? `${r.rainfallAnomalyPct.toFixed(0)}% relative to the 1991-2020 monthly normal (CHPclim2), pro-rated to this pentad's length`
         : "no anomaly available yet (climatology not yet computed for this woreda/month)";
     system.push(
       "",
       "DROUGHT-SPECIFIC ADDITIONAL INPUT — CHIRPS observed rainfall (satellite+station, not a forecast):",
-      `${r.rainfallMm.toFixed(1)}mm actually fell over ${r.periodStart} to ${r.periodEnd} (a 5-day CHIRPS pentad), an anomaly of ${anomalyText}. ${ageText("chirps-rainfall", r.ageDays)}`,
-      "This is an OBSERVATION of what already fell, not a forecast — distinct from the Open-Meteo 14-day outlook above. When present, weight it for the DROUGHT assessment specifically as evidence of already-occurring rainfall deficit or surplus. Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"chirps-rainfall\".",
+      `${r.rainfallMm.toFixed(1)}mm actually fell over ${r.periodStart} to ${r.periodEnd} (a 5-day CHIRPS pentad)${anomalyText === null ? "" : `, an anomaly of ${anomalyText}`}. ${ageText("chirps-rainfall", r.ageDays)}`,
+      "This is an OBSERVATION of what already fell, not a forecast — distinct from the Open-Meteo 14-day outlook above.",
+      anomalyText === null
+        ? "Very little rain is normal for this woreda at this time of year, so no percentage of normal is given: it would be misleading. Little or no rain, observed or forecast, is expected in this season and is NOT evidence of drought by itself. Do not call this reading a deficit, below normal or low for the season, and do not state or estimate a percentage for it. Any drought level above 'low' needs evidence from another input."
+        : r.pctUse === "unreliable"
+          ? "This percentage is UNRELIABLE: so little rain is normal for this woreda at this time of year that a few millimetres change it a lot. If you mention it, call it unreliable. It must not be the main reason for any drought level."
+          : "Weight it for the DROUGHT assessment specifically as evidence of already-occurring rainfall deficit or surplus.",
+      "Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"chirps-rainfall\".",
     );
   } else {
     system.push(
@@ -344,7 +379,9 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
       ? `ICPAC Combined Drought Indicator: ${JSON.stringify(input.droughtIndicator)}`
       : "No ICPAC Combined Drought Indicator reading available.",
     input.rainfallObserved
-      ? `CHIRPS observed rainfall: ${JSON.stringify(input.rainfallObserved)}`
+      ? `CHIRPS observed rainfall: ${JSON.stringify(
+          isRainfallPctWithheld(input) ? { ...input.rainfallObserved, rainfallAnomalyPct: undefined, pctUse: undefined } : input.rainfallObserved,
+        )}`
       : "No CHIRPS observed-rainfall reading available.",
     input.ndviObserved && input.ndviObserved.pctOfMean !== null
       ? `FEWS NET NDVI vegetation condition: ${JSON.stringify(input.ndviObserved)}`

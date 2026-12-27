@@ -9,6 +9,7 @@ import { HAZARD_LEVELS, LEVEL_SEVERITY, isActionApplicableAtLevel, maxLevel, typ
 import { CHIRPS_BUCKETS, NDVI_BUCKETS } from "@/lib/map-layers";
 import { methodChangesInWindow } from "@/lib/ai/grounding-method-changes";
 import { readingAge, type CachedSourceId } from "@/lib/data-sources/freshness";
+import { RAINFALL_COLUMNS, rainfallReading, type RainfallRow } from "@/lib/data-sources/rainfallNormal";
 import {
   generateWeeklyOutlook,
   type GenerateOutlookInput,
@@ -60,7 +61,6 @@ type LatestHealthRiskRow = {
   rationale: string;
   cited_rule_codes: string[];
 };
-type ChirpsRow = { region_id: string; period_start: string; period_end: string; rainfall_anomaly_pct: number | null };
 type NdviRow = { region_id: string; period_start: string; period_end: string; pct_of_mean: number | null; status: "interim" | "revised" };
 type CdiRow = { region_id: string; dekad_start: string; dekad_end: string };
 type GlofasRow = { region_id: string; valid_date: string; forecast_issued_at: string };
@@ -72,6 +72,12 @@ function chirpsBucketLabel(pct: number): string {
 function ndviBucketLabel(pct: number): string {
   const idx = NDVI_BUCKETS.findIndex((b) => pct < b.upTo);
   return ["much below normal", "below normal", "near normal", "above normal", "much above normal"][idx === -1 ? 4 : idx];
+}
+
+/** Where little rain is normal the bucket jumps on a fraction of a millimetre, so it is no shift to report. */
+function reliableRainfallPct(row: RainfallRow): number | null {
+  const reading = rainfallReading(row);
+  return reading.pctUse === "reliable" ? reading.anomalyPct : null;
 }
 
 /** Most recent row per region_id from a list already ordered newest-first. */
@@ -147,10 +153,10 @@ async function computeLevelChanges(
 
 /** Compares the latest reading against the prior one for a source and returns any woreda whose bucket classification shifted. */
 function computeAnomalyShifts(
-  rows: (ChirpsRow | NdviRow)[],
+  rows: (RainfallRow | NdviRow)[],
   variable: "rainfall_anomaly" | "ndvi",
   bucketLabelOf: (pct: number) => string,
-  valueOf: (row: ChirpsRow | NdviRow) => number | null,
+  valueOf: (row: RainfallRow | NdviRow) => number | null,
   regionName: (id: string) => string,
 ): OutlookAnomalyShift[] {
   const latest = latestByRegion(rows);
@@ -289,7 +295,7 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
   const [{ data: chirps }, { data: ndvi }] = await Promise.all([
     admin
       .from("chirps_rainfall_readings")
-      .select("region_id, period_start, period_end, rainfall_anomaly_pct")
+      .select(RAINFALL_COLUMNS)
       .order("period_start", { ascending: false })
       .limit(400),
     admin
@@ -298,11 +304,11 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
       .order("period_start", { ascending: false })
       .limit(400),
   ]);
-  const chirpsRows = (chirps ?? []) as ChirpsRow[];
+  const chirpsRows = (chirps ?? []) as unknown as RainfallRow[];
   const ndviRows = (ndvi ?? []) as NdviRow[];
 
   const anomalyShifts: OutlookAnomalyShift[] = [
-    ...computeAnomalyShifts(chirpsRows, "rainfall_anomaly", chirpsBucketLabel, (r) => (r as ChirpsRow).rainfall_anomaly_pct, regionName),
+    ...computeAnomalyShifts(chirpsRows, "rainfall_anomaly", chirpsBucketLabel, (r) => reliableRainfallPct(r as RainfallRow), regionName),
     ...computeAnomalyShifts(ndviRows, "ndvi", ndviBucketLabel, (r) => (r as NdviRow).pct_of_mean, regionName),
   ];
 

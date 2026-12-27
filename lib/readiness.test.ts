@@ -8,6 +8,10 @@ const checklist = (rule_code: string, hazard: "drought" | "flood"): ReadinessChe
   title_so: "",
   title_en: "",
   steps: [],
+  reviewed_by_name: "",
+  reviewed_at: "2026-01-01",
+  version: 1,
+  bureau_reviewed_at: null,
 });
 const all = [checklist("DR-01", "drought"), checklist("DR-02", "drought"), checklist("FL-01", "flood")];
 

@@ -210,6 +210,7 @@ describe("interpretHazard", () => {
   const rainfallObserved = {
     rainfallMm: 16.3,
     rainfallAnomalyPct: -28.2,
+    pctUse: "reliable" as const,
     periodStart: "2026-08-06",
     periodEnd: "2026-08-10",
     publishedAt: "2026-08-12T15:57:20.000Z",
@@ -530,5 +531,39 @@ describe("interpretHazard", () => {
     expect(prompt).toContain("The newest GloFAS river discharge forecast for this woreda is 18 days old, past this system's 2-day limit");
     expect(prompt).not.toContain("No CHIRPS observed-rainfall reading is available for this woreda");
     expect(prompt).toContain("No FEWS NET NDVI reading is available for this woreda");
+  });
+
+  describe("rainfall percentage where little rain is normal", () => {
+    const rain = (pctUse: "reliable" | "unreliable" | "ignored") => ({ rainfallObserved: { ...rainfallObserved, pctUse } });
+    const cdi = (cdiClass: string) => ({ droughtIndicator: { ...droughtIndicator, cdiClass } });
+
+    it.each([
+      ["the normal is under 3 mm, whatever else shows drought", { ...rain("ignored"), ...cdi("alert") }],
+      ["the normal is 3-5 mm and there is no other input", rain("unreliable")],
+      ["the normal is 3-5 mm and no other input shows drought", { ...rain("unreliable"), ...cdi("none"), ndviObserved: { ...ndviObserved, pctOfMean: 90 } }],
+      ["the normal is 3-5 mm and the ICPAC indicator shows recovery", { ...rain("unreliable"), ...cdi("partial_recovery") }],
+    ])("keeps it out of the whole prompt when %s", async (_name, extra) => {
+      const prompt = await promptFor(extra);
+      expect(prompt).not.toMatch(/-28(\.2)?/);
+      expect(prompt).not.toContain("pctUse");
+      expect(prompt).toContain("16.3mm actually fell");
+      expect(prompt).toContain("is NOT evidence of drought by itself");
+    });
+
+    it.each([
+      ["the ICPAC indicator", cdi("watch")],
+      ["vegetation", { ndviObserved: { ...ndviObserved, pctOfMean: 89 } }],
+      ["a manual bulletin", { manualBulletinText: "Wells are drying up." }],
+    ])("gives it, labelled unreliable, when %s also points to drought", async (_name, extra) => {
+      const prompt = await promptFor({ ...rain("unreliable"), ...extra });
+      expect(prompt).toContain("-28% relative");
+      expect(prompt).toContain("This percentage is UNRELIABLE");
+    });
+
+    it("gives it as evidence when the normal is large enough", async () => {
+      const prompt = await promptFor(rain("reliable"));
+      expect(prompt).toContain("-28% relative");
+      expect(prompt).not.toContain("UNRELIABLE");
+    });
   });
 });

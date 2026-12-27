@@ -201,6 +201,8 @@ export default async function HomePage() {
               // below are never actually read, so they're filled with
               // neutral placeholders rather than fetched.
               isRiverine: false,
+              chirpsRainfallMm: null,
+              chirpsPctUse: null,
               chirpsAnomalyPct: null,
               chirpsPeriodStart: null,
               chirpsPeriodEnd: null,

@@ -126,6 +126,7 @@ export function Legend({ activeLayer, vintages }: { activeLayer: MapLayerId; vin
             </span>
           </div>
           {vintageLine && <p className="text-[11px] text-muted-foreground">{vintageLine}</p>}
+          {activeLayer === "rainfall_anomaly" && <p className="text-[11px] text-muted-foreground italic">{t.mapLayers.rainPctUnreliableCaption}</p>}
           {activeLayer === "glofas" && <p className="text-[11px] text-muted-foreground italic">{t.mapLayers.glofasInterimCaption}</p>}
 
           <LegendBody activeLayer={activeLayer} />
@@ -219,12 +220,12 @@ function LegendBody({ activeLayer }: { activeLayer: MapLayerId }) {
             <Swatch color={NO_DATA_COLOR} />
             <span className="text-foreground">{t.mapLayers.noUsableData}</span>
           </li>
-          {(activeLayer === "glofas" || activeLayer === "ndvi") && (
-            <li className="flex items-center gap-2">
-              <Swatch color={NOT_APPLICABLE_COLOR} />
-              <span className="text-foreground">{t.mapLayers.notApplicable}</span>
-            </li>
-          )}
+          <li className="flex items-center gap-2">
+            <Swatch color={NOT_APPLICABLE_COLOR} />
+            <span className="text-foreground">
+              {activeLayer === "rainfall_anomaly" ? t.mapLayers.rainPctIgnoredLabel : t.mapLayers.notApplicable}
+            </span>
+          </li>
         </ul>
       </>
     );

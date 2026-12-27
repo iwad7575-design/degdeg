@@ -363,7 +363,12 @@ export function buildFillColorExpression(layer: MapLayerId): ExpressionSpecifica
     case "flood":
       return levelExpression("floodLevel");
     case "rainfall_anomaly":
-      return nullGuarded("chirpsAnomalyPct", CHIRPS_BUCKETS);
+      return [
+        "case",
+        ["==", ["get", "chirpsPctUse"], "ignored"],
+        NOT_APPLICABLE_COLOR,
+        nullGuarded("chirpsAnomalyPct", CHIRPS_BUCKETS),
+      ] as ExpressionSpecification;
     case "ndvi":
       return [
         "case",

@@ -135,6 +135,8 @@ export type Dictionary = {
     /** "{date}" -> formatted valid-date. */
     glofasVintageTemplate: string;
     glofasInterimCaption: string;
+    rainPctIgnoredLabel: string;
+    rainPctUnreliableCaption: string;
     units: {
       rainfallAnomaly: string;
       ndvi: string;
@@ -211,6 +213,9 @@ export type Dictionary = {
     prepareTitle: string;
     prepareIntro: string;
     prepareHeldNote: string;
+    prepareReviewedTemplate: string;
+    prepareBureauPendingTemplate: string;
+    prepareBureauReviewedTemplate: string;
     windowLabel: string;
     /** "{conditions}" -> a comma-separated list from assumedConditions. Shown on a health risk whose rule needs something nobody has checked. */
     assumedTemplate: string;
@@ -231,6 +236,9 @@ export type Dictionary = {
     /** "{pct}" is replaced with a signed percentage, e.g. "+18%" or "-28%". */
     chirpsAnomalyTemplate: string;
     chirpsAnomalyUnavailable: string;
+    /** Follow the millimetres when the normal is too small for a percentage, or nearly so (lib/data-sources/rainfallNormal.ts). */
+    rainPctIgnored: string;
+    rainPctUnreliable: string;
     /** "{pct}" is replaced with the NDVI percent-of-2012-2021-mean, e.g. "78". */
     ndviObservedTemplate: string;
     /** "{value}" is replaced with the raw NDVI value, e.g. "0.23". */
@@ -739,6 +747,8 @@ const so: Dictionary = {
     cdiVintageTemplate: "ICPAC dekad {start} — waxaa la daabacaa 3–13 toddobaad gadaal marka",
     glofasVintageTemplate: "Saadaasha GloFAS ee {date} (+24 saac horusocod)",
     glofasInterimCaption: "Marka loo eego celceliska muddada dheer — heerarka soo noqnoqoshada wali lama xisaabin",
+    rainPctIgnoredLabel: "Caadigu waa in ka yar 3 mm 5-tii maalmoodba: boqolley ma jirto", // TODO(so): translator review
+    rainPctUnreliableCaption: "Meelaha caadigu yahay 3–5 mm 5-tii maalmoodba, boqolleyda lama isku halleyn karo", // TODO(so): translator review
     units: {
       rainfallAnomaly: "% celceliska caadiga ah",
       ndvi: "% celceliska",
@@ -821,6 +831,9 @@ const so: Dictionary = {
     prepareTitle: "Diyaargarow",
     prepareIntro: "Tallaabooyin diyaargarow oo loogu talagalay heerka “Digniin” (jaalle). Ma aha saadaal cudur.",
     prepareHeldNote: "Waxay ku salaysan yihiin heerkii ugu dambeeyay ee la daabacay. Waxaa jirta qiimayn ka cusub oo aan halkan lagu muujin.",
+    prepareReviewedTemplate: "Waxaa dib u eegay {name}, {date}", // TODO(so): translator review
+    prepareBureauPendingTemplate: "v{version} — waxay sugaysaa dib-u-eegista Xafiiska Caafimaadka Deegaanka", // TODO(so): translator review
+    prepareBureauReviewedTemplate: "v{version} — waxaa dib u eegay Xafiiska Caafimaadka Deegaanka, {date}", // TODO(so): translator review
     windowLabel: "Muddo la filayo",
     // TODO(so): translator review -- new strings.
     assumedTemplate: "Waa la malaynayaa, lama hubin: {conditions}",
@@ -843,6 +856,8 @@ const so: Dictionary = {
     chirpsPeriodTemplate: "{start} ilaa {end}",
     chirpsAnomalyTemplate: "{pct} marka loo eego celceliska 1991–2020",
     chirpsAnomalyUnavailable: "celceliska wali lama xisaabin",
+    rainPctIgnored: "caadiyan halkan 5 maalmood waxaa ka da'a wax ka yar 3 mm, sidaas darteed boqolley lama bixiyo", // TODO(so): translator review
+    rainPctUnreliable: "lama isku halleyn karo: caadiyan halkan 5 maalmood waxaa ka da'a 3–5 mm oo keliya", // TODO(so): translator review
     ndviObservedTemplate: "Dhirta: {pct}% celceliska",
     ndviRawValueTemplate: "NDVI cad {value}",
     ndviInterimTag: "ku meel gaar ah",
@@ -1329,6 +1344,8 @@ const en: Dictionary = {
     cdiVintageTemplate: "ICPAC dekad {start} — published with a 3–13 week lag",
     glofasVintageTemplate: "GloFAS forecast for {date} (+24h leadtime)",
     glofasInterimCaption: "Shown vs. long-term average — return-period thresholds not yet computed",
+    rainPctIgnoredLabel: "Normal is under 3 mm in 5 days: no percentage",
+    rainPctUnreliableCaption: "Where 3–5 mm is normal in 5 days, the percentage is unreliable",
     units: {
       rainfallAnomaly: "% of normal",
       ndvi: "% of mean",
@@ -1409,6 +1426,9 @@ const en: Dictionary = {
     prepareTitle: "Prepare",
     prepareIntro: "Readiness steps for the Watch level. They are not a prediction of disease.",
     prepareHeldNote: "Based on the last published level. There is a newer assessment that is not shown here.",
+    prepareReviewedTemplate: "Reviewed by {name}, {date}",
+    prepareBureauPendingTemplate: "v{version} — pending Regional Health Bureau review",
+    prepareBureauReviewedTemplate: "v{version} — reviewed by the Regional Health Bureau, {date}",
     windowLabel: "Anticipated window",
     assumedTemplate: "Assumed, not checked: {conditions}",
     assumedConditions: {
@@ -1430,6 +1450,8 @@ const en: Dictionary = {
     chirpsPeriodTemplate: "{start} to {end}",
     chirpsAnomalyTemplate: "{pct} vs. the 1991–2020 normal",
     chirpsAnomalyUnavailable: "normal not yet computed",
+    rainPctIgnored: "under 3 mm is normal here in 5 days, so no percentage is given",
+    rainPctUnreliable: "unreliable: only 3–5 mm is normal here in 5 days",
     ndviObservedTemplate: "Vegetation: {pct}% of normal",
     ndviRawValueTemplate: "raw NDVI {value}",
     ndviInterimTag: "provisional",

@@ -3,6 +3,7 @@
 import { Square } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { contentLanguage } from "@/lib/i18n/dictionaries";
+import { formatLongDate } from "@/lib/i18n/formatDate";
 import type { ReadinessChecklist } from "@/lib/readiness";
 
 /** Readiness steps for a district at watch. Kept visually apart from the health impacts, because these predict nothing. */
@@ -28,6 +29,17 @@ export function PrepareChecklists({ checklists, isHeld }: { checklists: Readines
                 </li>
               ))}
             </ul>
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+              {t.panel.prepareReviewedTemplate
+                .replace("{name}", checklist.reviewed_by_name)
+                .replace("{date}", formatLongDate(checklist.reviewed_at, lang))}
+              <br />
+              {checklist.bureau_reviewed_at
+                ? t.panel.prepareBureauReviewedTemplate
+                    .replace("{version}", String(checklist.version))
+                    .replace("{date}", formatLongDate(checklist.bureau_reviewed_at, lang))
+                : t.panel.prepareBureauPendingTemplate.replace("{version}", String(checklist.version))}
+            </p>
           </div>
         ))}
       </div>

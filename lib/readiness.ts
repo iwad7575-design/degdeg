@@ -6,6 +6,11 @@ export type ReadinessChecklist = {
   title_so: string;
   title_en: string;
   steps: { so: string; en: string }[];
+  reviewed_by_name: string;
+  reviewed_at: string;
+  version: number;
+  /** Null while the Regional Health Bureau's review is pending. */
+  bureau_reviewed_at: string | null;
 };
 
 /**

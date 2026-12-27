@@ -1,16 +1,12 @@
 import "server-only";
 import { createAdminClient } from "../supabase/admin";
+import { RAINFALL_COLUMNS, rainfallReading, type RainfallRow } from "./rainfallNormal";
 import type { DataSource, DataSourceFetchResult, NormalizedSignal, RegionInput } from "./types";
 
 const CHIRPS_ATTRIBUTION =
   "CHIRPS v3 (Climate Hazards Center, UCSB/USGS) — observed pentadal rainfall, zonal mean over woreda polygon";
 
-type ChirpsReadingRow = {
-  region_id: string;
-  period_start: string;
-  period_end: string;
-  rainfall_mm: number;
-  rainfall_anomaly_pct: number | null;
+type ChirpsReadingRow = RainfallRow & {
   published_at: string | null;
   fetched_at: string;
   source_file: string;
@@ -33,7 +29,7 @@ export const chirpsObservedSource: DataSource = {
 
     const { data, error } = await supabase
       .from("chirps_rainfall_readings")
-      .select("region_id, period_start, period_end, rainfall_mm, rainfall_anomaly_pct, published_at, fetched_at, source_file")
+      .select(`${RAINFALL_COLUMNS}, published_at, fetched_at, source_file`)
       .in("region_id", regionIds)
       .order("period_start", { ascending: false });
 
@@ -42,7 +38,7 @@ export const chirpsObservedSource: DataSource = {
     }
 
     const latestByRegion = new Map<string, ChirpsReadingRow>();
-    for (const row of (data ?? []) as ChirpsReadingRow[]) {
+    for (const row of (data ?? []) as unknown as ChirpsReadingRow[]) {
       if (!latestByRegion.has(row.region_id)) {
         latestByRegion.set(row.region_id, row);
       }
@@ -60,9 +56,12 @@ export const chirpsObservedSource: DataSource = {
       // is omitted (not set to a sentinel like 0) when no climatology exists
       // yet for this woreda/month, so "no anomaly available" is never
       // confused with "zero anomaly."
-      const value: Record<string, number> = { rainfallMm: row.rainfall_mm };
-      if (row.rainfall_anomaly_pct !== null) {
-        value.rainfallAnomalyPct = row.rainfall_anomaly_pct;
+      // The normal goes along with the percentage, which can't be judged without it.
+      const reading = rainfallReading(row);
+      const value: Record<string, number> = { rainfallMm: reading.rainfallMm };
+      if (reading.anomalyPct !== null && reading.normalPer5DaysMm !== null) {
+        value.rainfallAnomalyPct = reading.anomalyPct;
+        value.normalPer5DaysMm = reading.normalPer5DaysMm;
       }
       signals.push({
         sourceId: "chirps-rainfall",

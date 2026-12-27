@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatLongDate } from "@/lib/i18n/formatDate";
 import { Badge } from "@/components/ui/badge";
 import { StaleBadge } from "@/components/dashboard/StaleBadge";
+import { rainfallText, storedRainfall } from "@/lib/rainfallText";
 import { daysSince, readingAge } from "@/lib/data-sources/freshness";
 import { LEVEL_ICONS } from "@/lib/hazard-icons";
 import { isActionApplicableAtLevel, LEVEL_BADGE_CLASSES } from "@/lib/hazard-levels";
@@ -39,15 +40,8 @@ function readingText(source: ReviewSource, t: Dictionary): string | null {
   const forecastMm = number("totalPrecipitationMm");
   if (forecastMm !== null) return t.admin.forecastRainTemplate.replace("{mm}", forecastMm.toFixed(1));
 
-  const observedMm = number("rainfallMm");
-  if (observedMm !== null) {
-    const anomaly = number("rainfallAnomalyPct");
-    const anomalyText =
-      anomaly === null
-        ? t.panel.chirpsAnomalyUnavailable
-        : t.panel.chirpsAnomalyTemplate.replace("{pct}", `${anomaly >= 0 ? "+" : ""}${anomaly.toFixed(0)}%`);
-    return `${t.panel.chirpsObservedTemplate.replace("{mm}", observedMm.toFixed(1))} (${anomalyText})`;
-  }
+  const rainfall = rainfallText(storedRainfall(value), t);
+  if (rainfall) return rainfall;
 
   const pctOfMean = number("pctOfMean");
   if (pctOfMean !== null) return t.panel.ndviObservedTemplate.replace("{pct}", pctOfMean.toFixed(0));

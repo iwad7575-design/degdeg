@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWoredaCentroids, getRegionCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
 import { readingAge, type CachedSourceId } from "@/lib/data-sources/freshness";
+import { rainfallPctUse } from "@/lib/data-sources/rainfallNormal";
 import type { NormalizedSignal } from "@/lib/data-sources/types";
 import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput, type RiverContext, type GlofasDischargeInput, type ExcludedReading } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
@@ -262,10 +263,11 @@ async function processWoreda(
 
     let rainfallObserved: RainfallObservedInput | undefined;
     if (chirpsSignal) {
-      const chirpsValue = chirpsSignal.value as { rainfallMm: number; rainfallAnomalyPct?: number };
+      const chirpsValue = chirpsSignal.value as { rainfallMm: number; rainfallAnomalyPct?: number; normalPer5DaysMm?: number };
       rainfallObserved = {
         rainfallMm: chirpsValue.rainfallMm,
         rainfallAnomalyPct: chirpsValue.rainfallAnomalyPct ?? null,
+        pctUse: chirpsValue.normalPer5DaysMm === undefined ? null : rainfallPctUse(chirpsValue.normalPer5DaysMm),
         periodStart: chirpsSignal.periodStart,
         periodEnd: chirpsSignal.periodEnd,
         publishedAt: chirpsSignal.publishedAt ?? null,

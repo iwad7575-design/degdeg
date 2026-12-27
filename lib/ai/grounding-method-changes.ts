@@ -87,6 +87,13 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     description:
       "Health risks can now only cite an impact rule whose hazard, minimum level and drought duration are met. In December 2026 before this, 84% of citations were for hazards below the rule's minimum level. Far fewer health risks after this date comes from the check, not from better conditions.",
   },
+  {
+    // The first assessments made with it: the 28 December daily run.
+    date: "2026-12-28",
+    sourceId: "chirps-dry-season-cutoffs",
+    description:
+      "Rainfall as a percentage of normal is no longer used for drought where under 3 mm is normal for 5 days, and is treated as unreliable where 3 to 5 mm is normal. In December that covers almost every woreda. Before this, small dry-season differences were read as large deficits, so a lower drought level after this date can come from the new cut-offs and must not be described as an improvement.",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

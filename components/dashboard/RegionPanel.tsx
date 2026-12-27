@@ -25,8 +25,8 @@ import {
   formatCdiReading,
   formatGlofasReading,
   formatPercentOfMean,
-  formatSignedPercent,
   type CdiClass,
+  type LayerReadingStatus,
   type MapLayerId,
 } from "@/lib/map-layers";
 import {
@@ -43,6 +43,8 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkline } from "./Sparkline";
 import { readingAge, type ReadingAge } from "@/lib/data-sources/freshness";
+import type { RainfallPctUse } from "@/lib/data-sources/rainfallNormal";
+import { rainfallText, storedRainfall } from "@/lib/rainfallText";
 import { retryOnce } from "@/lib/supabase/retryOnce";
 import { PrepareChecklists } from "./PrepareChecklists";
 import { checklistsAtWatch, type ReadinessChecklist } from "@/lib/readiness";
@@ -63,6 +65,8 @@ export type SelectedRegion = {
   /** Per hazard: why the newest assessment is not the one shown here, or null when it is. */
   held: Record<HazardType, HeldStatus | null>;
   /** Raw layer values, already computed server-side (app/dashboard/page.tsx) and carried on the clicked map feature -- only rendered for a pending_codesign region (see the "Data layers" section below); an operational region's own hazard_states-derived AI reasoning already cites these. */
+  chirpsRainfallMm: number | null;
+  chirpsPctUse: RainfallPctUse | null;
   chirpsAnomalyPct: number | null;
   ndviPctOfMean: number | null;
   ndviCoverage: "source_not_available" | null;
@@ -320,7 +324,7 @@ export function RegionPanel({
       region.rulesStatus === "pending_codesign"
         ? supabase.from("latest_openmeteo_forecast").select("raw_data, fetched_at").eq("region_id", region.id).maybeSingle()
         : Promise.resolve({ data: null }),
-      supabase.from("readiness_checklists").select("rule_code, hazard, title_so, title_en, steps").order("rule_code"),
+      supabase.from("readiness_checklists").select("rule_code, hazard, title_so, title_en, steps, reviewed_by_name, reviewed_at, version, bureau_reviewed_at").order("rule_code"),
     ]).then(([hazardRes, riskRes, actionsRes, forecastRes, checklistRes]) => {
       if (cancelled) return;
       setLoadFailed(Boolean(hazardRes.error || riskRes.error));
@@ -498,28 +502,11 @@ export function RegionPanel({
                       // labeling discipline.
                       let chirpsLabel: string | null = null;
                       if (s.sourceId === "chirps-rainfall" && s.periodStart && s.periodEnd && typeof s.value === "object" && s.value) {
-                        const value = s.value as { rainfallMm?: number; rainfallAnomalyPct?: number };
-                        // typeof checks, not `!== undefined` -- a reading
-                        // that's genuinely missing/excluded must never reach
-                        // .toFixed() unguarded (see lib/map-layers.ts's
-                        // formatter functions' doc comment for the class of
-                        // bug this closes, confirmed live on the map's own
-                        // hover tooltip; hardened here defensively too).
-                        const mmText =
-                          typeof value.rainfallMm === "number"
-                            ? t.panel.chirpsObservedTemplate.replace("{mm}", value.rainfallMm.toFixed(1))
-                            : null;
+                        const rainText = rainfallText(storedRainfall(s.value), t);
                         const periodText = t.panel.chirpsPeriodTemplate
                           .replace("{start}", formatLongDate(s.periodStart, lang))
                           .replace("{end}", formatLongDate(s.periodEnd, lang));
-                        const anomalyText =
-                          typeof value.rainfallAnomalyPct === "number"
-                            ? t.panel.chirpsAnomalyTemplate.replace(
-                                "{pct}",
-                                `${value.rainfallAnomalyPct >= 0 ? "+" : ""}${value.rainfallAnomalyPct.toFixed(0)}%`,
-                              )
-                            : t.panel.chirpsAnomalyUnavailable;
-                        chirpsLabel = mmText ? `${mmText} (${anomalyText}), ${periodText}` : null;
+                        chirpsLabel = rainText ? `${rainText}, ${periodText}` : null;
                       }
 
                       // NDVI: pctOfMean (FEWS NET's own precomputed anomaly)
@@ -828,7 +815,8 @@ export function RegionPanel({
 function DataLayersList({ region }: { region: SelectedRegion }) {
   const { t } = useLanguage();
 
-  const rainfall = formatSignedPercent(region.chirpsAnomalyPct);
+  const rainText = rainfallText({ mm: region.chirpsRainfallMm, pct: region.chirpsAnomalyPct, pctUse: region.chirpsPctUse }, t);
+  const rainfall: LayerReadingStatus = rainText ? { kind: "value", text: rainText } : { kind: "no_data" };
   const ndvi = formatPercentOfMean(region.ndviPctOfMean, region.ndviCoverage);
   const cdi = formatCdiReading(region.cdiValue, region.cdiClass, region.cdiCoverage);
   const glofas = formatGlofasReading(region.isRiverine, region.glofasDischargeCms, region.glofasRatio);
@@ -857,7 +845,7 @@ function DataLayersList({ region }: { region: SelectedRegion }) {
 
   return (
     <ul className="flex flex-col gap-1.5">
-      {renderRow(t.mapLayers.layerNames.rainfall_anomaly, rainfall, "rainfall_anomaly", rainfall.kind === "value" ? `${rainfall.text}${t.mapLayers.unitsShort.rainfallAnomaly}` : undefined)}
+      {renderRow(t.mapLayers.layerNames.rainfall_anomaly, rainfall, "rainfall_anomaly", rainText ?? undefined)}
       {renderRow(t.mapLayers.layerNames.ndvi, ndvi, "ndvi", ndvi.kind === "value" ? `${ndvi.text}${t.mapLayers.unitsShort.ndvi}` : undefined)}
       {renderRow(
         t.mapLayers.layerNames.cdi,

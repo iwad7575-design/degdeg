@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
 import type { CdiClass } from "@/lib/map-layers";
 import { readingAge } from "@/lib/data-sources/freshness";
+import { RAINFALL_COLUMNS, rainfallReading, type RainfallRow } from "@/lib/data-sources/rainfallNormal";
 import { retryOnce } from "@/lib/supabase/retryOnce";
 import { getHeldAssessments } from "@/lib/heldAssessments";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
@@ -46,13 +47,6 @@ type LatestHazardRow = {
   level: HazardLevel;
   valid_from: string;
   created_at: string;
-};
-
-type ChirpsRow = {
-  region_id: string;
-  period_start: string;
-  period_end: string;
-  rainfall_anomaly_pct: number | null;
 };
 
 type NdviRow = {
@@ -141,7 +135,7 @@ export default async function DashboardPage() {
     supabase.from("review_queue").select("id", { count: "exact", head: true }).eq("status", "pending"),
     admin
       .from("chirps_rainfall_readings")
-      .select("region_id, period_start, period_end, rainfall_anomaly_pct")
+      .select(RAINFALL_COLUMNS)
       .order("period_start", { ascending: false })
       .limit(400),
     admin
@@ -192,7 +186,7 @@ export default async function DashboardPage() {
     hazardsByRegion.set(row.region_id, existing);
   }
 
-  const chirpsByRegion = latestByRegion((chirps ?? []) as ChirpsRow[]);
+  const chirpsByRegion = latestByRegion((chirps ?? []) as unknown as RainfallRow[]);
   const ndviByRegion = latestByRegion((ndvi ?? []) as NdviRow[]);
   const cdiByRegion = latestByRegion((cdi ?? []) as CdiRow[]);
   const glofasByRegion = latestByRegion((glofas ?? []) as GlofasRow[]);
@@ -238,6 +232,7 @@ export default async function DashboardPage() {
       const isRiverine = riverInfo?.is_riverine ?? false;
 
       const chirpsRow = chirpsByRegion.get(region.id);
+      const rainfall = chirpsRow ? rainfallReading(chirpsRow) : null;
       const ndviRow = ndviByRegion.get(region.id);
       const cdiRow = cdiByRegion.get(region.id);
       const glofasRow = glofasByRegion.get(region.id);
@@ -288,7 +283,9 @@ export default async function DashboardPage() {
           droughtHeld: held.statusOf(region.id, "drought"),
           floodHeld: held.statusOf(region.id, "flood"),
           isRiverine,
-          chirpsAnomalyPct: chirpsRow?.rainfall_anomaly_pct ?? null,
+          chirpsRainfallMm: rainfall?.rainfallMm ?? null,
+          chirpsPctUse: rainfall?.pctUse ?? null,
+          chirpsAnomalyPct: rainfall?.pctUse === "ignored" ? null : (rainfall?.anomalyPct ?? null),
           chirpsPeriodStart: chirpsRow?.period_start ?? null,
           chirpsPeriodEnd: chirpsRow?.period_end ?? null,
           ndviPctOfMean: ndviRow?.pct_of_mean ?? null,
