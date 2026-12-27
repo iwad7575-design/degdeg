@@ -118,7 +118,7 @@ Read CLAUDE.md and docs/impact-rules-v1.md. Build the AI-native risk pipeline:
 
 3. lib/ai/anticipate.ts (AI Stage 2) — sends the hazard assessment PLUS the full impact rules JSON (seed it into impact_rules from Part C of docs/impact-rules-v1.md) to the LLM. It must return health_risks rows as JSON where every row cites at least one rule id and its lead-time window falls inside that rule's range. Zod-validate; reject and retry any row with no rule citation or an out-of-range window; escalate repeated failures to review_queue.
 
-4. Wire both stages into app/api/ingest/forecast/route.ts on a daily Vercel Cron. Rows with confidence 'low' or level 'emergency' get needs_review=true and are excluded from public display until confirmed in the admin panel.
+4. Wire both stages into app/api/ingest/forecast/route.ts on a daily Vercel Cron. Rows with level 'warning' or 'emergency' get needs_review=true, whatever the confidence, and are excluded from public display until confirmed in the admin panel.
 
 5. Log every AI call (prompt, model, raw response, validation result) to ai_logs.
 

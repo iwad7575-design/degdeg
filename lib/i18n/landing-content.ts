@@ -231,8 +231,8 @@ const so: LandingContent = {
       body: "Jawaab kasta oo AI-gu soo saaro waxaa lagu xaqiijiyaa qaab go'an (zod schema). Kuwa aan sax ahayn ayaa dib loo isku dayaa hal jeer, kadibna loo gudbiyaa dib-u-eegis bini'aadam.",
     },
     {
-      title: "Kalsooni + Kormeer Bini'aadam",
-      body: "Qiimeyn kasta oo kalsoonideedu hooseyso ama heerkeedu 'xaalad degdeg ah' yahay, si toos ah ayaa looga soo saaraa arag guud ilaa maamule uu xaqiijiyo.",
+      title: "Kormeer bini'aadam oo digniin sare kasta ah",
+      body: "Qiimeyn kasta oo heerkeedu yahay 'digniin sare' ama 'xaalad degdeg ah' looma muujiyo dadweynaha ilaa qof uu xaqiijiyo.",
     },
     {
       title: "Diiwaangelin Buuxda",
@@ -394,8 +394,8 @@ const en: LandingContent = {
       body: "Every AI output is validated against a strict schema. Invalid output is retried once, then escalated to human review — never silently published.",
     },
     {
-      title: "Confidence + human-in-the-loop",
-      body: "Low-confidence or emergency-level assessments are automatically held back from public display until a human confirms them.",
+      title: "Human review of every warning",
+      body: "Every warning or emergency assessment is held back from public display until a human confirms it.",
     },
     {
       title: "Full audit logging",

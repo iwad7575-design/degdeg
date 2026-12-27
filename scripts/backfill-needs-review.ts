@@ -1,4 +1,9 @@
 /**
+ * RETIRED. This un-hides warnings under the August 2026 rule, which held only
+ * low-confidence ones. Every warning now waits for review, so running it again
+ * would publish assessments nobody has checked. It stops before doing anything
+ * and is kept as a record of the August change.
+ *
  * P0-1 backfill: re-evaluates every hazard_states row's needs_review flag
  * under the new gating policy (computeHazardNeedsReview in
  * lib/hazard-levels.ts, duplicated below to keep this script free of any
@@ -31,6 +36,9 @@ function computeHazardNeedsReview(level: HazardLevel, confidence: Confidence): b
 }
 
 async function main() {
+  if (!process.argv.includes("--publish-unreviewed-warnings")) {
+    throw new Error("Retired: this would publish unreviewed warnings. See the note at the top of the file.");
+  }
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,

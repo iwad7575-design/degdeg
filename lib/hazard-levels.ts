@@ -58,22 +58,17 @@ export const LEVEL_ICONS: Record<HazardLevel | "none", LucideIcon> = {
 };
 
 /**
- * needs_review gating policy (P0-1, 2026-08 audit follow-up): routine levels
- * (low/watch) always auto-publish, regardless of confidence -- confidence
- * describes how sure the model is, not how urgent the finding is, and an
- * honest "low confidence, low severity" isn't something a human needs to
- * gate. Only an ELEVATED level (warning/emergency) paired with low
- * confidence holds for human confirmation -- that's the one combination
- * where getting it wrong in either direction (false alarm or missed
- * warning) is consequential enough to check before the public sees it.
- * Shared by the ingestion route (write time) and the backfill script
- * (re-evaluating existing rows), so the two can never drift apart.
+ * Which hazard assessments wait for a person before the public sees them:
+ * every warning and every emergency, whatever the AI's confidence. Low and
+ * watch publish by themselves.
+ *
+ * Confidence is deliberately not an input. From August to December 2026 only
+ * low-confidence warnings were held, so 1,963 drought warnings with medium or
+ * high confidence were published without anyone checking them. In December the
+ * AI was confident about rainfall data that was weeks out of date.
  */
-export function computeHazardNeedsReview(
-  level: HazardLevel,
-  confidence: "low" | "medium" | "high" | null,
-): boolean {
-  return (level === "warning" || level === "emergency") && confidence === "low";
+export function computeHazardNeedsReview(level: HazardLevel): boolean {
+  return level === "warning" || level === "emergency";
 }
 
 /**

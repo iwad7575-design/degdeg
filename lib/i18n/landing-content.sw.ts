@@ -139,8 +139,8 @@ export const swLandingOverrides: DeepPartial<LandingContent> = {
       body: "Kila matokeo ya AI huthibitishwa dhidi ya muundo mkali. Matokeo yasiyo sahihi hujaribiwa tena mara moja, kisha hupelekwa kwa mapitio ya binadamu — hayachapishwi kimyakimya kamwe.",
     },
     {
-      title: "Uhakika pamoja na binadamu katika mzunguko",
-      body: "Tathmini zenye uhakika mdogo au za kiwango cha dharura huzuiliwa kiotomatiki zisionekane hadharani hadi binadamu athibitishe.",
+      title: "Kila onyo hukaguliwa na binadamu",
+      body: "Kila tathmini ya kiwango cha onyo au dharura huzuiliwa isionekane hadharani hadi binadamu aithibitishe.",
     },
     {
       title: "Kumbukumbu kamili za ukaguzi",

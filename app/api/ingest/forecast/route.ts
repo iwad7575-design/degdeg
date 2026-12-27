@@ -90,7 +90,7 @@ async function processHazardAssessment(
   validFrom: Date,
   validTo: Date,
 ): Promise<HazardOutcome> {
-  const needsReview = computeHazardNeedsReview(assessment.level, assessment.confidence);
+  const needsReview = computeHazardNeedsReview(assessment.level);
 
   // raw_data stays the OpenMeteoForecast shape RegionPanel.tsx already reads
   // (raw_data.daily.*) -- `sources` is purely additive, since
