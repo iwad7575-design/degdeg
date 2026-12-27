@@ -9,6 +9,11 @@ export type MethodologyContent = {
   frameworkMapRows: { capability: string; frameworkElement: string; href: string }[];
   sections: { id?: string; heading: string; body: string[] }[];
   /**
+   * Dated public corrections, newest first, shown at the top of the "data-sources"
+   * section. Append-only: add a new one, never edit or remove a published one.
+   */
+  corrections: { id: string; heading: string; body: string[] }[];
+  /**
    * Rendered inside the section whose id is "data-sources" -- MethodologyPage.tsx
    * special-cases that id to insert this table between the section's first
    * body paragraph (the intro) and the rest (the honesty caveats).
@@ -77,6 +82,18 @@ const so: MethodologyContent = {
       capability: "Xogta Earth Observation (CHIRPS, ICPAC, NDVI, GloFAS) oo loo rogay tilmaamayaal heer-degmo ah",
       frameworkElement: "EW4All Qaybta 1 — Aqoonta Khatarta",
       href: "/frameworks#ew4all",
+    },
+  ],
+  corrections: [
+    {
+      // TODO(so): translator review -- public correction.
+      id: "correction-2026-12-27",
+      heading: "Sixitaan, 27 Disembar 2026",
+      body: [
+        "Laga bilaabo 8 ilaa 27 Disembar 2026, qiimeynta abaarta ee Degdeg waxay isticmaashay xog roob oo duugowday. Xogtu waxay ku saabsanayd 21–25 Nofembar, laakiin qiimeynadu inta badan waxay ku sheegeen inay dhowayd.",
+        "Muddadaas waxaa la daabacay 125 qiimeyn oo abaareed oo heerka 'digniin sare' ah, kuwaas oo ku saabsan 12 degmo oo ka tirsan Gobolka Soomaalida ee Itoobiya: Afdem, Dhunyar, Dolo Ado, Dolobay, Erer (SM), God-God, Gursum (SM), Haroreys, Jigjiga town, Kebribeyah, Shinile, iyo Tuliguled. Waxaa laga yaabaa inay abaarta ka badbadiyeen. Fadlan ha ku tiirsanaan iyaga oo keliya.",
+        "Xogta roobka waxaa la cusboonaysiiyay 27 Disembar. Qiimeynadii la daabacay waa la hayaa, waxna lagama beddelin.",
+      ],
     },
   ],
   sections: [
@@ -260,6 +277,17 @@ const en: MethodologyContent = {
       capability: "Earth-observation processing (CHIRPS, ICPAC, NDVI, GloFAS) into woreda-level indicators",
       frameworkElement: "EW4All Pillar 1 — risk knowledge",
       href: "/frameworks#ew4all",
+    },
+  ],
+  corrections: [
+    {
+      id: "correction-2026-12-27",
+      heading: "Correction, 27 December 2026",
+      body: [
+        "From 8 to 27 December 2026, Degdeg's drought assessments used out-of-date rainfall data. The rainfall was from 21–25 November, but the assessments usually described it as recent.",
+        "During that time, 125 drought warnings were published for 12 woredas in the Somali Region of Ethiopia: Afdem, Dhunyar, Dolo Ado, Dolobay, Erer (SM), God-God, Gursum (SM), Haroreys, Jigjiga town, Kebribeyah, Shinile and Tuliguled. They may overstate drought. Please do not rely on them alone.",
+        "The rainfall data was updated on 27 December. The published assessments are kept on record and have not been changed.",
+      ],
     },
   ],
   sections: [

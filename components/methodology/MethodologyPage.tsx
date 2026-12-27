@@ -80,6 +80,23 @@ function MethodologyContentView() {
             return (
               <section key={section.heading} id={section.id} className="scroll-mt-6">
                 <h2 className="font-heading text-lg font-semibold text-foreground">{section.heading}</h2>
+                {isDataSources &&
+                  c.corrections.map((correction) => (
+                    <div
+                      key={correction.id}
+                      id={correction.id}
+                      className="mt-3 scroll-mt-6 rounded-lg border border-amber-600/40 bg-amber-100 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-200"
+                    >
+                      <h3 className="text-sm font-semibold">{correction.heading}</h3>
+                      <div className="mt-2 flex flex-col gap-2">
+                        {correction.body.map((paragraph) => (
+                          <p key={paragraph} className="text-sm leading-relaxed">
+                            {paragraph}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 <div className="mt-2 flex flex-col gap-3">
                   {introParagraphs.map((paragraph, i) => (
                     <p key={i} className="text-sm leading-relaxed text-muted-foreground">
