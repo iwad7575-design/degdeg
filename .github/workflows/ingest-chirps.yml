@@ -12,7 +12,14 @@ name: Ingest CHIRPS rainfall
 on:
   schedule:
     - cron: "0 9 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      backfill_from:
+        description: "First day to backfill (YYYY-MM-DD). Leave both empty for a normal run."
+        required: false
+      backfill_to:
+        description: "Last day to backfill (YYYY-MM-DD)"
+        required: false
 
 jobs:
   ingest:
@@ -32,4 +39,6 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python scripts/gis/ingest_chirps.py
+          BACKFILL_FROM: ${{ inputs.backfill_from }}
+          BACKFILL_TO: ${{ inputs.backfill_to }}
+        run: python scripts/gis/ingest_chirps.py ${BACKFILL_FROM:+--backfill "$BACKFILL_FROM" "$BACKFILL_TO"}

@@ -34,6 +34,7 @@ Data sources (verified by direct fetch before this was written, not assumed):
 
 from __future__ import annotations
 
+import argparse
 import calendar
 import os
 import sys
@@ -206,19 +207,35 @@ def _request_with_retry(method: str, url: str, timeout: int) -> requests.Respons
     ) from last_error
 
 
-def find_published_pentads() -> list[tuple[Pentad, str | None]]:
-    """Every published pentad in the lookback window, oldest first, so an
+def recent_pentads() -> list[Pentad]:
+    candidate = pentad_containing(date.today())
+    pentads = []
+    for _ in range(MAX_PENTAD_LOOKBACK):
+        pentads.append(candidate)
+        candidate = previous_pentad(candidate)
+    return pentads[::-1]
+
+
+def pentads_between(first: date, last: date) -> list[Pentad]:
+    pentads = []
+    day = first
+    while day <= last:
+        pentad = pentad_containing(day)
+        pentads.append(pentad)
+        day = pentad.period_end + timedelta(days=1)
+    return pentads
+
+
+def find_published_pentads(candidates: list[Pentad]) -> list[tuple[Pentad, str | None]]:
+    """The published ones among `candidates`, oldest first, so an
     interrupted backfill resumes in order. Each comes with the server's
     Last-Modified header (the file's true publish time -- distinct from, and
     not to be confused with, whenever Degdeg happens to fetch it)."""
     published: list[tuple[Pentad, str | None]] = []
-    candidate = pentad_containing(date.today())
-    for _ in range(MAX_PENTAD_LOOKBACK):
+    for candidate in candidates:
         resp = _request_with_retry("HEAD", candidate.url, timeout=30)
         if resp.status_code == 200:
             published.append((candidate, resp.headers.get("Last-Modified")))
-        candidate = previous_pentad(candidate)
-    published.reverse()
     return published
 
 
@@ -488,14 +505,19 @@ def find_alerts(supabase: Client) -> list[str]:
     return alerts
 
 
-def run_ingest(supabase: Client, checked_at: str) -> None:
-    published = find_published_pentads()
+def run_ingest(supabase: Client, checked_at: str, candidates: list[Pentad]) -> None:
+    published = find_published_pentads(candidates)
     if not published:
         print("No published CHIRPS pentad found within lookback window.")
         log_run(supabase, checked_at, outcome="no_data_available")
         return
 
     gdf = load_region_geodataframe(supabase)
+
+    # All 12 months, not just the current one: choosing a district's last
+    # rainy season (lib/data-sources/seasonRainfall.ts) needs its whole year.
+    for month in range(1, 13):
+        ensure_monthly_climatology(supabase, gdf, month)
 
     # Diagnostic only -- see compute_district_bboxes' docstring; CHIRPS
     # never clips its own raster by these.
@@ -554,6 +576,17 @@ def run_ingest(supabase: Client, checked_at: str) -> None:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--backfill",
+        nargs=2,
+        type=date.fromisoformat,
+        metavar=("FIRST_DAY", "LAST_DAY"),
+        help="ingest the periods between these dates instead of the most recent ones",
+    )
+    args = parser.parse_args()
+    candidates = pentads_between(*args.backfill) if args.backfill else recent_pentads()
+
     supabase_url = os.environ["SUPABASE_URL"]
     supabase_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     supabase = create_client(supabase_url, supabase_key)
@@ -562,7 +595,7 @@ def main() -> int:
 
     try:
         try:
-            run_ingest(supabase, checked_at)
+            run_ingest(supabase, checked_at, candidates)
         except SourceUnavailable as exc:
             # "::warning::" / "::error::" show up as annotations on the
             # GitHub Actions run page.
