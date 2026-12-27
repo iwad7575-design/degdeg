@@ -7,6 +7,7 @@ AI climate-health intelligence for the Somali Region of Ethiopia — turns open 
 - **App Router, server components by default.** Only add `"use client"` when a component needs interactivity, browser APIs, or state — data fetching and layout stay server-side.
 - **Somali-first i18n with an English toggle.** Somali is the default locale; every user-facing string ships in both languages, not English-first-then-translated.
 - **All AI calls are server-side only.** Never call the AI provider from a client component or expose `OPENAI_API_KEY` to the browser bundle. AI calls live behind `app/api/ai/*` routes or server actions.
+- **New functions in public are not executable by anon or authenticated. Grant explicitly, and only if RLS policies or staff pages call it.**
 
 ## AI safety & credibility rules (non-negotiable)
 
