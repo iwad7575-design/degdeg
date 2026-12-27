@@ -27,13 +27,13 @@ export default async function AdminHazardsPage() {
   // the service-role key for a page that's now properly gated anyway.
   const supabase = await createClient();
 
-  const [{ data: woredas }, { data: hazardStates }, { count: reviewQueuePendingCount }] =
+  const [{ data: woredas }, { data: hazardStates, error: hazardError }, { count: reviewQueuePendingCount }] =
     await Promise.all([
       supabase.from("regions").select("id, name_so, name_en").eq("level", "woreda"),
       supabase
         .from("latest_hazard_states")
         .select(
-          "id, region_id, hazard, level, confidence, reasoning, source, valid_from, needs_review, review_decision",
+          "id, region_id, hazard, level, confidence, reasoning, source, valid_from, needs_review, review_decision, review_flag",
         )
         .order("valid_from", { ascending: false }),
       // review_queue_admin_only means this returns 0 for a health_officer
@@ -42,10 +42,13 @@ export default async function AdminHazardsPage() {
       supabase.from("review_queue").select("id", { count: "exact", head: true }).eq("status", "pending"),
     ]);
 
+  if (hazardError) console.error("admin hazard states: query failed", hazardError.code, hazardError.message);
+
   return (
     <AdminHazardsShell
       woredas={woredas ?? []}
       hazardStates={hazardStates ?? []}
+      loadFailed={hazardError !== null}
       user={user}
       reviewQueuePendingCount={reviewQueuePendingCount ?? 0}
     />

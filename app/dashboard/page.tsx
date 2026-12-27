@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
 import type { CdiClass } from "@/lib/map-layers";
+import { readingAge } from "@/lib/data-sources/freshness";
+import { retryOnce } from "@/lib/supabase/retryOnce";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotConfigured } from "@/components/NotConfigured";
 import type { WoredaProperties, CountryIso3 } from "@/components/dashboard/HazardMap";
@@ -41,6 +43,7 @@ type LatestHazardRow = {
   region_id: string;
   hazard: HazardType;
   level: HazardLevel;
+  created_at: string;
 };
 
 type ChirpsRow = {
@@ -98,11 +101,10 @@ export default async function DashboardPage() {
   const admin = createAdminClient();
 
   const [
-    { data: regions },
+    { data: regions, error: regionsError },
     { data: zones },
     { data: riverine },
-    { data: hazardStates },
-    { data: latest },
+    { data: hazardStates, error: hazardError },
     { count: reviewQueuePendingCount },
     { data: chirps },
     { data: ndvi },
@@ -114,18 +116,20 @@ export default async function DashboardPage() {
     // layer's generic 'admin1'/'admin2' leaf tiers (Kenya/Uganda/South
     // Africa demo districts) -- see regions.level's check constraint in
     // supabase/migrations/20260922090000_multi_country_regions.sql.
-    supabase
-      .from("regions_geojson")
-      .select("id, name_so, name_en, parent_id, country_iso3, admin_level, rules_status, geom")
-      .in("level", ["woreda", "admin1", "admin2"]),
+    retryOnce("dashboard regions", (signal) =>
+      supabase
+        .from("regions_geojson")
+        .select("id, name_so, name_en, parent_id, country_iso3, admin_level, rules_status, geom")
+        .in("level", ["woreda", "admin1", "admin2"])
+        .abortSignal(signal),
+    ),
     supabase.from("regions").select("id, name_so, name_en").eq("level", "zone"),
     supabase.from("regions").select("id, is_riverine, river_max_discharge_cms").eq("level", "woreda"),
-    supabase.from("latest_hazard_states").select("region_id, hazard, level"),
-    supabase
-      .from("latest_hazard_states")
-      .select("created_at")
-      .order("created_at", { ascending: false })
-      .limit(1),
+    // created_at comes with the same rows. Asking for the newest one in a
+    // second query doubled the load on the slowest read of the page.
+    retryOnce("dashboard hazard levels", (signal) =>
+      supabase.from("latest_hazard_states").select("region_id, hazard, level, created_at").abortSignal(signal),
+    ),
     // review_queue_admin_only means non-admins (including anonymous) get 0
     // here via RLS, not an error -- the nav badge is admin-only anyway.
     supabase.from("review_queue").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -171,10 +175,11 @@ export default async function DashboardPage() {
   const ndviCoverageByRegion = new Map(
     coverageRows.filter((r) => r.source_id === "ndvi-eviirs").map((r) => [r.region_id, r.status]),
   );
-  const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at ?? null;
+  const hazardRows = (hazardStates ?? []) as LatestHazardRow[];
+  const latestCreatedAt = maxBy(hazardRows, (r) => r.created_at, (r) => r.created_at);
 
   const hazardLevelsByRegion = new Map<string, Partial<Record<HazardType, HazardLevel>>>();
-  for (const row of (hazardStates ?? []) as LatestHazardRow[]) {
+  for (const row of hazardRows) {
     const existing = hazardLevelsByRegion.get(row.region_id) ?? {};
     existing[row.hazard] = row.level;
     hazardLevelsByRegion.set(row.region_id, existing);
@@ -191,16 +196,26 @@ export default async function DashboardPage() {
   // (a region-by-region gap could otherwise make the "most recent" claim
   // wrong by a period).
   const vintages: LayerVintages = {
-    chirps: maxBy(chirpsByRegion.values(), (r) => r.period_end, (r) => ({ periodStart: r.period_start, periodEnd: r.period_end })),
+    chirps: maxBy(chirpsByRegion.values(), (r) => r.period_end, (r) => ({
+      periodStart: r.period_start,
+      periodEnd: r.period_end,
+      age: readingAge("chirps-rainfall", { periodStart: r.period_start, periodEnd: r.period_end }),
+    })),
     ndvi: maxBy(ndviByRegion.values(), (r) => r.period_end, (r) => ({
       periodStart: r.period_start,
       periodEnd: r.period_end,
       status: r.status,
+      age: readingAge("ndvi-eviirs", { periodStart: r.period_start, periodEnd: r.period_end }),
     })),
-    cdi: maxBy(cdiByRegion.values(), (r) => r.dekad_end, (r) => ({ dekadStart: r.dekad_start, publishedAt: r.published_at })),
+    cdi: maxBy(cdiByRegion.values(), (r) => r.dekad_end, (r) => ({
+      dekadStart: r.dekad_start,
+      publishedAt: r.published_at,
+      age: readingAge("icpac-cdi", { periodStart: r.dekad_start, periodEnd: r.dekad_end }),
+    })),
     glofas: maxBy(glofasByRegion.values(), (r) => r.valid_date, (r) => ({
       validDate: r.valid_date,
       forecastIssuedAt: r.forecast_issued_at,
+      age: readingAge("glofas-discharge", { periodStart: r.valid_date, periodEnd: r.valid_date }),
     })),
   };
 
@@ -293,6 +308,7 @@ export default async function DashboardPage() {
       lastUpdated={latestCreatedAt}
       reviewQueuePendingCount={reviewQueuePendingCount ?? 0}
       vintages={vintages}
+      hazardLoadFailed={Boolean(regionsError || hazardError)}
     />
   );
 }

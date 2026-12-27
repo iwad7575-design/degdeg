@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ChevronDown, ChevronUp, Info } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { formatLongDate } from "@/lib/i18n/formatDate";
+import type { ReadingAge } from "@/lib/data-sources/freshness";
+import { StaleBadge } from "./StaleBadge";
 import { HAZARD_LEVELS, LEVEL_COLORS, LEVEL_ICONS } from "@/lib/hazard-levels";
 import {
   CDI_CLASS_COLORS,
@@ -21,10 +23,10 @@ import {
 
 /** Per-layer "as of" info -- the most recent period any woreda actually has for that source, computed server-side (app/dashboard/page.tsx) from the same rows the choropleth itself reads. Null when no reading exists anywhere yet. */
 export type LayerVintages = {
-  chirps: { periodStart: string; periodEnd: string } | null;
-  ndvi: { periodStart: string; periodEnd: string; status: "interim" | "revised" } | null;
-  cdi: { dekadStart: string; publishedAt: string | null } | null;
-  glofas: { validDate: string; forecastIssuedAt: string } | null;
+  chirps: { periodStart: string; periodEnd: string; age: ReadingAge | null } | null;
+  ndvi: { periodStart: string; periodEnd: string; status: "interim" | "revised"; age: ReadingAge | null } | null;
+  cdi: { dekadStart: string; publishedAt: string | null; age: ReadingAge | null } | null;
+  glofas: { validDate: string; forecastIssuedAt: string; age: ReadingAge | null } | null;
 };
 
 function Swatch({ color }: { color: string }) {
@@ -76,8 +78,20 @@ export function Legend({ activeLayer, vintages }: { activeLayer: MapLayerId; vin
     return null;
   })();
 
+  // Outside the disclosure below: an old layer has to say so without a tap.
+  const staleBadge = {
+    rainfall_anomaly: <StaleBadge sourceId="chirps-rainfall" age={vintages.chirps?.age ?? null} />,
+    ndvi: <StaleBadge sourceId="ndvi-eviirs" age={vintages.ndvi?.age ?? null} />,
+    cdi: <StaleBadge sourceId="icpac-cdi" age={vintages.cdi?.age ?? null} />,
+    glofas: <StaleBadge sourceId="glofas-discharge" age={vintages.glofas?.age ?? null} />,
+    risk: null,
+    drought: null,
+    flood: null,
+  }[activeLayer];
+
   return (
-    <div className="absolute bottom-3 left-3 z-10 max-w-[min(280px,70vw)]">
+    <div className="absolute bottom-3 left-3 z-10 flex max-w-[min(280px,70vw)] flex-col items-start gap-1.5">
+      {staleBadge}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -98,7 +112,7 @@ export function Legend({ activeLayer, vintages }: { activeLayer: MapLayerId; vin
       </button>
 
       {open && (
-        <div className="mt-1.5 flex max-h-[60vh] flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-popover/95 p-3 text-xs shadow-md backdrop-blur-sm">
+        <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-popover/95 p-3 text-xs shadow-md backdrop-blur-sm">
           <div className="flex items-center gap-1.5">
             <span
               className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${

@@ -16,7 +16,8 @@ import { CountrySelector } from "./CountrySelector";
 import { RegionPanel, type SelectedRegion } from "./RegionPanel";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { WoredaProperties, CountryFilter } from "./HazardMap";
-import type { MapLayerId } from "@/lib/map-layers";
+import { isRuleDrivenLayer, type MapLayerId } from "@/lib/map-layers";
+import { HazardLoadError } from "./HazardLoadError";
 
 const HazardMap = dynamic(() => import("./HazardMap").then((m) => m.HazardMap), {
   ssr: false,
@@ -158,12 +159,15 @@ export function DashboardShell({
   lastUpdated,
   reviewQueuePendingCount,
   vintages,
+  hazardLoadFailed,
 }: {
   data: WoredaFeatureCollection;
   user: CurrentUser | null;
   lastUpdated: string | null;
   reviewQueuePendingCount: number;
   vintages: LayerVintages;
+  /** Hazard levels (or the districts themselves) could not be read. */
+  hazardLoadFailed: boolean;
 }) {
   const [selectedRegion, setSelectedRegion] = useState<SelectedRegion | null>(null);
   const [activeLayer, setActiveLayer] = useState<MapLayerId>("risk");
@@ -186,7 +190,14 @@ export function DashboardShell({
           reviewQueuePendingCount={reviewQueuePendingCount}
         />
         <div className="relative flex-1">
-          <HazardMap data={data} onSelectRegion={setSelectedRegion} activeLayer={activeLayer} country={country} />
+          <HazardMap data={data} onSelectRegion={setSelectedRegion} activeLayer={activeLayer} country={country} hazardLevelsMissing={hazardLoadFailed} />
+          {hazardLoadFailed && (isRuleDrivenLayer(activeLayer) || data.features.length === 0) && (
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4">
+              <div className="pointer-events-auto max-w-sm">
+                <HazardLoadError onRetry={() => window.location.reload()} />
+              </div>
+            </div>
+          )}
           <LayerControl activeLayer={activeLayer} onChange={setActiveLayer} />
           <Legend activeLayer={activeLayer} vintages={vintages} />
           <CountrySelector country={country} onChange={setCountry} countryCount={countryCount} />

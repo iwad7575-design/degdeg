@@ -32,6 +32,7 @@ type HazardStateRow = {
   valid_from: string;
   needs_review: boolean;
   review_decision: "confirmed" | "rejected" | null;
+  review_flag: "stale_forecast" | null;
 };
 
 /**
@@ -154,6 +155,15 @@ function NeedsReviewSection({
                     )}
                   </div>
                 </div>
+                {row.review_flag === "stale_forecast" && (
+                  <div className="ml-6 rounded-md border border-amber-600/40 bg-amber-100 px-2 py-1.5 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-200">
+                    <p className="flex items-center gap-1 font-medium">
+                      <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {t.admin.staleForecastFlag}
+                    </p>
+                    <p>{t.admin.staleForecastNote}</p>
+                  </div>
+                )}
                 {row.reasoning && (
                   <p className="pl-6 text-xs leading-relaxed text-muted-foreground">{row.reasoning}</p>
                 )}
@@ -188,11 +198,13 @@ function NeedsReviewSection({
 function AdminContent({
   woredas,
   hazardStates,
+  loadFailed,
   user,
   reviewQueuePendingCount,
 }: {
   woredas: Woreda[];
   hazardStates: HazardStateRow[];
+  loadFailed: boolean;
   user: CurrentUser;
   reviewQueuePendingCount: number;
 }) {
@@ -262,6 +274,12 @@ function AdminContent({
 
       {user.role === "admin" && <HazardForm woredas={woredas} />}
 
+      {loadFailed && (
+        <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm text-destructive">
+          {t.admin.loadError}
+        </p>
+      )}
+
       <NeedsReviewSection rows={needsReviewRows} woredaById={woredaById} />
 
       <section>
@@ -322,6 +340,7 @@ function AdminContent({
 export function AdminHazardsShell(props: {
   woredas: Woreda[];
   hazardStates: HazardStateRow[];
+  loadFailed: boolean;
   user: CurrentUser;
   reviewQueuePendingCount: number;
 }) {

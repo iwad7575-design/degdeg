@@ -1,6 +1,8 @@
 export type GroundingMethodChange = {
   /** ISO date the change took effect in production. */
   date: string;
+  /** Last ISO date it applied, for something that lasted a while and then ended. Omit for a lasting change. */
+  endDate?: string;
   sourceId: string;
   description: string;
 };
@@ -54,4 +56,39 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     sourceId: "glofas-discharge",
     description: "GloFAS river discharge forecast added as a flood-grounding source for riverine woredas.",
   },
+  {
+    date: "2026-12-08",
+    endDate: "2026-12-27",
+    sourceId: "chirps-rainfall-stale",
+    description:
+      "CHIRPS rainfall input was out of date from 8 to 27 December 2026: every drought assessment made in that period used the 21-25 November reading, usually described as recent. A drought level change to, from or within that period may reflect the rainfall data being replaced rather than a change in conditions.",
+  },
+  {
+    date: "2026-12-27",
+    sourceId: "reading-age-limits",
+    description:
+      "Readings past an age limit are no longer given to the AI, and it is told the age of every reading it does get. From 12 December until this change, flood assessments for riverine woredas used a river forecast issued for 9 December.",
+  },
 ];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Changes that could affect a comparison between `start` and `end`. The
+ * baseline is the latest assessment made at or before `start`, up to about a
+ * day earlier because woredas are assessed once a day. So a period that ended
+ * just before `start` still counts.
+ */
+export function methodChangesInWindow(
+  start: Date,
+  end: Date,
+  changes: GroundingMethodChange[] = GROUNDING_METHOD_CHANGES,
+): GroundingMethodChange[] {
+  return changes.filter((change) => {
+    const from = new Date(change.date);
+    if (from > end) return false;
+    if (!change.endDate) return from > start;
+    const endOfLastDay = new Date(change.endDate).getTime() + DAY_MS;
+    return endOfLastDay > start.getTime() - DAY_MS;
+  });
+}

@@ -88,6 +88,17 @@ export type Dictionary = {
     unitNameByCountry: Record<string, string>;
     /** Used for any country_iso3 with no entry in unitNameByCountry -- generic, never "Woreda". */
     unitNameFallback: string;
+    /** Shown over the map when hazard levels failed to load. Must never read as "no hazard". */
+    loadErrorTitle: string;
+    loadErrorBody: string;
+    loadErrorRetry: string;
+  };
+  /** Badges for readings past the limits in lib/data-sources/freshness.ts. "{days}" -> whole days. */
+  freshness: {
+    staleTemplate: string;
+    expiredTemplate: string;
+    staleForecastTemplate: string;
+    expiredForecastTemplate: string;
   };
   /** Section N, Phases 5-6: the seven-layer map control + per-layer legends. */
   mapLayers: {
@@ -263,6 +274,9 @@ export type Dictionary = {
     selectRow: string;
     reviewConfirmedMessage: string;
     reviewRejectedMessage: string;
+    staleForecastFlag: string;
+    staleForecastNote: string;
+    loadError: string;
   };
   reviewQueue: {
     title: string;
@@ -642,6 +656,15 @@ const so: Dictionary = {
       ZAF: "Degmada Maamulka",
     },
     unitNameFallback: "Deegaan",
+    loadErrorTitle: "Heerarka khatarta lama soo dejin karin",
+    loadErrorBody: "Hadda lama muujin karo heerarka khatarta. Taasi macnaheedu maaha in aanay khatar jirin.",
+    loadErrorRetry: "Isku day mar kale",
+  },
+  freshness: {
+    staleTemplate: "Xog duug ah: {days} maalmood",
+    expiredTemplate: "Xog waqtigeedii dhaafay: {days} maalmood, qiimaynta laguma isticmaalo",
+    staleForecastTemplate: "Saadaal duug ah (maalmaha ka soo wareegay taariikhdeeda: {days})",
+    expiredForecastTemplate: "Saadaal waqtigeedii dhaaftay (maalmaha ka soo wareegay: {days}), qiimaynta laguma isticmaalo",
   },
   mapLayers: {
     controlLabel: "Lakabka Khariidadda",
@@ -805,6 +828,9 @@ const so: Dictionary = {
     selectRow: "Dooro safka",
     reviewConfirmedMessage: "Waa la xaqiijiyay oo hadda waa la daabici karaa.",
     reviewRejectedMessage: "Waa la diiday — wali si gaar ah loo ilaaliyay dadweynaha.",
+    staleForecastFlag: "Waxay ku salaysan tahay saadaal waqtigeedii dhaafay",
+    staleForecastNote: "Saadaasha webiga ee digniintan lagu saleeyay taariikhdeedii way dhaaftay markii qiimaynta la sameeyay. Hubi xaaladda hadda ka hor intaadan go'aan gaarin.",
+    loadError: "Xaaladaha khatarta lama soo dejin karin, markaa liiska hoose ma dhammaystirna. Dib u soo deji bogga.",
   },
   reviewQueue: {
     title: "Safka Baaritaanka",
@@ -1180,6 +1206,15 @@ const en: Dictionary = {
       ZAF: "District Municipality",
     },
     unitNameFallback: "Region",
+    loadErrorTitle: "Hazard levels could not be loaded",
+    loadErrorBody: "No hazard levels can be shown right now. This does not mean there is no hazard.",
+    loadErrorRetry: "Try again",
+  },
+  freshness: {
+    staleTemplate: "Old reading: {days} days",
+    expiredTemplate: "Out of date: {days} days old, not used in assessments",
+    staleForecastTemplate: "Old forecast (days past its date: {days})",
+    expiredForecastTemplate: "Out-of-date forecast (days past its date: {days}), not used in assessments",
   },
   mapLayers: {
     controlLabel: "Map Layer",
@@ -1342,6 +1377,9 @@ const en: Dictionary = {
     selectRow: "Select row",
     reviewConfirmedMessage: "Confirmed — now published.",
     reviewRejectedMessage: "Rejected — stays hidden from the public dashboard.",
+    staleForecastFlag: "Based on an out-of-date forecast",
+    staleForecastNote: "The river forecast behind this warning was already past its date when the assessment was made. Check current conditions before deciding.",
+    loadError: "Hazard states could not be loaded, so the lists below are incomplete. Reload the page.",
   },
   reviewQueue: {
     title: "Review Queue",

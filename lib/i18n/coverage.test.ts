@@ -23,6 +23,7 @@ const PUBLIC_NAMESPACES = [
   "languageToggle",
   "aiContentEnglishNote",
   "map",
+  "freshness",
   "mapLayers",
   "countrySelector",
   "hazard",

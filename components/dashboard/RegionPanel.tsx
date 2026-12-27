@@ -26,6 +26,7 @@ import {
   formatPercentOfMean,
   formatSignedPercent,
   type CdiClass,
+  type MapLayerId,
 } from "@/lib/map-layers";
 import {
   Sheet,
@@ -40,6 +41,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkline } from "./Sparkline";
+import { readingAge, type ReadingAge } from "@/lib/data-sources/freshness";
+import { retryOnce } from "@/lib/supabase/retryOnce";
+import { StaleBadge } from "./StaleBadge";
+import { HazardLoadError } from "./HazardLoadError";
+import { layerReadingAge, type ReadingPeriods } from "./layerReadingAge";
 
 export type SelectedRegion = {
   id: string;
@@ -60,7 +66,7 @@ export type SelectedRegion = {
   isRiverine: boolean;
   glofasDischargeCms: number | null;
   glofasRatio: number | null;
-};
+} & ReadingPeriods;
 
 /**
  * SSR-safe (useSyncExternalStore, not a useEffect+useState combo) so there's
@@ -88,6 +94,14 @@ type OpenMeteoForecastRow = {
   fetched_at: string;
 };
 
+type Provenance = {
+  sourceId: string;
+  attribution: string;
+  periodStart?: string;
+  periodEnd?: string;
+  value?: number | string | Record<string, number | string>;
+};
+
 type HazardStateRow = {
   id: string;
   hazard: HazardType;
@@ -98,13 +112,9 @@ type HazardStateRow = {
   valid_from: string;
   raw_data: {
     daily?: { time?: string[]; precipitation_sum?: number[] };
-    sources?: {
-      sourceId: string;
-      attribution: string;
-      periodStart?: string;
-      periodEnd?: string;
-      value?: number | string | Record<string, number | string>;
-    }[];
+    sources?: Provenance[];
+    /** Readings withheld from this assessment as too old. */
+    excludedSources?: Provenance[];
   } | null;
 };
 
@@ -126,6 +136,17 @@ type RecommendedActionRow = {
   timeframe: string | null;
   min_level: HazardLevel | null;
 };
+
+/** Age today, not when the assessment was made: what matters to a reader is how old the number is now. */
+function provenanceAge(s: Provenance): ReadingAge | null {
+  return s.periodStart && s.periodEnd ? readingAge(s.sourceId, { periodStart: s.periodStart, periodEnd: s.periodEnd }) : null;
+}
+
+/** For a reading this assessment did use. It may have expired since, but the "expired" badge says "not used", which would be false here. */
+function usedReadingAge(s: Provenance): ReadingAge | null {
+  const age = provenanceAge(s);
+  return age?.freshness === "expired" ? { ...age, freshness: "stale" } : age;
+}
 
 function windowsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
   return aStart <= bEnd && bStart <= aEnd;
@@ -235,6 +256,8 @@ export function RegionPanel({
   const [recommendedActions, setRecommendedActions] = useState<RecommendedActionRow[]>([]);
   /** Only ever populated for a pending_codesign region (see the fetch below) -- an operational region's rainfall sparkline keeps reading rainfallSource (hazard_states-derived) exactly as before. */
   const [pendingForecast, setPendingForecast] = useState<OpenMeteoForecastRow | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!region) return;
@@ -256,14 +279,20 @@ export function RegionPanel({
     // it reads today (rainfallSource, derived from hazardStates below).
     // See supabase/migrations/20260922110000_open_meteo_decouple.sql.
     Promise.all([
-      supabase
-        .from("latest_hazard_states")
-        .select("id, hazard, level, confidence, reasoning, source, valid_from, raw_data")
-        .eq("region_id", region.id),
-      supabase
-        .from("latest_health_risks")
-        .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
-        .eq("region_id", region.id),
+      retryOnce("panel hazard levels", (signal) =>
+        supabase
+          .from("latest_hazard_states")
+          .select("id, hazard, level, confidence, reasoning, source, valid_from, raw_data")
+          .eq("region_id", region.id)
+          .abortSignal(signal),
+      ),
+      retryOnce("panel health risks", (signal) =>
+        supabase
+          .from("latest_health_risks")
+          .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
+          .eq("region_id", region.id)
+          .abortSignal(signal),
+      ),
       supabase
         .from("recommended_actions")
         .select("id, rule_code, action_text, responsible_actor, timeframe, min_level"),
@@ -272,6 +301,7 @@ export function RegionPanel({
         : Promise.resolve({ data: null }),
     ]).then(([hazardRes, riskRes, actionsRes, forecastRes]) => {
       if (cancelled) return;
+      setLoadFailed(Boolean(hazardRes.error || riskRes.error));
       setHazardStates((hazardRes.data as HazardStateRow[] | null) ?? []);
       setHealthRisks(
         dedupeHealthRisks((riskRes.data as HealthRiskRow[] | null) ?? []).sort(
@@ -286,7 +316,7 @@ export function RegionPanel({
     return () => {
       cancelled = true;
     };
-  }, [region]);
+  }, [region, reloadKey]);
 
   const rainfallSource = hazardStates.find(
     (h) => h.raw_data?.daily?.precipitation_sum?.length,
@@ -302,6 +332,7 @@ export function RegionPanel({
     : t.panel.titleFallback;
   const hasReasoning = hazardStates.some((h) => h.confidence || h.reasoning);
   const isPendingCodesign = region?.rulesStatus === "pending_codesign";
+  const hazardsUnknown = loadFailed && !loading && !isPendingCodesign;
 
   return (
     <Sheet open={region !== null} onOpenChange={(open) => !open && onClose()}>
@@ -332,7 +363,11 @@ export function RegionPanel({
             </Card>
           )}
 
-          {!isPendingCodesign && (
+          {/* Without this, a failed read would show every hazard as "none" and
+              no health impacts. */}
+          {hazardsUnknown && <HazardLoadError onRetry={() => setReloadKey((k) => k + 1)} />}
+
+          {!isPendingCodesign && !hazardsUnknown && (
           <section>
             <h3 className="mb-2 text-sm font-medium text-muted-foreground">
               {t.panel.currentLevels}
@@ -527,7 +562,8 @@ export function RegionPanel({
                       }
 
                       return (
-                        <p key={s.sourceId} className="text-[10px] text-muted-foreground/70 italic">
+                        <div key={s.sourceId} className="flex flex-col gap-0.5">
+                        <p className="text-[10px] text-muted-foreground/70 italic">
                           {s.attribution}
                           {dekadLabel ? ` — ${dekadLabel}` : ""}
                           {chirpsLabel ? ` — ${chirpsLabel}` : ""}
@@ -535,8 +571,16 @@ export function RegionPanel({
                           {ndviStatusTag ? ` (${ndviStatusTag})` : ""}
                           {glofasLabel ? ` — ${glofasLabel}` : ""}
                         </p>
+                        <StaleBadge sourceId={s.sourceId} age={usedReadingAge(s)} />
+                        </div>
                       );
                     })}
+                    {h.raw_data?.excludedSources?.map((s) => (
+                      <div key={s.sourceId} className="flex flex-col gap-0.5">
+                        <p className="text-[10px] text-muted-foreground/70 italic">{s.attribution}</p>
+                        <StaleBadge sourceId={s.sourceId} age={provenanceAge(s)} />
+                      </div>
+                    ))}
                   </div>
                 );
               })}
@@ -604,7 +648,7 @@ export function RegionPanel({
             </section>
           )}
 
-          {!isPendingCodesign && (
+          {!isPendingCodesign && !hazardsUnknown && (
           <section>
             <h3 className="mb-2 text-sm font-medium text-muted-foreground">
               {t.panel.healthImpactsTitle}
@@ -741,30 +785,36 @@ function DataLayersList({ region }: { region: SelectedRegion }) {
   function renderRow(
     label: string,
     status: ReturnType<typeof formatGlofasReading> | ReturnType<typeof formatCdiReading> | ReturnType<typeof formatPercentOfMean>,
+    layer: MapLayerId,
     valueText?: string,
   ) {
+    const reading = status.kind === "value" ? layerReadingAge(layer, region) : null;
     let text: string;
     if (status.kind === "not_applicable") text = t.mapLayers.notApplicable;
     else if (status.kind === "no_data") text = t.mapLayers.noUsableData;
     else text = valueText ?? "";
     return (
-      <li className="flex items-center justify-between gap-2 text-sm">
-        <span className="text-muted-foreground">{label}</span>
-        <span className={status.kind === "value" ? "text-foreground" : "text-muted-foreground italic"}>{text}</span>
+      <li className="flex flex-col items-end gap-0.5 text-sm">
+        <div className="flex w-full items-center justify-between gap-2">
+          <span className="text-muted-foreground">{label}</span>
+          <span className={status.kind === "value" ? "text-foreground" : "text-muted-foreground italic"}>{text}</span>
+        </div>
+        {reading && <StaleBadge {...reading} />}
       </li>
     );
   }
 
   return (
     <ul className="flex flex-col gap-1.5">
-      {renderRow(t.mapLayers.layerNames.rainfall_anomaly, rainfall, rainfall.kind === "value" ? `${rainfall.text}${t.mapLayers.unitsShort.rainfallAnomaly}` : undefined)}
-      {renderRow(t.mapLayers.layerNames.ndvi, ndvi, ndvi.kind === "value" ? `${ndvi.text}${t.mapLayers.unitsShort.ndvi}` : undefined)}
+      {renderRow(t.mapLayers.layerNames.rainfall_anomaly, rainfall, "rainfall_anomaly", rainfall.kind === "value" ? `${rainfall.text}${t.mapLayers.unitsShort.rainfallAnomaly}` : undefined)}
+      {renderRow(t.mapLayers.layerNames.ndvi, ndvi, "ndvi", ndvi.kind === "value" ? `${ndvi.text}${t.mapLayers.unitsShort.ndvi}` : undefined)}
       {renderRow(
         t.mapLayers.layerNames.cdi,
         cdi,
+        "cdi",
         cdi.kind === "value" ? `${t.mapLayers.cdiClassLabels[cdi.cdiClass]} (${cdi.text})` : undefined,
       )}
-      {renderRow(t.mapLayers.layerNames.glofas, glofas, glofas.kind === "value" ? glofas.text : undefined)}
+      {renderRow(t.mapLayers.layerNames.glofas, glofas, "glofas", glofas.kind === "value" ? glofas.text : undefined)}
     </ul>
   );
 }

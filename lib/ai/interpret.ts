@@ -5,6 +5,7 @@ import { dualHazardAssessmentSchema, type DualHazardAssessment, type HazardAsses
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 import type { ForecastSummary, RiverBasin } from "../data-sources/openMeteo";
+import { FRESHNESS_LIMITS, type CachedSourceId } from "../data-sources/freshness";
 
 const MAX_ATTEMPTS = 2;
 
@@ -45,6 +46,8 @@ export type RainfallObservedInput = {
   periodStart: string;
   periodEnd: string;
   publishedAt: string | null;
+  /** Days since the pentad ended. */
+  ageDays: number;
 };
 
 /**
@@ -68,6 +71,8 @@ export type NdviObservedInput = {
   periodStart: string;
   periodEnd: string;
   status: "interim" | "revised";
+  /** Days since the dekad ended. */
+  ageDays: number;
 };
 
 /**
@@ -125,7 +130,12 @@ export type GlofasDischargeInput = {
   forecastIssuedAt: string;
   validDate: string;
   leadtimeHours: number;
+  /** Days since validDate: 0 is today, negative is still ahead. */
+  ageDays: number;
 };
+
+/** The newest reading a source has, withheld because it is past its age limit. */
+export type ExcludedReading = { sourceId: CachedSourceId; ageDays: number };
 
 export type InterpretInput = {
   regionId: string;
@@ -138,6 +148,7 @@ export type InterpretInput = {
   ndviObserved?: NdviObservedInput;
   riverContext?: RiverContext;
   glofasDischarge?: GlofasDischargeInput;
+  excludedReadings?: ExcludedReading[];
 };
 
 export type DualHazardResult = {
@@ -149,7 +160,25 @@ export type InterpretResult =
   | { status: "ok"; assessments: DualHazardResult }
   | { status: "escalated"; reviewQueueId: string };
 
-const STALE_CDI_THRESHOLD_DAYS = 30;
+/** Told to the model for every reading, so it never has to guess how current one is. */
+function ageText(sourceId: CachedSourceId, ageDays: number): string {
+  const isForecast = sourceId === "glofas-discharge";
+  if (isForecast && ageDays <= 0) {
+    return ageDays === 0 ? "This forecast is for today." : `This forecast is for ${-ageDays} day(s) from now.`;
+  }
+  const age = isForecast
+    ? `This forecast is for a date that passed ${ageDays} day(s) ago.`
+    : `This reading is ${ageDays} days old.`;
+  if (ageDays <= FRESHNESS_LIMITS[sourceId].staleAfterDays) return age;
+  return `${age} It is OLD: treat it as background context, not a live measurement. Your reasoning MUST state its age in days and MUST NOT call it recent, latest or current.`;
+}
+
+/** Why a source has no reading: withheld as too old, or none stored at all. The model must not present the first as the second. */
+function missingReadingText(input: InterpretInput, sourceId: CachedSourceId, name: string, noneText: string): string {
+  const excluded = input.excludedReadings?.find((r) => r.sourceId === sourceId);
+  if (!excluded) return noneText;
+  return `The newest ${name} for this woreda is ${excluded.ageDays} days old, past this system's ${FRESHNESS_LIMITS[sourceId].excludeAfterDays}-day limit, so it has been withheld. Say in your reasoning that no up-to-date ${name} was available, and do not cite "${sourceId}" in dataSources.`;
+}
 
 function buildPrompt(input: InterpretInput): { system: string; user: string } {
   const system = [
@@ -160,6 +189,7 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     "- level (low/watch/warning/emergency) for EACH hazard must reflect the severity implied by the data, not a guess. 'low' is a valid, honest answer when the data doesn't support anything higher — it is not the same as skipping the hazard.",
     "- confidence must be 'low' whenever the forecast signal is weak, ambiguous, short-range only, or conflicts with the manual bulletin.",
     "- reasoning must cite the concrete numbers from the forecast summary you were given, separately for each hazard. Never invent figures.",
+    "- Every reading below states its age in days. Never describe a reading as more current than that age.",
     "- dataSources must list every input that actually informed that hazard's assessment: \"open-meteo\" always (both hazards get it), and \"icpac-cdi\"/\"chirps-rainfall\"/\"ndvi-eviirs\" ONLY for drought, and ONLY when that reading is provided below AND you actually used it. Never list a source you weren't given.",
     "",
     "FLOOD-SPECIFIC CONSTRAINT — read carefully, this is a hard limit on what the flood assessment can honestly claim:",
@@ -198,6 +228,7 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
 
   if (input.glofasDischarge) {
     const g = input.glofasDischarge;
+    const age = ageText("glofas-discharge", g.ageDays);
     if (g.returnPeriodClass) {
       const classText: Record<Exclude<GlofasDischargeInput["returnPeriodClass"], null>, string> = {
         below_2yr: "below the 2-year return-period threshold — normal/low flow",
@@ -208,7 +239,7 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
       system.push(
         "",
         "FLOOD-SPECIFIC ADDITIONAL INPUT — GloFAS river discharge forecast (upstream, riverine):",
-        `This woreda's dominant river reach is forecast to be ${classText[g.returnPeriodClass]} on ${g.validDate} (forecast issued ${g.forecastIssuedAt}, +${g.leadtimeHours}h leadtime). Return-period thresholds were fitted by Degdeg from the GloFAS-ERA5 reanalysis (Gumbel distribution via L-moments), the same method GloFAS's own documentation uses — you are given the return-period CLASS, not a raw discharge number, because the class is the meaningful signal.`,
+        `This woreda's dominant river reach is forecast to be ${classText[g.returnPeriodClass]} on ${g.validDate} (forecast issued ${g.forecastIssuedAt}, +${g.leadtimeHours}h leadtime). ${age} Return-period thresholds were fitted by Degdeg from the GloFAS-ERA5 reanalysis (Gumbel distribution via L-moments), the same method GloFAS's own documentation uses — you are given the return-period CLASS, not a raw discharge number, because the class is the meaningful signal.`,
         "This is real upstream/riverine information this system did not previously have for this woreda. Your flood reasoning MUST name the return-period class explicitly (do not just say 'GloFAS data was used' — say what it showed). Despite this being real upstream information, flood confidence MUST STILL be 'low' for now — this reflects current system policy pending a separate review, not a limitation of the GloFAS data itself; do not report medium or high confidence for flood yet even with this reading. flood dataSources MUST include \"glofas-discharge\" when you use this reading.",
       );
     } else {
@@ -219,34 +250,41 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
       system.push(
         "",
         "FLOOD-SPECIFIC ADDITIONAL INPUT — GloFAS river discharge forecast (upstream, riverine, INTERIM — no return-period thresholds computed yet):",
-        `This woreda's dominant river reach is forecast at ${g.dischargeCms.toFixed(1)} m3/s on ${g.validDate} (forecast issued ${g.forecastIssuedAt}, +${g.leadtimeHours}h leadtime) — ${ratioText}.`,
+        `This woreda's dominant river reach is forecast at ${g.dischargeCms.toFixed(1)} m3/s on ${g.validDate} (forecast issued ${g.forecastIssuedAt}, +${g.leadtimeHours}h leadtime) — ${ratioText}. ${age}`,
         "Degdeg has not yet computed Gumbel/L-moments return-period thresholds for this river (the historical reanalysis fitting is still in progress) — this is a raw discharge-vs-long-term-average comparison, NOT a return-period/threshold comparison. Your flood reasoning MUST state that explicitly (e.g. that this is not compared against a return-period threshold), never implying an X-year return period you don't actually have. This is still real upstream/riverine information this system did not previously have for this woreda — name the actual multiple in your reasoning. Despite this, flood confidence MUST STILL be 'low' for now — this reflects current system policy pending a separate review, not a limitation of the GloFAS data itself. flood dataSources MUST include \"glofas-discharge\" when you use this reading.",
       );
     }
   } else if (input.riverContext?.isRiverine) {
     system.push(
       "",
-      "No GloFAS river discharge forecast is cached for this woreda yet, despite it being riverine — do not cite \"glofas-discharge\" in flood dataSources; fall back to the local-rainfall-only flood reasoning above.",
+      missingReadingText(
+        input,
+        "glofas-discharge",
+        "GloFAS river discharge forecast",
+        "No GloFAS river discharge forecast is cached for this woreda yet, despite it being riverine — do not cite \"glofas-discharge\" in flood dataSources.",
+      ),
+      "Fall back to the local-rainfall-only flood reasoning above.",
     );
   }
 
   if (input.droughtIndicator) {
     const d = input.droughtIndicator;
-    const staleWarning =
-      d.daysSinceDekadStart > STALE_CDI_THRESHOLD_DAYS
-        ? ` This reading is ${d.daysSinceDekadStart} days old, well past its 10-day (dekadal) design cadence — treat it as background context only, not a live measurement, and say so explicitly in your drought reasoning.`
-        : "";
     system.push(
       "",
       "DROUGHT-SPECIFIC ADDITIONAL INPUT — ICPAC Combined Drought Indicator (CDI):",
       `A CDI reading is provided below for this woreda: class "${d.cdiClass}" (raw value ${d.cdiValue}/14), describing the dekad ${d.dekadStart} to ${d.dekadEnd}.`,
-      `It is currently ${d.daysSinceDekadStart} days after that dekad began${d.daysSincePublished !== null ? `, and ${d.daysSincePublished} days since ICPAC actually published it` : " (publish date unknown)"}.${staleWarning}`,
+      `It is currently ${d.daysSinceDekadStart} days after that dekad began${d.daysSincePublished !== null ? `, and ${d.daysSincePublished} days since ICPAC actually published it` : " (publish date unknown)"}. ${ageText("icpac-cdi", d.daysSinceDekadStart)}`,
       "The CDI is a purpose-built agricultural drought indicator (combines rainfall, soil moisture, and vegetation anomalies) — when it is reasonably current, weight it heavily for the DROUGHT assessment specifically, more authoritative than short-range rainfall alone for detecting an already-developing drought. Your drought reasoning MUST explicitly state whether and how this reading informed your assessment (including if you judged it too stale to weight heavily), and drought dataSources MUST include \"icpac-cdi\".",
     );
   } else {
     system.push(
       "",
-      "No ICPAC Combined Drought Indicator reading is available for this woreda right now — do not cite \"icpac-cdi\" in drought dataSources.",
+      missingReadingText(
+        input,
+        "icpac-cdi",
+        "ICPAC Combined Drought Indicator reading",
+        "No ICPAC Combined Drought Indicator reading is available for this woreda right now — do not cite \"icpac-cdi\" in drought dataSources.",
+      ),
     );
   }
 
@@ -259,13 +297,18 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     system.push(
       "",
       "DROUGHT-SPECIFIC ADDITIONAL INPUT — CHIRPS observed rainfall (satellite+station, not a forecast):",
-      `${r.rainfallMm.toFixed(1)}mm actually fell over ${r.periodStart} to ${r.periodEnd} (a 5-day CHIRPS pentad), an anomaly of ${anomalyText}.`,
-      "This is an OBSERVATION of the recent past, not a forecast — distinct from the Open-Meteo 14-day outlook above. When present, weight it for the DROUGHT assessment specifically as evidence of already-occurring rainfall deficit or surplus. Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"chirps-rainfall\".",
+      `${r.rainfallMm.toFixed(1)}mm actually fell over ${r.periodStart} to ${r.periodEnd} (a 5-day CHIRPS pentad), an anomaly of ${anomalyText}. ${ageText("chirps-rainfall", r.ageDays)}`,
+      "This is an OBSERVATION of what already fell, not a forecast — distinct from the Open-Meteo 14-day outlook above. When present, weight it for the DROUGHT assessment specifically as evidence of already-occurring rainfall deficit or surplus. Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"chirps-rainfall\".",
     );
   } else {
     system.push(
       "",
-      "No CHIRPS observed-rainfall reading is available for this woreda right now — do not cite \"chirps-rainfall\" in drought dataSources.",
+      missingReadingText(
+        input,
+        "chirps-rainfall",
+        "CHIRPS observed-rainfall reading",
+        "No CHIRPS observed-rainfall reading is available for this woreda right now — do not cite \"chirps-rainfall\" in drought dataSources.",
+      ),
     );
   }
 
@@ -279,19 +322,24 @@ function buildPrompt(input: InterpretInput): { system: string; user: string } {
     system.push(
       "",
       "DROUGHT-SPECIFIC ADDITIONAL INPUT — FEWS NET eVIIRS vegetation condition (NDVI, observed, not forecast):",
-      `Vegetation over ${n.periodStart} to ${n.periodEnd} is at ${ndviPctOfMean.toFixed(0)}% of its 2012-2021 normal for this time of year${n.ndviValue !== null ? ` (raw NDVI ${n.ndviValue.toFixed(2)})` : ""}.${revisionNote}`,
+      `Vegetation over ${n.periodStart} to ${n.periodEnd} is at ${ndviPctOfMean.toFixed(0)}% of its 2012-2021 normal for this time of year${n.ndviValue !== null ? ` (raw NDVI ${n.ndviValue.toFixed(2)})` : ""}. ${ageText("ndvi-eviirs", n.ageDays)}${revisionNote}`,
       "Vegetation condition integrates weeks of prior moisture and grazing pressure — it does NOT always move in lockstep with the most recent rainfall reading, and that is informative, not noise. If vegetation condition AGREES with what rainfall/CDI already indicate, say so and let it strengthen your confidence. If it DISAGREES (e.g. rainfall looks normal but vegetation is depressed, suggesting a longer dry spell than recent rain alone would show; or vegetation looks fine despite a recent rainfall deficit, suggesting stored soil moisture is still buffering conditions), you MUST address that discrepancy explicitly in your drought reasoning — explain which signal you weighted more heavily and why, rather than defaulting to whichever input you read first or silently dropping the disagreement. Your drought reasoning MUST explicitly state whether and how this reading informed your assessment, and drought dataSources MUST include \"ndvi-eviirs\".",
     );
   } else {
     system.push(
       "",
-      "No FEWS NET NDVI reading is available for this woreda right now — do not cite \"ndvi-eviirs\" in drought dataSources.",
+      missingReadingText(
+        input,
+        "ndvi-eviirs",
+        "FEWS NET NDVI reading",
+        "No FEWS NET NDVI reading is available for this woreda right now — do not cite \"ndvi-eviirs\" in drought dataSources.",
+      ),
     );
   }
 
   const user = [
     `Woreda: ${input.regionName} (region_id ${input.regionId})`,
-    `14-day forecast summary: ${JSON.stringify(input.forecastSummary)}`,
+    `14-day Open-Meteo forecast summary (retrieved now, 0 days old): ${JSON.stringify(input.forecastSummary)}`,
     input.droughtIndicator
       ? `ICPAC Combined Drought Indicator: ${JSON.stringify(input.droughtIndicator)}`
       : "No ICPAC Combined Drought Indicator reading available.",

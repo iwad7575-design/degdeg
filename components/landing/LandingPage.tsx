@@ -40,6 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { landingContent } from "@/lib/i18n/landing-content";
 import { frameworksContent } from "@/lib/i18n/frameworks-content";
 import { HatchSwatch } from "@/components/dashboard/Legend";
+import { HazardLoadError } from "@/components/dashboard/HazardLoadError";
 import type { CurrentUser } from "@/lib/auth/types";
 import type { CountryIso3, WoredaProperties } from "@/components/dashboard/HazardMap";
 
@@ -78,12 +79,14 @@ function resolveTemplate(template: string, n: number): string {
 function LandingContent({
   user,
   previewMapData,
+  previewLoadFailed,
   coverage,
   updatedHoursAgo,
   hasPublishedOutlook,
 }: {
   user: CurrentUser | null;
   previewMapData: PreviewFeatureCollection | null;
+  previewLoadFailed: boolean;
   coverage: CountryCoverage[];
   updatedHoursAgo: number | null;
   hasPublishedOutlook: boolean;
@@ -190,6 +193,10 @@ function LandingContent({
                   // the first thing a reviewer sees, and the positioning
                   // above it claims four countries.
                   <HazardMap data={previewMapData} interactive={false} country="all" />
+                ) : previewLoadFailed ? (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-accent p-4 pb-16">
+                    <HazardLoadError />
+                  </div>
                 ) : (
                   <div
                     className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-accent"
@@ -554,12 +561,14 @@ function LandingContent({
 export function LandingPage({
   user,
   previewMapData = null,
+  previewLoadFailed = false,
   coverage = [],
   updatedHoursAgo = null,
   hasPublishedOutlook = false,
 }: {
   user: CurrentUser | null;
   previewMapData?: PreviewFeatureCollection | null;
+  previewLoadFailed?: boolean;
   coverage?: CountryCoverage[];
   updatedHoursAgo?: number | null;
   hasPublishedOutlook?: boolean;
@@ -569,6 +578,7 @@ export function LandingPage({
       <LandingContent
         user={user}
         previewMapData={previewMapData}
+        previewLoadFailed={previewLoadFailed}
         coverage={coverage}
         updatedHoursAgo={updatedHoursAgo}
         hasPublishedOutlook={hasPublishedOutlook}

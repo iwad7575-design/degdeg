@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatCdiReading, formatGlofasReading, formatPercentOfMean, formatSignedPercent } from "./map-layers";
+import {
+  PENDING_FILL_OPACITY,
+  buildFillOpacityExpression,
+  formatCdiReading,
+  formatGlofasReading,
+  formatPercentOfMean,
+  formatSignedPercent,
+} from "./map-layers";
 
 // Regression coverage for the real crash this session: a woreda with no
 // usable reading for a layer reached the browser as `null`, but MapLibre's
@@ -99,5 +106,19 @@ describe("map layer reading formatters", () => {
     it("formats exactly zero discharge as a real value (not no_data)", () => {
       expect(formatGlofasReading(true, 0, 0)).toEqual({ kind: "value", text: "0.0 m³/s (0.0×)" });
     });
+  });
+});
+
+describe("buildFillOpacityExpression when hazard levels failed to load", () => {
+  it("leaves operational districts unfilled on the hazard layers only", () => {
+    for (const layer of ["risk", "drought", "flood"] as const) {
+      expect(buildFillOpacityExpression(layer, true)).toEqual([
+        "case",
+        ["==", ["get", "rulesStatus"], "pending_codesign"],
+        PENDING_FILL_OPACITY,
+        0,
+      ]);
+    }
+    expect(buildFillOpacityExpression("rainfall_anomaly", true)).toEqual(buildFillOpacityExpression("rainfall_anomaly"));
   });
 });

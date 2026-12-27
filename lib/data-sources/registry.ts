@@ -1,5 +1,6 @@
 import "server-only";
 import type { DataSource, NormalizedSignal, RegionInput } from "./types";
+import { readingAge } from "./freshness";
 import { openMeteoSource } from "./openMeteo";
 import { icpacSource } from "./icpac";
 import { chirpsObservedSource } from "./chirpsObserved";
@@ -40,7 +41,8 @@ export function getEnabledSources(): DataSource[] {
 }
 
 export type SourceFetchOutcome =
-  | { sourceId: string; status: "ok"; signals: NormalizedSignal[] }
+  /** `expired` holds readings past their age limit (freshness.ts). They are kept out of `signals` so no caller can use one by accident. */
+  | { sourceId: string; status: "ok"; signals: NormalizedSignal[]; expired: NormalizedSignal[] }
   | { sourceId: string; status: "error"; error: string };
 
 /**
@@ -58,7 +60,13 @@ export async function fetchAllSignals(
     sources.map(async (source): Promise<SourceFetchOutcome> => {
       try {
         const result = await source.fetchSignals(regions);
-        return { sourceId: source.id, status: "ok", signals: result.signals };
+        const isExpired = (s: NormalizedSignal) => readingAge(s.sourceId, s)?.freshness === "expired";
+        return {
+          sourceId: source.id,
+          status: "ok",
+          signals: result.signals.filter((s) => !isExpired(s)),
+          expired: result.signals.filter(isExpired),
+        };
       } catch (err) {
         return {
           sourceId: source.id,

@@ -6,7 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AI_MODEL } from "@/lib/ai/client";
 import { HAZARD_LEVELS, LEVEL_SEVERITY, isActionApplicableAtLevel, maxLevel, type HazardLevel } from "@/lib/hazard-levels";
 import { CHIRPS_BUCKETS, NDVI_BUCKETS } from "@/lib/map-layers";
-import { GROUNDING_METHOD_CHANGES } from "@/lib/ai/grounding-method-changes";
+import { methodChangesInWindow } from "@/lib/ai/grounding-method-changes";
+import { readingAge, type CachedSourceId } from "@/lib/data-sources/freshness";
 import {
   generateWeeklyOutlook,
   type GenerateOutlookInput,
@@ -169,6 +170,13 @@ function computeAnomalyShifts(
   return shifts;
 }
 
+function vintageAge(sourceId: CachedSourceId, periodStart: string, periodEnd: string): string {
+  const age = readingAge(sourceId, { periodStart, periodEnd })!;
+  const days = `${Math.max(0, age.ageDays)} days old`;
+  if (age.freshness === "expired") return `${days}, too old to be used in current assessments`;
+  return age.freshness === "stale" ? `${days}, an old reading` : days;
+}
+
 export type GenerateOutlookResult =
   | { status: "ok"; row: WeeklyOutlookRow }
   | { status: "already_exists"; row: WeeklyOutlookRow }
@@ -269,10 +277,7 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
   // 2026-08-16 EO-source rollout landing squarely inside its comparison
   // window, and nothing forced that to be surfaced instead of read as a
   // clean trend.
-  const methodChangeCaveats = GROUNDING_METHOD_CHANGES.filter((mc) => {
-    const changeDate = new Date(mc.date);
-    return changeDate > periodStart && changeDate <= periodEnd;
-  }).map((mc) => mc.description);
+  const methodChangeCaveats = methodChangesInWindow(periodStart, periodEnd).map((mc) => mc.description);
 
   // --- anomaly shifts (CHIRPS + NDVI) -----------------------------------
   const [{ data: chirps }, { data: ndvi }] = await Promise.all([
@@ -359,24 +364,24 @@ export async function generateOutlookForCurrentPeriod(): Promise<GenerateOutlook
       description: `forecast, updated daily; most recent confirmed assessment run ${periodEndDate}`,
     },
     chirpsVintage
-      ? { source: "CHIRPS rainfall", description: `observed, pentad ${chirpsVintage.period_start} to ${chirpsVintage.period_end}` }
+      ? { source: "CHIRPS rainfall", description: `observed, pentad ${chirpsVintage.period_start} to ${chirpsVintage.period_end}, ${vintageAge("chirps-rainfall", chirpsVintage.period_start, chirpsVintage.period_end)}` }
       : { source: "CHIRPS rainfall", description: "no reading available yet" },
     ndviVintage
       ? {
           source: "FEWS NET eVIIRS vegetation (NDVI)",
-          description: `observed, dekad ${ndviVintage.period_start} to ${ndviVintage.period_end} (${ndviVintage.status})`,
+          description: `observed, dekad ${ndviVintage.period_start} to ${ndviVintage.period_end} (${ndviVintage.status}), ${vintageAge("ndvi-eviirs", ndviVintage.period_start, ndviVintage.period_end)}`,
         }
       : { source: "FEWS NET eVIIRS vegetation (NDVI)", description: "no reading available yet" },
     cdiLatest
       ? {
           source: "ICPAC Combined Drought Indicator",
-          description: `dekad starting ${cdiLatest.dekad_start} -- ICPAC's real publish lag runs 3-13 weeks behind the dekad it describes`,
+          description: `dekad starting ${cdiLatest.dekad_start}, ${vintageAge("icpac-cdi", cdiLatest.dekad_start, cdiLatest.dekad_end)} -- ICPAC's real publish lag runs 3-13 weeks behind the dekad it describes`,
         }
       : { source: "ICPAC Combined Drought Indicator", description: "no reading available yet" },
     glofasLatest
       ? {
           source: "GloFAS river discharge",
-          description: `forecast for ${glofasLatest.valid_date} (+24h leadtime); riverine woredas only, return-period thresholds not yet computed (interim vs. long-term-average framing)`,
+          description: `forecast for ${glofasLatest.valid_date} (+24h leadtime), ${vintageAge("glofas-discharge", glofasLatest.valid_date, glofasLatest.valid_date)}; riverine woredas only, return-period thresholds not yet computed (interim vs. long-term-average framing)`,
         }
       : { source: "GloFAS river discharge", description: "no reading available yet" },
   ];

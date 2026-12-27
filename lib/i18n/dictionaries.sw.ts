@@ -53,6 +53,15 @@ export const swOverrides: DeepPartial<Dictionary> = {
       ZAF: "Manispaa ya Wilaya",
     },
     unitNameFallback: "Eneo",
+    loadErrorTitle: "Viwango vya hatari havikuweza kupakiwa",
+    loadErrorBody: "Viwango vya hatari haviwezi kuonyeshwa kwa sasa. Hii haimaanishi kwamba hakuna hatari.",
+    loadErrorRetry: "Jaribu tena",
+  },
+  freshness: {
+    staleTemplate: "Data ya zamani: siku {days}",
+    expiredTemplate: "Data iliyopitwa na wakati: siku {days}, haitumiki kwenye tathmini",
+    staleForecastTemplate: "Utabiri wa zamani (siku tangu tarehe yake: {days})",
+    expiredForecastTemplate: "Utabiri uliopitwa na wakati (siku tangu tarehe yake: {days}), hautumiki kwenye tathmini",
   },
   mapLayers: {
     controlLabel: "Tabaka la Ramani",

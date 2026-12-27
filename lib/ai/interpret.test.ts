@@ -213,6 +213,7 @@ describe("interpretHazard", () => {
     periodStart: "2026-08-06",
     periodEnd: "2026-08-10",
     publishedAt: "2026-08-12T15:57:20.000Z",
+    ageDays: 6,
   };
 
   it("rejects a drought assessment that omits chirps-rainfall when a reading was provided, retries, then escalates", async () => {
@@ -271,6 +272,7 @@ describe("interpretHazard", () => {
     periodStart: "2026-08-01",
     periodEnd: "2026-08-10",
     status: "interim" as const,
+    ageDays: 6,
   };
 
   it("rejects a drought assessment that omits ndvi-eviirs when a reading was provided, retries, then escalates", async () => {
@@ -371,6 +373,7 @@ describe("interpretHazard", () => {
     forecastIssuedAt: "2026-08-15",
     validDate: "2026-08-16",
     leadtimeHours: 24,
+    ageDays: 0,
   };
 
   const glofasDischargeInterim = {
@@ -380,6 +383,7 @@ describe("interpretHazard", () => {
     forecastIssuedAt: "2026-08-15",
     validDate: "2026-08-16",
     leadtimeHours: 24,
+    ageDays: 0,
   };
 
   it("rejects a flood assessment that omits glofas-discharge when a reading was provided, retries, then escalates", async () => {
@@ -479,5 +483,52 @@ describe("interpretHazard", () => {
     expect(result.status).toBe("escalated");
     expect(parseMock).toHaveBeenCalledTimes(2);
     expect(enqueueReviewMock).toHaveBeenCalledTimes(1);
+  });
+
+  // The prompt is checked, not the model: these are the facts it must be given.
+  async function promptFor(extra: Partial<Parameters<typeof interpretHazard>[0]>): Promise<string> {
+    parseMock.mockResolvedValue(chatCompletion(validDualAssessment));
+    await interpretHazard({ ...baseInput, ...extra });
+    return logAICallMock.mock.calls[0][0].prompt;
+  }
+
+  it("tells the model the age of every reading, without calling a fresh one old", async () => {
+    const prompt = await promptFor({
+      droughtIndicator: { ...droughtIndicator, daysSinceDekadStart: 21 },
+      rainfallObserved: { ...rainfallObserved, ageDays: 7 },
+      ndviObserved: { ...ndviObserved, ageDays: 12 },
+      glofasDischarge: { ...glofasDischarge, ageDays: 0 },
+    });
+    expect(prompt).toContain("This reading is 21 days old.");
+    expect(prompt).toContain("This reading is 7 days old.");
+    expect(prompt).toContain("This reading is 12 days old.");
+    expect(prompt).toContain("This forecast is for today.");
+    expect(prompt).not.toContain("It is OLD");
+  });
+
+  it.each([
+    ["CHIRPS", { rainfallObserved: { ...rainfallObserved, ageDays: 11 } }, "This reading is 11 days old. It is OLD"],
+    ["NDVI", { ndviObserved: { ...ndviObserved, ageDays: 16 } }, "This reading is 16 days old. It is OLD"],
+    ["ICPAC", { droughtIndicator: { ...droughtIndicator, daysSinceDekadStart: 77 } }, "This reading is 77 days old. It is OLD"],
+    ["GloFAS", { glofasDischarge: { ...glofasDischarge, ageDays: 2 } }, "a date that passed 2 day(s) ago. It is OLD"],
+    ["GloFAS interim", { glofasDischarge: { ...glofasDischargeInterim, ageDays: 2 } }, "a date that passed 2 day(s) ago. It is OLD"],
+  ])("labels an old %s reading and forbids calling it recent", async (_name, extra, expected) => {
+    const prompt = await promptFor(extra);
+    expect(prompt).toContain(expected);
+    expect(prompt).toContain("MUST NOT call it recent, latest or current");
+  });
+
+  it("says a too-old reading was withheld rather than that none exists", async () => {
+    const prompt = await promptFor({
+      riverContext: { isRiverine: true, basin: "shabelle", maxStreamOrder: 6, maxDischargeCms: 180 },
+      excludedReadings: [
+        { sourceId: "chirps-rainfall", ageDays: 32 },
+        { sourceId: "glofas-discharge", ageDays: 18 },
+      ],
+    });
+    expect(prompt).toContain("The newest CHIRPS observed-rainfall reading for this woreda is 32 days old, past this system's 15-day limit");
+    expect(prompt).toContain("The newest GloFAS river discharge forecast for this woreda is 18 days old, past this system's 2-day limit");
+    expect(prompt).not.toContain("No CHIRPS observed-rainfall reading is available for this woreda");
+    expect(prompt).toContain("No FEWS NET NDVI reading is available for this woreda");
   });
 });

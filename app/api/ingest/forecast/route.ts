@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWoredaCentroids, getRegionCentroids, type OpenMeteoForecast, type ForecastSummary, type WoredaCentroid } from "@/lib/data-sources/openMeteo";
 import { fetchAllSignals } from "@/lib/data-sources/registry";
+import { readingAge, type CachedSourceId } from "@/lib/data-sources/freshness";
 import type { NormalizedSignal } from "@/lib/data-sources/types";
-import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput, type RiverContext, type GlofasDischargeInput } from "@/lib/ai/interpret";
+import { interpretHazard, type DroughtIndicatorInput, type RainfallObservedInput, type NdviObservedInput, type RiverContext, type GlofasDischargeInput, type ExcludedReading } from "@/lib/ai/interpret";
 import { anticipateHealthRisks } from "@/lib/ai/anticipate";
 import type { HazardAssessment } from "@/lib/ai/schemas";
 import type { ImpactRuleRow } from "@/lib/ai/validators";
@@ -21,8 +22,13 @@ function toProvenance(signal: NormalizedSignal) {
     periodEnd: signal.periodEnd,
     publishedAt: signal.publishedAt ?? null,
     fetchedAt: signal.fetchedAt,
+    /** Age when the assessment was made, as the AI was told it. Null for open-meteo, which is fetched live. */
+    ageDays: readingAge(signal.sourceId, signal)?.ageDays ?? null,
   };
 }
+
+/** Sources that only ever inform flood; every other cached source is drought-only (see lib/ai/interpret.ts). */
+const FLOOD_ONLY_SOURCES: ReadonlySet<string> = new Set(["glofas-discharge"]);
 
 export const maxDuration = 300;
 
@@ -80,6 +86,7 @@ async function processHazardAssessment(
   rules: ImpactRuleRow[],
   raw: OpenMeteoForecast,
   signalsUsed: NormalizedSignal[],
+  signalsExcluded: NormalizedSignal[],
   validFrom: Date,
   validTo: Date,
 ): Promise<HazardOutcome> {
@@ -102,7 +109,12 @@ async function processHazardAssessment(
       source: "ai",
       valid_from: validFrom.toISOString(),
       valid_to: validTo.toISOString(),
-      raw_data: { ...raw, sources: signalsUsed.map(toProvenance) },
+      raw_data: {
+        ...raw,
+        sources: signalsUsed.map(toProvenance),
+        // Readings withheld from the AI as too old, so the panel can say so.
+        ...(signalsExcluded.length > 0 ? { excludedSources: signalsExcluded.map(toProvenance) } : {}),
+      },
       needs_review: needsReview,
     })
     .select("id, valid_from")
@@ -218,7 +230,6 @@ async function processWoreda(
     if (icpacSignal) {
       const icpacRaw = icpacSignal.raw as { cdi_value: number };
       const now = Date.now();
-      const dekadStartMs = new Date(icpacSignal.periodStart).getTime();
       const publishedMs = icpacSignal.publishedAt ? new Date(icpacSignal.publishedAt).getTime() : null;
       droughtIndicator = {
         cdiValue: icpacRaw.cdi_value,
@@ -226,7 +237,7 @@ async function processWoreda(
         dekadStart: icpacSignal.periodStart,
         dekadEnd: icpacSignal.periodEnd,
         publishedAt: icpacSignal.publishedAt ?? null,
-        daysSinceDekadStart: Math.round((now - dekadStartMs) / (24 * 60 * 60 * 1000)),
+        daysSinceDekadStart: readingAge("icpac-cdi", icpacSignal)!.ageDays,
         daysSincePublished: publishedMs !== null ? Math.round((now - publishedMs) / (24 * 60 * 60 * 1000)) : null,
       };
     }
@@ -246,6 +257,7 @@ async function processWoreda(
         periodStart: chirpsSignal.periodStart,
         periodEnd: chirpsSignal.periodEnd,
         publishedAt: chirpsSignal.publishedAt ?? null,
+        ageDays: readingAge("chirps-rainfall", chirpsSignal)!.ageDays,
       };
     }
 
@@ -265,6 +277,7 @@ async function processWoreda(
         periodStart: ndviSignal.periodStart,
         periodEnd: ndviSignal.periodEnd,
         status: ndviValueRecord.status,
+        ageDays: readingAge("ndvi-eviirs", ndviSignal)!.ageDays,
       };
     }
 
@@ -306,8 +319,15 @@ async function processWoreda(
         forecastIssuedAt: glofasValue.forecastIssuedAt,
         validDate: glofasSignal.periodStart,
         leadtimeHours: glofasValue.leadtimeHours,
+        ageDays: readingAge("glofas-discharge", glofasSignal)!.ageDays,
       };
     }
+
+    const expiredSignals = sourceOutcomes.flatMap((o) => (o.status === "ok" ? o.expired : []));
+    const excludedReadings: ExcludedReading[] = expiredSignals.map((s) => ({
+      sourceId: s.sourceId as CachedSourceId,
+      ageDays: readingAge(s.sourceId, s)!.ageDays,
+    }));
 
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,
@@ -318,6 +338,7 @@ async function processWoreda(
       ndviObserved,
       riverContext,
       glofasDischarge,
+      excludedReadings,
     });
 
     if (interpretation.status === "escalated") {
@@ -342,10 +363,18 @@ async function processWoreda(
 
     const outcomes = await Promise.all(
       [
-        { assessment: interpretation.assessments.drought, signalsUsed: droughtSignalsUsed },
-        { assessment: interpretation.assessments.flood, signalsUsed: floodSignalsUsed },
-      ].map(({ assessment, signalsUsed }) =>
-        processHazardAssessment(supabase, woreda, assessment, rules, raw, signalsUsed, validFrom, validTo),
+        {
+          assessment: interpretation.assessments.drought,
+          signalsUsed: droughtSignalsUsed,
+          signalsExcluded: expiredSignals.filter((s) => !FLOOD_ONLY_SOURCES.has(s.sourceId)),
+        },
+        {
+          assessment: interpretation.assessments.flood,
+          signalsUsed: floodSignalsUsed,
+          signalsExcluded: expiredSignals.filter((s) => FLOOD_ONLY_SOURCES.has(s.sourceId)),
+        },
+      ].map(({ assessment, signalsUsed, signalsExcluded }) =>
+        processHazardAssessment(supabase, woreda, assessment, rules, raw, signalsUsed, signalsExcluded, validFrom, validTo),
       ),
     );
 

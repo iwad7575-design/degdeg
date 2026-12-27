@@ -1,6 +1,7 @@
 import { LandingPage } from "@/components/landing/LandingPage";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { retryOnce } from "@/lib/supabase/retryOnce";
 import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
 import type { CountryIso3, WoredaProperties } from "@/components/dashboard/HazardMap";
 import type { CountryCoverage } from "@/components/landing/LandingPage";
@@ -35,6 +36,7 @@ type LatestHazardRow = {
   region_id: string;
   hazard: HazardType;
   level: HazardLevel;
+  created_at: string;
 };
 
 type PreviewFeatureCollection = GeoJSON.FeatureCollection<
@@ -50,6 +52,7 @@ export default async function HomePage() {
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
   let previewMapData: PreviewFeatureCollection | null = null;
+  let previewLoadFailed = false;
   let coverage: CountryCoverage[] = [];
   let updatedHoursAgo: number | null = null;
   let hasPublishedOutlook = false;
@@ -81,18 +84,20 @@ export default async function HomePage() {
       // on the "All" view, so it has to actually hold the pilot districts,
       // and the coverage cards below are counted from this same read rather
       // than from any hardcoded figure.
-      const [{ data: regions }, { data: hazardStates }, { data: latest }] = await Promise.all([
-        supabase
-          .from("regions_geojson")
-          .select("id, name_so, name_en, country_iso3, rules_status, geom")
-          .in("level", LEAF_LEVELS),
-        supabase.from("latest_hazard_states").select("region_id, hazard, level"),
-        supabase
-          .from("latest_hazard_states")
-          .select("created_at")
-          .order("created_at", { ascending: false })
-          .limit(1),
+      const [{ data: regions, error: regionsError }, { data: hazardStates, error: hazardError }] = await Promise.all([
+        retryOnce("landing regions", (signal) =>
+          supabase
+            .from("regions_geojson")
+            .select("id, name_so, name_en, country_iso3, rules_status, geom")
+            .in("level", LEAF_LEVELS)
+            .abortSignal(signal),
+        ),
+        retryOnce("landing hazard levels", (signal) =>
+          supabase.from("latest_hazard_states").select("region_id, hazard, level, created_at").abortSignal(signal),
+        ),
       ]);
+      previewLoadFailed = Boolean(regionsError || hazardError);
+      const hazardRows = (hazardStates ?? []) as LatestHazardRow[];
 
       const regionRows = (regions ?? []) as RegionGeoJsonRow[];
 
@@ -127,7 +132,7 @@ export default async function HomePage() {
           return b.districtCount - a.districtCount;
         });
 
-      const latestCreatedAt = (latest as { created_at: string }[] | null)?.[0]?.created_at;
+      const latestCreatedAt = hazardRows.reduce((max, r) => (r.created_at > max ? r.created_at : max), "");
       if (latestCreatedAt) {
         updatedHoursAgo = Math.max(
           0,
@@ -136,7 +141,7 @@ export default async function HomePage() {
       }
 
       const hazardLevelsByRegion = new Map<string, Partial<Record<HazardType, HazardLevel>>>();
-      for (const row of (hazardStates ?? []) as LatestHazardRow[]) {
+      for (const row of hazardRows) {
         const existing = hazardLevelsByRegion.get(row.region_id) ?? {};
         existing[row.hazard] = row.level;
         hazardLevelsByRegion.set(row.region_id, existing);
@@ -199,7 +204,8 @@ export default async function HomePage() {
           };
         });
 
-      if (features.length > 0) {
+      // A preview with no levels would paint every district as having no hazard.
+      if (features.length > 0 && !previewLoadFailed) {
         previewMapData = { type: "FeatureCollection", features };
       }
     })(),
@@ -209,6 +215,7 @@ export default async function HomePage() {
     <LandingPage
       user={user}
       previewMapData={previewMapData}
+      previewLoadFailed={previewLoadFailed}
       coverage={coverage}
       updatedHoursAgo={updatedHoursAgo}
       hasPublishedOutlook={hasPublishedOutlook}

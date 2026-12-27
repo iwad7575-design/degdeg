@@ -237,7 +237,7 @@ export function buildLineWidthExpression(layer: MapLayerId): ExpressionSpecifica
  * region -- at the same opacity as everyone else; only the hazard-level
  * colors are ever ambiguous with "pending," so only those get dimmed.
  */
-export function buildFillOpacityExpression(layer: MapLayerId): ExpressionSpecification {
+export function buildFillOpacityExpression(layer: MapLayerId, hazardLevelsMissing = false): ExpressionSpecification {
   const hoverCase: ExpressionSpecification = [
     "case",
     ["boolean", ["feature-state", "hover"], false],
@@ -249,10 +249,10 @@ export function buildFillOpacityExpression(layer: MapLayerId): ExpressionSpecifi
     "case",
     ["==", ["get", "rulesStatus"], "pending_codesign"],
     PENDING_FILL_OPACITY,
-    ["boolean", ["feature-state", "hover"], false],
-    0.8,
-    0.65,
-  ] as ExpressionSpecification;
+    // Levels failed to load: leave districts unfilled. The gray for "none"
+    // would claim we looked and found nothing.
+    ...(hazardLevelsMissing ? [0] : [["boolean", ["feature-state", "hover"], false], 0.8, 0.65]),
+  ] as unknown as ExpressionSpecification;
 }
 
 // ---------------------------------------------------------------------------

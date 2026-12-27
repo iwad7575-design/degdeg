@@ -26,6 +26,8 @@ import {
   type MapLayerId,
 } from "@/lib/map-layers";
 import type { SelectedRegion } from "./RegionPanel";
+import { StaleBadge } from "./StaleBadge";
+import { layerReadingAge } from "./layerReadingAge";
 
 // maplibre-gl locates its own GeoJSON-parsing worker script via
 // `import.meta.url` at runtime. When bundled by Next.js's Vercel build, that
@@ -232,6 +234,7 @@ export function HazardMap({
   interactive = true,
   activeLayer = "risk",
   country = "all",
+  hazardLevelsMissing = false,
 }: {
   data: WoredaFeatureCollection;
   onSelectRegion?: (region: SelectedRegion) => void;
@@ -248,6 +251,8 @@ export function HazardMap({
   activeLayer?: MapLayerId;
   /** Country selector's current value (CountrySelector). Defaults to "all" -- every loaded region, no filter. Filters the existing MapLibre source/layers client-side and refits bounds; never re-fetches `data` (see the country-switch effect below). */
   country?: CountryFilter;
+  /** Hazard levels failed to load. Districts are outlined but not filled on the hazard layers, so none looks like "no hazard". */
+  hazardLevelsMissing?: boolean;
 }) {
   const { lang, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -329,7 +334,7 @@ export function HazardMap({
         filter: woredaLayerFilter(countryRef.current),
         paint: {
           "fill-color": buildFillColorExpression(initialLayer),
-          "fill-opacity": buildFillOpacityExpression(initialLayer),
+          "fill-opacity": buildFillOpacityExpression(initialLayer, hazardLevelsMissing),
         },
       });
 
@@ -381,7 +386,7 @@ export function HazardMap({
         filter: PENDING_ONLY,
         paint: {
           "fill-color": buildFillColorExpression(initialLayer),
-          "fill-opacity": buildFillOpacityExpression(initialLayer),
+          "fill-opacity": buildFillOpacityExpression(initialLayer, hazardLevelsMissing),
         },
       });
 
@@ -526,6 +531,12 @@ export function HazardMap({
           isRiverine: props.isRiverine,
           glofasDischargeCms: props.glofasDischargeCms,
           glofasRatio: props.glofasRatio,
+          chirpsPeriodStart: props.chirpsPeriodStart,
+          chirpsPeriodEnd: props.chirpsPeriodEnd,
+          ndviPeriodStart: props.ndviPeriodStart,
+          ndviPeriodEnd: props.ndviPeriodEnd,
+          cdiDekadStart: props.cdiDekadStart,
+          glofasValidDate: props.glofasValidDate,
         });
       };
 
@@ -568,7 +579,7 @@ export function HazardMap({
     // alike on the measurement layers.
     for (const layerId of INTERACTIVE_FILL_LAYERS) {
       map.setPaintProperty(layerId, "fill-color", buildFillColorExpression(activeLayer));
-      map.setPaintProperty(layerId, "fill-opacity", buildFillOpacityExpression(activeLayer));
+      map.setPaintProperty(layerId, "fill-opacity", buildFillOpacityExpression(activeLayer, hazardLevelsMissing));
     }
 
     // The slate stroke and the hatch are the "pending, no hazard level"
@@ -584,7 +595,7 @@ export function HazardMap({
       "visibility",
       isRuleDrivenLayer(activeLayer) ? "visible" : "none",
     );
-  }, [activeLayer]);
+  }, [activeLayer, hazardLevelsMissing]);
 
   // Country selector: filters the already-loaded source/layers in place
   // (setFilter, no re-fetch -- see countryFilterExpr above) and refits
@@ -624,7 +635,7 @@ export function HazardMap({
               </span>
             )}
           </p>
-          <HoverBody props={hover.props} activeLayer={activeLayer} />
+          <HoverBody props={hover.props} activeLayer={activeLayer} hazardLevelsMissing={hazardLevelsMissing} />
         </div>
       )}
     </div>
@@ -638,7 +649,15 @@ export function HazardMap({
  * say about THIS woreda, as of when" -- never just repeats the hazard
  * levels regardless of which layer is on screen.
  */
-function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLayer: MapLayerId }) {
+function HoverBody({
+  props,
+  activeLayer,
+  hazardLevelsMissing,
+}: {
+  props: WoredaProperties;
+  activeLayer: MapLayerId;
+  hazardLevelsMissing: boolean;
+}) {
   const { t } = useLanguage();
 
   // Checked before the hazard-level rows below, which would otherwise print
@@ -665,6 +684,7 @@ function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLaye
   }
 
   if (activeLayer === "risk" || activeLayer === "drought" || activeLayer === "flood") {
+    if (hazardLevelsMissing) return <p className="text-muted-foreground">{t.map.loadErrorTitle}</p>;
     return (
       <>
         <HoverLevelRow label={t.hazard.drought} level={props.droughtLevel} noneLabel={t.level.none} />
@@ -677,10 +697,13 @@ function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLaye
     const status = formatSignedPercent(props.chirpsAnomalyPct);
     if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
     return (
-      <p>
-        {status.text}
-        {t.mapLayers.unitsShort.rainfallAnomaly}
-      </p>
+      <>
+        <p>
+          {status.text}
+          {t.mapLayers.unitsShort.rainfallAnomaly}
+        </p>
+        <LayerStaleBadge layer={activeLayer} props={props} />
+      </>
     );
   }
 
@@ -691,10 +714,13 @@ function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLaye
     }
     if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
     return (
-      <p>
-        {status.text}
-        {t.mapLayers.unitsShort.ndvi}
-      </p>
+      <>
+        <p>
+          {status.text}
+          {t.mapLayers.unitsShort.ndvi}
+        </p>
+        <LayerStaleBadge layer={activeLayer} props={props} />
+      </>
     );
   }
 
@@ -705,9 +731,12 @@ function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLaye
     }
     if (status.kind !== "value") return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
     return (
-      <p>
-        {t.mapLayers.cdiClassLabels[status.cdiClass]} ({status.text})
-      </p>
+      <>
+        <p>
+          {t.mapLayers.cdiClassLabels[status.cdiClass]} ({status.text})
+        </p>
+        <LayerStaleBadge layer={activeLayer} props={props} />
+      </>
     );
   }
 
@@ -719,7 +748,17 @@ function HoverBody({ props, activeLayer }: { props: WoredaProperties; activeLaye
   if (status.kind === "no_data") {
     return <p className="text-muted-foreground">{t.mapLayers.noUsableData}</p>;
   }
-  return <p>{status.text}</p>;
+  return (
+    <>
+      <p>{status.text}</p>
+      <LayerStaleBadge layer={activeLayer} props={props} />
+    </>
+  );
+}
+
+function LayerStaleBadge({ layer, props }: { layer: MapLayerId; props: WoredaProperties }) {
+  const reading = layerReadingAge(layer, props);
+  return reading && <StaleBadge {...reading} />;
 }
 
 function HoverLevelRow({
