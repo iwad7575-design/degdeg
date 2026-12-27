@@ -832,8 +832,9 @@ const so: Dictionary = {
     prepareIntro: "Tallaabooyin diyaargarow oo loogu talagalay heerka “Digniin” (jaalle). Ma aha saadaal cudur.",
     prepareHeldNote: "Waxay ku salaysan yihiin heerkii ugu dambeeyay ee la daabacay. Waxaa jirta qiimayn ka cusub oo aan halkan lagu muujin.",
     prepareReviewedTemplate: "Waxaa dib u eegay {name}, {date}", // TODO(so): translator review
-    prepareBureauPendingTemplate: "v{version} — waxay sugaysaa dib-u-eegista Xafiiska Caafimaadka Deegaanka", // TODO(so): translator review
-    prepareBureauReviewedTemplate: "v{version} — waxaa dib u eegay Xafiiska Caafimaadka Deegaanka, {date}", // TODO(so): translator review
+    // English on purpose until the health bureau's Somali name is confirmed.
+    prepareBureauPendingTemplate: "v{version} — pending Regional Health Bureau review",
+    prepareBureauReviewedTemplate: "v{version} — reviewed by the Regional Health Bureau, {date}",
     windowLabel: "Muddo la filayo",
     // TODO(so): translator review -- new strings.
     assumedTemplate: "Waa la malaynayaa, lama hubin: {conditions}",

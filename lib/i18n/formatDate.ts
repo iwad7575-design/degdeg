@@ -19,6 +19,21 @@ export function formatLongDate(isoDate: string, lang: Language): string {
   }).format(new Date(isoDate));
 }
 
+// Written out because browsers can't be relied on for Somali: Chrome prints the
+// month in English, Node in another spelling.
+// TODO(so): translator review
+const SOMALI_MONTHS = [
+  "Janaayo", "Febraayo", "Maarso", "Abriil", "Maajo", "Juun",
+  "Luulyo", "Agoosto", "Sebtembar", "Oktoobar", "Nofembar", "Disembar",
+];
+
+/** A plain date column, with Somali as "27 Disembar 2026". */
+export function formatReviewDate(isoDate: string, lang: Language): string {
+  if (lang !== "so") return formatLongDate(isoDate, lang);
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return `${day} ${SOMALI_MONTHS[month - 1]} ${year}`;
+}
+
 /**
  * Precise date+time ("Aug 19, 7:21 AM UTC"), for a `timestamptz` reading
  * (e.g. a fetch/generation instant) where the exact time matters, unlike
