@@ -75,6 +75,12 @@ export const GROUNDING_METHOD_CHANGES: GroundingMethodChange[] = [
     description:
       "River forecasts switched from GloFAS version 4 to version 5. Version 5 gives much lower discharge on the large rivers and higher discharge on several small ones, so a change in river level or flood level across this date may come from the new model rather than from the river.",
   },
+  {
+    date: "2026-12-27",
+    sourceId: "review-every-warning",
+    description:
+      "Every warning and emergency now waits for human review before it is published. Before 27 December 2026 only the ones with low AI confidence did. A district with a warning still waiting is missing from the published levels, so fewer warnings after this date does not mean conditions improved.",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

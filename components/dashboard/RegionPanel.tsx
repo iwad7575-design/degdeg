@@ -19,6 +19,7 @@ import {
   LEVEL_SEVERITY,
   type HazardLevel,
   type HazardType,
+  type HeldStatus,
 } from "@/lib/hazard-levels";
 import {
   formatCdiReading,
@@ -44,6 +45,7 @@ import { Sparkline } from "./Sparkline";
 import { readingAge, type ReadingAge } from "@/lib/data-sources/freshness";
 import { retryOnce } from "@/lib/supabase/retryOnce";
 import { StaleBadge } from "./StaleBadge";
+import { HeldUpdate } from "./HeldUpdate";
 import { HazardLoadError } from "./HazardLoadError";
 import { layerReadingAge, type ReadingPeriods } from "./layerReadingAge";
 
@@ -56,6 +58,8 @@ export type SelectedRegion = {
   countryIso3: string;
   /** 'pending_codesign' swaps the current-levels/AI-reasoning/health-impact sections below for a neutral note + raw data layers -- see regions.rules_status. */
   rulesStatus: "operational" | "pending_codesign";
+  /** Per hazard: why the newest assessment is not the one shown here, or null when it is. */
+  held: Record<HazardType, HeldStatus | null>;
   /** Raw layer values, already computed server-side (app/dashboard/page.tsx) and carried on the clicked map feature -- only rendered for a pending_codesign region (see the "Data layers" section below); an operational region's own hazard_states-derived AI reasoning already cites these. */
   chirpsAnomalyPct: number | null;
   ndviPctOfMean: number | null;
@@ -153,7 +157,7 @@ function windowsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: stri
 }
 
 /**
- * Defense-in-depth display-layer merge: latest_health_risks already scopes
+ * Defense-in-depth display-layer merge: latest_published_health_risks already scopes
  * out stale rows from superseded hazard assessments (the main source of
  * duplicate cards), but two rows from the SAME assessment could still
  * describe the same real-world outcome with different wording (e.g. one
@@ -281,14 +285,14 @@ export function RegionPanel({
     Promise.all([
       retryOnce("panel hazard levels", (signal) =>
         supabase
-          .from("latest_hazard_states")
+          .from("latest_published_hazard_states")
           .select("id, hazard, level, confidence, reasoning, source, valid_from, raw_data")
           .eq("region_id", region.id)
           .abortSignal(signal),
       ),
       retryOnce("panel health risks", (signal) =>
         supabase
-          .from("latest_health_risks")
+          .from("latest_published_health_risks")
           .select("id, disease, risk_level, window_start, window_end, rationale, cited_rule_codes")
           .eq("region_id", region.id)
           .abortSignal(signal),
@@ -332,6 +336,7 @@ export function RegionPanel({
     : t.panel.titleFallback;
   const hasReasoning = hazardStates.some((h) => h.confidence || h.reasoning);
   const isPendingCodesign = region?.rulesStatus === "pending_codesign";
+  const isHeld = Boolean(region?.held.drought || region?.held.flood);
   const hazardsUnknown = loadFailed && !loading && !isPendingCodesign;
 
   return (
@@ -389,7 +394,7 @@ export function RegionPanel({
                       ? t.panel.floodLimitedDataQualifier
                       : t.panel.lowConfidenceQualifier;
                   return (
-                    <div key={hazardType} className="flex items-center gap-1.5">
+                    <div key={hazardType} className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="secondary" className={`gap-1 py-1 ${LEVEL_BADGE_CLASSES[level]}`}>
                         <Icon className="h-3 w-3 shrink-0" aria-hidden />
                         {t.hazard[hazardType]}: {t.level[level]}
@@ -406,6 +411,9 @@ export function RegionPanel({
                           <CircleAlert className="h-3 w-3 shrink-0" aria-hidden />
                           {qualifier}
                         </span>
+                      )}
+                      {region && (
+                        <HeldUpdate status={region.held[hazardType]} publishedFrom={state?.valid_from ?? null} />
                       )}
                     </div>
                   );
@@ -446,6 +454,7 @@ export function RegionPanel({
                   <div key={h.id} className="flex flex-col gap-0.5">
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       <span className="font-medium text-foreground/80">{t.hazard[h.hazard]}</span>
+                      {region?.held[h.hazard] ? ` · ${formatLongDate(h.valid_from, lang)}` : ""}
                       {h.confidence ? ` · ${t.panel.confidence}: ${h.confidence}` : ""}
                       {h.reasoning ? ` — ${h.reasoning}` : ""}
                     </p>
@@ -653,6 +662,9 @@ export function RegionPanel({
             <h3 className="mb-2 text-sm font-medium text-muted-foreground">
               {t.panel.healthImpactsTitle}
             </h3>
+            {isHeld && !loading && healthRisks.length > 0 && (
+              <p className="mb-2 text-xs text-muted-foreground">{t.heldUpdate.healthImpactsNote}</p>
+            )}
             {loading ? (
               <div className="flex flex-col gap-2">
                 <Skeleton className="h-20 w-full" />

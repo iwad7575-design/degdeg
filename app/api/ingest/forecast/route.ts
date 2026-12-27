@@ -124,6 +124,16 @@ async function processHazardAssessment(
     return { ok: false, step: "hazard_state", error: `${assessment.hazard}: ${hazardError?.message ?? "no row returned"}` };
   }
 
+  // This assessment replaces whatever was still waiting for the same woreda and
+  // hazard. A failure here only leaves old items in the queue, and the next run
+  // closes them, so it must not fail the woreda.
+  const { error: supersedeError } = await supabase.rpc("supersede_earlier_reviews", {
+    p_hazard_state_id: hazardState.id,
+  });
+  if (supersedeError) {
+    console.error(`supersede_earlier_reviews failed for ${woreda.name_en} ${assessment.hazard}`, supersedeError.message);
+  }
+
   const relevantRules = rules.filter(
     (rule) => rule.hazard === assessment.hazard || rule.hazard === "any",
   );
@@ -329,6 +339,7 @@ async function processWoreda(
       ageDays: readingAge(s.sourceId, s)!.ageDays,
     }));
 
+    const interpretStartedAt = new Date().toISOString();
     const interpretation = await interpretHazard({
       regionId: woreda.region_id,
       regionName: woreda.name_en,
@@ -342,6 +353,18 @@ async function processWoreda(
     });
 
     if (interpretation.status === "escalated") {
+      // Today's failure replaces earlier failures in the queue. It replaces no
+      // assessment, so a warning still waiting for review stays there.
+      const { error: supersedeError } = await supabase
+        .from("review_queue")
+        .update({ status: "dismissed", resolution_reason: "superseded", resolved_at: new Date().toISOString() })
+        .eq("region_id", woreda.region_id)
+        .eq("stage", "interpret")
+        .eq("status", "pending")
+        .lt("created_at", interpretStartedAt);
+      if (supersedeError) {
+        console.error(`could not supersede earlier failures for ${woreda.name_en}`, supersedeError.message);
+      }
       return { region_id: woreda.region_id, status: "escalated_interpret" };
     }
 

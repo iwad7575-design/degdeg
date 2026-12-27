@@ -5,6 +5,7 @@ import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels
 import type { CdiClass } from "@/lib/map-layers";
 import { readingAge } from "@/lib/data-sources/freshness";
 import { retryOnce } from "@/lib/supabase/retryOnce";
+import { getHeldAssessments } from "@/lib/heldAssessments";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotConfigured } from "@/components/NotConfigured";
 import type { WoredaProperties, CountryIso3 } from "@/components/dashboard/HazardMap";
@@ -43,6 +44,7 @@ type LatestHazardRow = {
   region_id: string;
   hazard: HazardType;
   level: HazardLevel;
+  valid_from: string;
   created_at: string;
 };
 
@@ -111,6 +113,7 @@ export default async function DashboardPage() {
     { data: cdi },
     { data: glofas },
     { data: sourceCoverage },
+    held,
   ] = await Promise.all([
     // level is the ETH-only 'woreda' tier plus the multi-country demo
     // layer's generic 'admin1'/'admin2' leaf tiers (Kenya/Uganda/South
@@ -128,7 +131,10 @@ export default async function DashboardPage() {
     // created_at comes with the same rows. Asking for the newest one in a
     // second query doubled the load on the slowest read of the page.
     retryOnce("dashboard hazard levels", (signal) =>
-      supabase.from("latest_hazard_states").select("region_id, hazard, level, created_at").abortSignal(signal),
+      supabase
+        .from("latest_published_hazard_states")
+        .select("region_id, hazard, level, valid_from, created_at")
+        .abortSignal(signal),
     ),
     // review_queue_admin_only means non-admins (including anonymous) get 0
     // here via RLS, not an error -- the nav badge is admin-only anyway.
@@ -164,6 +170,7 @@ export default async function DashboardPage() {
       .select("region_id, source_id, status")
       .eq("status", "source_not_available")
       .in("source_id", ["icpac-cdi", "ndvi-eviirs"]),
+    getHeldAssessments(),
   ]);
 
   const zoneById = new Map(((zones ?? []) as ZoneRow[]).map((z) => [z.id, z]));
@@ -178,11 +185,11 @@ export default async function DashboardPage() {
   const hazardRows = (hazardStates ?? []) as LatestHazardRow[];
   const latestCreatedAt = maxBy(hazardRows, (r) => r.created_at, (r) => r.created_at);
 
-  const hazardLevelsByRegion = new Map<string, Partial<Record<HazardType, HazardLevel>>>();
+  const hazardsByRegion = new Map<string, Partial<Record<HazardType, LatestHazardRow>>>();
   for (const row of hazardRows) {
-    const existing = hazardLevelsByRegion.get(row.region_id) ?? {};
-    existing[row.hazard] = row.level;
-    hazardLevelsByRegion.set(row.region_id, existing);
+    const existing = hazardsByRegion.get(row.region_id) ?? {};
+    existing[row.hazard] = row;
+    hazardsByRegion.set(row.region_id, existing);
   }
 
   const chirpsByRegion = latestByRegion((chirps ?? []) as ChirpsRow[]);
@@ -225,7 +232,7 @@ export default async function DashboardPage() {
   >[] = ((regions ?? []) as RegionGeoJsonRow[])
     .filter((region) => region.geom !== null)
     .map((region, index) => {
-      const byHazard = hazardLevelsByRegion.get(region.id) ?? {};
+      const byHazard = hazardsByRegion.get(region.id) ?? {};
       const zone = region.parent_id ? zoneById.get(region.parent_id) : undefined;
       const riverInfo = riverineById.get(region.id);
       const isRiverine = riverInfo?.is_riverine ?? false;
@@ -273,9 +280,13 @@ export default async function DashboardPage() {
           countryIso3: region.country_iso3,
           rulesStatus: region.rules_status,
           cdiCoverage: cdiCoverageByRegion.get(region.id) ?? null,
-          level: maxLevel(Object.values(byHazard)),
-          droughtLevel: byHazard.drought ?? null,
-          floodLevel: byHazard.flood ?? null,
+          level: maxLevel(Object.values(byHazard).map((row) => row.level)),
+          droughtLevel: byHazard.drought?.level ?? null,
+          floodLevel: byHazard.flood?.level ?? null,
+          droughtPublishedFrom: byHazard.drought?.valid_from ?? null,
+          floodPublishedFrom: byHazard.flood?.valid_from ?? null,
+          droughtHeld: held.statusOf(region.id, "drought"),
+          floodHeld: held.statusOf(region.id, "flood"),
           isRiverine,
           chirpsAnomalyPct: chirpsRow?.rainfall_anomaly_pct ?? null,
           chirpsPeriodStart: chirpsRow?.period_start ?? null,
@@ -308,7 +319,7 @@ export default async function DashboardPage() {
       lastUpdated={latestCreatedAt}
       reviewQueuePendingCount={reviewQueuePendingCount ?? 0}
       vintages={vintages}
-      hazardLoadFailed={Boolean(regionsError || hazardError)}
+      hazardLoadFailed={Boolean(regionsError || hazardError || held.failed)}
     />
   );
 }

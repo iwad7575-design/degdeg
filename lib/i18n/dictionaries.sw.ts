@@ -63,6 +63,12 @@ export const swOverrides: DeepPartial<Dictionary> = {
     staleForecastTemplate: "Utabiri wa zamani (siku tangu tarehe yake: {days})",
     expiredForecastTemplate: "Utabiri uliopitwa na wakati (siku tangu tarehe yake: {days}), hautumiki kwenye tathmini",
   },
+  heldUpdate: {
+    pending: "Sasisho linasubiri mapitio",
+    rejected: "Sasisho la hivi karibuni halikuidhinishwa",
+    lastPublishedTemplate: "Kiwango cha mwisho kilichochapishwa: {date}",
+    healthImpactsNote: "Zinatokana na tathmini ya mwisho iliyochapishwa. Kuna tathmini mpya zaidi ambayo haijaonyeshwa hapa.",
+  },
   mapLayers: {
     controlLabel: "Tabaka la Ramani",
     layerNames: {

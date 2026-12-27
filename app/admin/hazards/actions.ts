@@ -136,18 +136,23 @@ export async function reviewHazardStates(
     confirmed_at: new Date().toISOString(),
   };
 
-  const { error: hazardError } = await supabase
+  // Only rows still waiting: the daily run may have superseded one while this
+  // page was open, and confirming that would publish an outdated assessment.
+  const { data: decided, error: hazardError } = await supabase
     .from("hazard_states")
     .update(decisionFields)
-    .in("id", ids);
+    .in("id", ids)
+    .is("review_decision", null)
+    .select("id");
   if (hazardError) {
     return { status: "error", message: hazardError.message };
   }
+  const decidedIds = (decided ?? []).map((row) => row.id as string);
 
   let cascadeQuery = supabase
     .from("health_risks")
     .update(decisionFields)
-    .in("derived_from_hazard_id", ids);
+    .in("derived_from_hazard_id", decidedIds);
   if (decision === "confirmed") {
     cascadeQuery = cascadeQuery.neq("risk_level", "emergency");
   }
@@ -159,5 +164,11 @@ export async function reviewHazardStates(
   revalidatePath("/dashboard");
   revalidatePath("/admin/hazards");
 
+  if (decidedIds.length < ids.length) {
+    return {
+      status: "error",
+      message: `${ids.length - decidedIds.length} of ${ids.length} not changed: already decided, or replaced by a newer assessment. Reload the page.`,
+    };
+  }
   return { status: "success" };
 }

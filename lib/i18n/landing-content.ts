@@ -23,6 +23,8 @@ export type LandingContent = {
   mapPreviewFallback: string;
   /** aria-label for the full-preview-area link -- the map itself conveys no text to screen readers. */
   mapPreviewAriaLabel: string;
+  /** Over the map preview, which has no hover: "{n}" districts show an older level because a newer one is held. */
+  mapPreviewHeldTemplate: string;
   stats: {
     /** "{n}" -> distinct countries in `regions`. Computed in app/page.tsx, never hardcoded. */
     countriesTemplate: string;
@@ -118,6 +120,8 @@ const so: LandingContent = {
   mapPreviewFallback: "Khariidadda toos ah ee guudmarka",
   // TODO(so): translator review -- scope widened from Gobolka Soomaalida.
   mapPreviewAriaLabel: "Daawo guudmarka toos ah ee caafimaadka-cimilada ee afarta dal",
+  // TODO(so): translator review -- new string.
+  mapPreviewHeldTemplate: "Degmooyinka cusboonaysiintoodu sugayso dib-u-eegis: {n}",
   stats: {
     // TODO(so): translator review -- new strings, replacing the woreda-only count.
     countriesTemplate: "{n} dal",
@@ -282,6 +286,7 @@ const en: LandingContent = {
   mapPreviewCta: "View live dashboard →",
   mapPreviewFallback: "Live dashboard preview",
   mapPreviewAriaLabel: "View the live climate-health dashboard for all four countries",
+  mapPreviewHeldTemplate: "Districts with an update awaiting review: {n}",
   stats: {
     countriesTemplate: "{n} countries",
     districtsTemplate: "{n} districts monitored",

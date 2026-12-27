@@ -2,6 +2,7 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { retryOnce } from "@/lib/supabase/retryOnce";
+import { getHeldAssessments } from "@/lib/heldAssessments";
 import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels";
 import type { CountryIso3, WoredaProperties } from "@/components/dashboard/HazardMap";
 import type { CountryCoverage } from "@/components/landing/LandingPage";
@@ -53,6 +54,7 @@ export default async function HomePage() {
 
   let previewMapData: PreviewFeatureCollection | null = null;
   let previewLoadFailed = false;
+  let previewHeldCount = 0;
   let coverage: CountryCoverage[] = [];
   let updatedHoursAgo: number | null = null;
   let hasPublishedOutlook = false;
@@ -84,7 +86,7 @@ export default async function HomePage() {
       // on the "All" view, so it has to actually hold the pilot districts,
       // and the coverage cards below are counted from this same read rather
       // than from any hardcoded figure.
-      const [{ data: regions, error: regionsError }, { data: hazardStates, error: hazardError }] = await Promise.all([
+      const [{ data: regions, error: regionsError }, { data: hazardStates, error: hazardError }, held] = await Promise.all([
         retryOnce("landing regions", (signal) =>
           supabase
             .from("regions_geojson")
@@ -93,10 +95,14 @@ export default async function HomePage() {
             .abortSignal(signal),
         ),
         retryOnce("landing hazard levels", (signal) =>
-          supabase.from("latest_hazard_states").select("region_id, hazard, level, created_at").abortSignal(signal),
+          supabase
+            .from("latest_published_hazard_states")
+            .select("region_id, hazard, level, created_at")
+            .abortSignal(signal),
         ),
+        getHeldAssessments(),
       ]);
-      previewLoadFailed = Boolean(regionsError || hazardError);
+      previewLoadFailed = Boolean(regionsError || hazardError || held.failed);
       const hazardRows = (hazardStates ?? []) as LatestHazardRow[];
 
       const regionRows = (regions ?? []) as RegionGeoJsonRow[];
@@ -131,6 +137,10 @@ export default async function HomePage() {
           if (a.rulesStatus !== b.rulesStatus) return a.rulesStatus === "operational" ? -1 : 1;
           return b.districtCount - a.districtCount;
         });
+
+      previewHeldCount = regionRows.filter(
+        (r) => held.statusOf(r.id, "drought") === "pending" || held.statusOf(r.id, "flood") === "pending",
+      ).length;
 
       const latestCreatedAt = hazardRows.reduce((max, r) => (r.created_at > max ? r.created_at : max), "");
       if (latestCreatedAt) {
@@ -180,6 +190,12 @@ export default async function HomePage() {
               level: maxLevel(Object.values(byHazard)),
               droughtLevel: byHazard.drought ?? null,
               floodLevel: byHazard.flood ?? null,
+              // Only the hover and the panel show these, and the preview has
+              // neither: it shows previewHeldCount instead.
+              droughtPublishedFrom: null,
+              floodPublishedFrom: null,
+              droughtHeld: null,
+              floodHeld: null,
               // This preview always renders the "risk" layer only (fixed,
               // non-interactive, no LayerControl) -- the EO layer fields
               // below are never actually read, so they're filled with
@@ -216,6 +232,7 @@ export default async function HomePage() {
       user={user}
       previewMapData={previewMapData}
       previewLoadFailed={previewLoadFailed}
+      previewHeldCount={previewHeldCount}
       coverage={coverage}
       updatedHoursAgo={updatedHoursAgo}
       hasPublishedOutlook={hasPublishedOutlook}

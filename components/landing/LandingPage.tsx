@@ -80,6 +80,7 @@ function LandingContent({
   user,
   previewMapData,
   previewLoadFailed,
+  previewHeldCount,
   coverage,
   updatedHoursAgo,
   hasPublishedOutlook,
@@ -87,6 +88,7 @@ function LandingContent({
   user: CurrentUser | null;
   previewMapData: PreviewFeatureCollection | null;
   previewLoadFailed: boolean;
+  previewHeldCount: number;
   coverage: CountryCoverage[];
   updatedHoursAgo: number | null;
   hasPublishedOutlook: boolean;
@@ -207,6 +209,12 @@ function LandingContent({
                   </div>
                 )}
               </div>
+
+              {previewMapData && previewHeldCount > 0 && (
+                <p className="pointer-events-none absolute top-3 left-3 rounded-md border border-amber-600/40 bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-200">
+                  {resolveTemplate(c.mapPreviewHeldTemplate, previewHeldCount)}
+                </p>
+              )}
 
               {/* Full-area click target -- the map itself has no text, so
                   the accessible name lives entirely on this link. */}
@@ -562,6 +570,7 @@ export function LandingPage({
   user,
   previewMapData = null,
   previewLoadFailed = false,
+  previewHeldCount = 0,
   coverage = [],
   updatedHoursAgo = null,
   hasPublishedOutlook = false,
@@ -569,6 +578,7 @@ export function LandingPage({
   user: CurrentUser | null;
   previewMapData?: PreviewFeatureCollection | null;
   previewLoadFailed?: boolean;
+  previewHeldCount?: number;
   coverage?: CountryCoverage[];
   updatedHoursAgo?: number | null;
   hasPublishedOutlook?: boolean;
@@ -579,6 +589,7 @@ export function LandingPage({
         user={user}
         previewMapData={previewMapData}
         previewLoadFailed={previewLoadFailed}
+        previewHeldCount={previewHeldCount}
         coverage={coverage}
         updatedHoursAgo={updatedHoursAgo}
         hasPublishedOutlook={hasPublishedOutlook}

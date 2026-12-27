@@ -24,6 +24,7 @@ const PUBLIC_NAMESPACES = [
   "aiContentEnglishNote",
   "map",
   "freshness",
+  "heldUpdate",
   "mapLayers",
   "countrySelector",
   "hazard",

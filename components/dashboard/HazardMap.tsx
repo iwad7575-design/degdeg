@@ -11,7 +11,7 @@ import {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { LEVEL_COLORS, LEVEL_ICONS, type HazardLevel } from "@/lib/hazard-levels";
+import { LEVEL_COLORS, LEVEL_ICONS, type HazardLevel, type HeldStatus } from "@/lib/hazard-levels";
 import {
   buildFillColorExpression,
   buildFillOpacityExpression,
@@ -27,6 +27,7 @@ import {
 } from "@/lib/map-layers";
 import type { SelectedRegion } from "./RegionPanel";
 import { StaleBadge } from "./StaleBadge";
+import { HeldUpdate } from "./HeldUpdate";
 import { layerReadingAge } from "./layerReadingAge";
 
 // maplibre-gl locates its own GeoJSON-parsing worker script via
@@ -62,8 +63,14 @@ export type WoredaProperties = {
   /** Explicit "ICPAC doesn't cover this region" marker (e.g. South Africa) -- distinct from cdiValue/cdiClass simply being null (no reading yet). See public.source_coverage. */
   cdiCoverage: "source_not_available" | null;
   level: keyof typeof LEVEL_COLORS;
+  /** The last PUBLISHED levels, with the date of each. */
   droughtLevel: HazardLevel | null;
   floodLevel: HazardLevel | null;
+  droughtPublishedFrom: string | null;
+  floodPublishedFrom: string | null;
+  /** Set when a newer assessment is held, so the level above must not look current. Says why, never which level is held. */
+  droughtHeld: HeldStatus | null;
+  floodHeld: HeldStatus | null;
   /** Whether a major HydroRIVERS reach intersects this woreda -- gates the GloFAS layer's "not applicable" vs. "no usable data" distinction. */
   isRiverine: boolean;
   chirpsAnomalyPct: number | null;
@@ -474,18 +481,19 @@ export function HazardMap({
         }
 
         const props = feature.properties as WoredaProperties;
-        // Clamp so the tooltip (assume ~230x130px budget) stays inside the
+        // Clamp so the tooltip (assume a 230px wide budget) stays inside the
         // map container instead of overflowing off-screen near the edges --
         // flips to the opposite side of the cursor when there's no room.
         const rect = containerRef.current?.getBoundingClientRect();
         const TOOLTIP_W = 230;
-        const TOOLTIP_H = 130;
+        // Each held hazard adds a date line and a label, which can wrap.
+        const TOOLTIP_H = 130 + (props.droughtHeld ? 65 : 0) + (props.floodHeld ? 65 : 0);
         const OFFSET = 14;
         let x = e.point.x + OFFSET;
         let y = e.point.y + OFFSET;
         if (rect) {
           if (x + TOOLTIP_W > rect.width) x = e.point.x - OFFSET - TOOLTIP_W;
-          if (y + TOOLTIP_H > rect.height) y = e.point.y - OFFSET - TOOLTIP_H;
+          if (y + TOOLTIP_H > rect.height) y = Math.max(0, e.point.y - OFFSET - TOOLTIP_H);
         }
         setHover({ props, x, y });
         map.getCanvas().style.cursor = "pointer";
@@ -517,6 +525,7 @@ export function HazardMap({
           zone_en: props.zone_en,
           countryIso3: props.countryIso3,
           rulesStatus: props.rulesStatus,
+          held: { drought: props.droughtHeld, flood: props.floodHeld },
           // Raw layer values, already computed server-side (app/dashboard/page.tsx)
           // and present on every feature -- threaded straight through so a
           // pending_codesign region's RegionPanel can show them without a
@@ -688,7 +697,9 @@ function HoverBody({
     return (
       <>
         <HoverLevelRow label={t.hazard.drought} level={props.droughtLevel} noneLabel={t.level.none} />
+        <HeldUpdate status={props.droughtHeld} publishedFrom={props.droughtPublishedFrom} />
         <HoverLevelRow label={t.hazard.flood} level={props.floodLevel} noneLabel={t.level.none} />
+        <HeldUpdate status={props.floodHeld} publishedFrom={props.floodPublishedFrom} />
       </>
     );
   }

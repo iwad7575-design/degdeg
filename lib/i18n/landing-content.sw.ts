@@ -27,6 +27,7 @@ export const swLandingOverrides: DeepPartial<LandingContent> = {
   mapPreviewCta: "Tazama dashibodi ya moja kwa moja →",
   mapPreviewFallback: "Onyesho la dashibodi ya moja kwa moja",
   mapPreviewAriaLabel: "Tazama dashibodi ya tabianchi-afya ya moja kwa moja kwa nchi zote nne",
+  mapPreviewHeldTemplate: "Maeneo yenye sasisho linalosubiri mapitio: {n}",
   stats: {
     countriesTemplate: "Nchi {n}",
     districtsTemplate: "Wilaya {n} zinafuatiliwa",

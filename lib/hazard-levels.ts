@@ -6,6 +6,9 @@ export type HazardLevel = (typeof HAZARD_LEVELS)[number];
 export const HAZARD_TYPES = ["drought", "flood"] as const;
 export type HazardType = (typeof HAZARD_TYPES)[number];
 
+/** Why the newest assessment is not the one on show: nobody has reviewed it yet, or a reviewer rejected it. */
+export type HeldStatus = "pending" | "rejected";
+
 /** Higher = more severe. Used to rank a woreda's max level across hazards. */
 export const LEVEL_SEVERITY: Record<HazardLevel, number> = {
   low: 0,

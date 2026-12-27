@@ -100,6 +100,15 @@ export type Dictionary = {
     staleForecastTemplate: string;
     expiredForecastTemplate: string;
   };
+  /** Shown with a level when a newer assessment is waiting for review or was rejected (lib/heldAssessments.ts). */
+  heldUpdate: {
+    pending: string;
+    rejected: string;
+    /** "{date}" is the date of the level being shown. */
+    lastPublishedTemplate: string;
+    /** Above the health impacts, which come from the same older assessment. */
+    healthImpactsNote: string;
+  };
   /** Section N, Phases 5-6: the seven-layer map control + per-layer legends. */
   mapLayers: {
     controlLabel: string;
@@ -671,6 +680,13 @@ const so: Dictionary = {
     staleForecastTemplate: "Saadaal duug ah (maalmaha ka soo wareegay taariikhdeeda: {days})",
     expiredForecastTemplate: "Saadaal waqtigeedii dhaaftay (maalmaha ka soo wareegay: {days}), qiimaynta laguma isticmaalo",
   },
+  // TODO(so): translator review -- new strings.
+  heldUpdate: {
+    pending: "Cusboonaysiin sugaysa dib-u-eegis",
+    rejected: "Cusboonaysiintii ugu dambaysay lama ansixin",
+    lastPublishedTemplate: "Heerkii ugu dambeeyay ee la daabacay: {date}",
+    healthImpactsNote: "Waxay ka yimaadeen qiimayntii ugu dambaysay ee la daabacay. Waxaa jirta qiimayn ka cusub oo aan halkan lagu muujin.",
+  },
   mapLayers: {
     controlLabel: "Lakabka Khariidadda",
     layerNames: {
@@ -1223,6 +1239,12 @@ const en: Dictionary = {
     expiredTemplate: "Out of date: {days} days old, not used in assessments",
     staleForecastTemplate: "Old forecast (days past its date: {days})",
     expiredForecastTemplate: "Out-of-date forecast (days past its date: {days}), not used in assessments",
+  },
+  heldUpdate: {
+    pending: "Update awaiting review",
+    rejected: "Latest update not approved",
+    lastPublishedTemplate: "Last published level: {date}",
+    healthImpactsNote: "These come from the last published assessment. There is a newer one that is not shown here.",
   },
   mapLayers: {
     controlLabel: "Map Layer",
