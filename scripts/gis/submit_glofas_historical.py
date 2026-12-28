@@ -18,7 +18,8 @@ Do not fit thresholds until --status reports every year complete.
 
 Env: ECMWF_DATASTORES_URL and ECMWF_DATASTORES_KEY; SUPABASE_URL and
 SUPABASE_SERVICE_ROLE_KEY for the first run only (to find the reach points).
-Optional: GLOFAS_MANIFEST_PATH, GLOFAS_HISTORICAL_DIR.
+Optional: GLOFAS_MANIFEST_PATH, GLOFAS_HISTORICAL_DIR, and GLOFAS_FIRST_YEAR to
+fetch only the later years (.github/workflows/download-glofas-history.yml).
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ DATASET = "cems-glofas-historical"
 SYSTEM_VERSION = "version_5_0"
 # Version 5 history starts in 1980. 2026 is left out because it is incomplete,
 # and thresholds are fitted from each year's highest value.
-FIRST_YEAR = 1980
+FIRST_YEAR = int(os.environ.get("GLOFAS_FIRST_YEAR", 1980))
 LAST_YEAR = 2025
 AREA_MARGIN_DEG = 0.5
 POLL_SECONDS = 30

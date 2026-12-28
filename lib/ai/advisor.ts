@@ -4,6 +4,7 @@ import { createAdminClient } from "../supabase/admin";
 import { embedText } from "./embeddings";
 import { detectLanguage, type ChatLanguage } from "./language";
 import { isDosingQuestion } from "./dosing";
+import { describeAIError } from "./callError";
 import { logAICall } from "./log";
 
 const MATCH_COUNT = 8;
@@ -94,6 +95,23 @@ async function retrieve(message: string): Promise<MatchedChunk[]> {
 }
 
 export async function answerAdvisorQuestion(input: AdvisorInput): Promise<AdvisorResult> {
+  try {
+    return await answer(input);
+  } catch (err) {
+    await logAICall({
+      stage: "advisor",
+      regionId: null,
+      model: AI_MODEL,
+      prompt: input.message,
+      rawResponse: null,
+      validationResult: "invalid",
+      error: describeAIError(err),
+    });
+    throw err;
+  }
+}
+
+async function answer(input: AdvisorInput): Promise<AdvisorResult> {
   const lang = detectLanguage(input.message);
 
   if (isDosingQuestion(input.message)) {
@@ -136,7 +154,7 @@ export async function answerAdvisorQuestion(input: AdvisorInput): Promise<Adviso
     ],
   });
 
-  const answer = (response.choices[0]?.message?.content ?? "").trim();
+  const text = (response.choices[0]?.message?.content ?? "").trim();
 
   await logAICall({
     stage: "advisor",
@@ -148,7 +166,7 @@ export async function answerAdvisorQuestion(input: AdvisorInput): Promise<Adviso
   });
 
   return {
-    answer,
+    answer: text,
     citations: chunks.map((chunk) => ({
       documentTitle: chunk.document_title,
       section: chunk.section ?? "n/a",

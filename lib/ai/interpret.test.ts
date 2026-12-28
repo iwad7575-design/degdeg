@@ -1,3 +1,4 @@
+import { APIError } from "openai";
 import { beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
 import type { AILogInput } from "./log";
@@ -101,6 +102,14 @@ describe("interpretHazard", () => {
     expect(parseMock).toHaveBeenCalledTimes(2);
     expect(logAICallMock.mock.calls[1][0].validationResult).toBe("retry_valid");
     expect(enqueueReviewMock).not.toHaveBeenCalled();
+  });
+
+  it("logs why the call failed, not only that it did", async () => {
+    parseMock.mockRejectedValue(
+      APIError.generate(429, { error: { message: "No credits.", code: "credit_balance_exhausted" } }, "No credits.", new Headers()),
+    );
+    await interpretHazard(baseInput);
+    expect(logAICallMock.mock.calls.map(([log]) => log.error)).toEqual(Array(3).fill(expect.stringMatching(/^billing: /)));
   });
 
   it("treats a thrown schema/refusal error the same as a null parse (invalid, retried, escalated)", async () => {

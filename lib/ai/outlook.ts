@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { createAIClient, AI_MODEL } from "./client";
+import { describeAIError, NO_USABLE_ANSWER } from "./callError";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 import { heldPromptRules, withHeldNote } from "./heldNote";
@@ -164,10 +165,12 @@ export async function generateWeeklyOutlook(
   const { system, user } = buildPrompt(input);
   const prompt = `${system}\n\n${user}`;
   const failedAttempts: unknown[] = [];
+  let lastFailure: string | undefined;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let parsed: OutlookOutput | null = null;
     let rawResponse: string;
+    let callError: string | null = null;
 
     try {
       const response = await client.chat.completions.parse({
@@ -183,9 +186,11 @@ export async function generateWeeklyOutlook(
       rawResponse = JSON.stringify(response);
     } catch (err) {
       rawResponse = JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
+      callError = describeAIError(err);
     }
 
     const ok = parsed !== null;
+    const failure = ok ? undefined : (callError ?? NO_USABLE_ANSWER);
 
     await logAICall({
       stage: "outlook",
@@ -200,13 +205,15 @@ export async function generateWeeklyOutlook(
         : attempt === 1
           ? "invalid"
           : "retry_invalid",
+      error: failure,
     });
 
     if (ok) {
       return { status: "ok", content: withHeldNote(parsed as OutlookOutput, input.heldWarnings) };
     }
 
-    failedAttempts.push({ attempt, rawResponse });
+    failedAttempts.push({ attempt, rawResponse, reason: failure });
+    lastFailure = failure;
   }
 
   await logAICall({
@@ -216,12 +223,13 @@ export async function generateWeeklyOutlook(
     prompt,
     rawResponse: null,
     validationResult: "escalated",
+    error: lastFailure,
   });
 
   const reviewQueueId = await enqueueReview({
     stage: "outlook",
     regionId: null,
-    reason: "Weekly outlook generation failed schema validation after retry",
+    reason: `Weekly outlook generation failed twice. ${lastFailure}`,
     payload: { input, failedAttempts },
   });
 

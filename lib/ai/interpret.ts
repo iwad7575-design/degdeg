@@ -2,6 +2,7 @@ import "server-only";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { createAIClient, AI_MODEL } from "./client";
 import { dualHazardAssessmentSchema, type DualHazardAssessment, type HazardAssessment } from "./schemas";
+import { describeAIError, invalidOutput, NO_USABLE_ANSWER } from "./callError";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 import type { ForecastSummary, RiverBasin } from "../data-sources/openMeteo";
@@ -472,9 +473,11 @@ async function interpretOnce(input: InterpretInput, watchIsHighest = false): Pro
   const { system, user } = buildPrompt(input, watchIsHighest);
   const prompt = `${system}\n\n${user}`;
   const failedAttempts: unknown[] = [];
+  let lastFailure: string | undefined;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let parsed: DualHazardAssessment | null = null;
+    let callError: string | null = null;
     let rawResponse: string;
 
     try {
@@ -491,6 +494,7 @@ async function interpretOnce(input: InterpretInput, watchIsHighest = false): Pro
       rawResponse = JSON.stringify(response);
     } catch (err) {
       rawResponse = JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
+      callError = describeAIError(err);
     }
 
     // Schema validity alone isn't enough: the model could return a
@@ -540,6 +544,26 @@ async function interpretOnce(input: InterpretInput, watchIsHighest = false): Pro
       droughtNdviCitationHonest &&
       droughtLevelBacked;
 
+    const failure = ok
+      ? undefined
+      : !parsed
+        ? (callError ?? NO_USABLE_ANSWER)
+        : invalidOutput(
+            !floodConfidenceHonest
+              ? "flood confidence not low"
+              : !floodDataSourcesHonest
+                ? "flood cited a data source other than open-meteo/glofas-discharge"
+                : !floodGlofasCitationHonest
+                  ? "flood dataSources didn't match whether a GloFAS discharge reading was actually provided"
+                  : !droughtCdiCitationHonest
+                    ? "drought dataSources didn't match whether a CDI reading was actually provided"
+                    : !droughtChirpsCitationHonest
+                      ? "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided"
+                      : !droughtNdviCitationHonest
+                        ? "drought dataSources didn't match whether an NDVI reading was actually provided"
+                        : "drought was above watch without enough evidence besides the season total",
+          );
+
     await logAICall({
       stage: "interpret",
       regionId: input.regionId,
@@ -553,28 +577,15 @@ async function interpretOnce(input: InterpretInput, watchIsHighest = false): Pro
         : attempt === 1
           ? "invalid"
           : "retry_invalid",
+      error: failure,
     });
 
     if (ok && parsed) {
       return { status: "ok", assessments: toAssessments(parsed) };
     }
 
-    const reason = !parsed
-      ? "parse failed"
-      : !floodConfidenceHonest
-        ? "flood confidence not low"
-        : !floodDataSourcesHonest
-          ? "flood cited a data source other than open-meteo/glofas-discharge"
-          : !floodGlofasCitationHonest
-            ? "flood dataSources didn't match whether a GloFAS discharge reading was actually provided"
-            : !droughtCdiCitationHonest
-              ? "drought dataSources didn't match whether a CDI reading was actually provided"
-              : !droughtChirpsCitationHonest
-                ? "drought dataSources didn't match whether a CHIRPS rainfall reading was actually provided"
-                : !droughtNdviCitationHonest
-                  ? "drought dataSources didn't match whether an NDVI reading was actually provided"
-                  : "drought was above watch without enough evidence besides the season total";
-    failedAttempts.push({ attempt, rawResponse, reason });
+    failedAttempts.push({ attempt, rawResponse, reason: failure });
+    lastFailure = failure;
   }
 
   await logAICall({
@@ -584,12 +595,13 @@ async function interpretOnce(input: InterpretInput, watchIsHighest = false): Pro
     prompt,
     rawResponse: null,
     validationResult: "escalated",
+    error: lastFailure,
   });
 
   const reviewQueueId = await enqueueReview({
     stage: "interpret",
     regionId: input.regionId,
-    reason: "AI Stage 1 output failed schema validation after retry",
+    reason: `AI Stage 1 failed twice. ${lastFailure}`,
     payload: { input, failedAttempts },
   });
 

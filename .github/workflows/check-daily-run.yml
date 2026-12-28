@@ -1,0 +1,32 @@
+name: Check the daily run
+
+# The daily run is a Vercel cron job, so GitHub can't tell when it fails. This
+# job fails instead, and GitHub emails the owner as it does for the data
+# workflows. The run is finished by 04:30 UTC (lib/dailyRun.ts).
+on:
+  schedule:
+    - cron: "10 5 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check how many districts were updated
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: npx tsx scripts/check-daily-run.ts

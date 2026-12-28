@@ -90,6 +90,10 @@ export type Dictionary = {
     /** Used for any country_iso3 with no entry in unitNameByCountry -- generic, never "Woreda". */
     unitNameFallback: string;
     /** Shown over the map when hazard levels failed to load. Must never read as "no hazard". */
+    /** Notice when the latest daily run failed for most districts. "{date}" is the day most displayed levels come from. */
+    runFailedTodayTemplate: string;
+    /** The same, shown after midnight, when that run was yesterday's. */
+    runFailedTemplate: string;
     loadErrorTitle: string;
     loadErrorBody: string;
     loadErrorRetry: string;
@@ -533,6 +537,8 @@ export type Dictionary = {
     exampleQuestions: string[];
     sourcesLabel: string;
     errorMessage: string;
+    /** The advisor's AI provider failed, whatever the reason. */
+    unavailableMessage: string;
   };
   advisories: {
     title: string;
@@ -711,6 +717,8 @@ const so: Dictionary = {
       ZAF: "Degmada Maamulka",
     },
     unitNameFallback: "Deegaan",
+    runFailedTodayTemplate: "Cusboonaysiinta maanta ma dhammaystirmin. Heerarka la muujiyay waa kuwii {date}.", // TODO(so): translator review
+    runFailedTemplate: "Cusboonaysiintii ugu dambaysay ma dhammaystirmin. Heerarka la muujiyay waa kuwii {date}.", // TODO(so): translator review
     loadErrorTitle: "Heerarka khatarta lama soo dejin karin",
     loadErrorBody: "Hadda lama muujin karo heerarka khatarta. Taasi macnaheedu maaha in aanay khatar jirin.",
     loadErrorRetry: "Isku day mar kale",
@@ -1143,6 +1151,7 @@ const so: Dictionary = {
     ],
     sourcesLabel: "Ilaha",
     errorMessage: "Wax baa qaldamay. Fadlan mar kale isku day.",
+    unavailableMessage: "La-taliyuhu si ku meel gaar ah looma heli karo. Fadlan mar dambe isku day.", // TODO(so): translator review
   },
   advisories: {
     title: "Abuurista Ogeysiisyada",
@@ -1313,6 +1322,8 @@ const en: Dictionary = {
       ZAF: "District Municipality",
     },
     unitNameFallback: "Region",
+    runFailedTodayTemplate: "Today's update didn't complete. Levels shown are from {date}.",
+    runFailedTemplate: "The last update didn't complete. Levels shown are from {date}.",
     loadErrorTitle: "Hazard levels could not be loaded",
     loadErrorBody: "No hazard levels can be shown right now. This does not mean there is no hazard.",
     loadErrorRetry: "Try again",
@@ -1738,6 +1749,7 @@ const en: Dictionary = {
     ],
     sourcesLabel: "Sources",
     errorMessage: "Something went wrong. Please try again.",
+    unavailableMessage: "The advisor is temporarily unavailable. Please try again later.",
   },
   advisories: {
     title: "Advisory Generator",

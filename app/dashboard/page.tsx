@@ -5,6 +5,7 @@ import { maxLevel, type HazardLevel, type HazardType } from "@/lib/hazard-levels
 import type { CdiClass } from "@/lib/map-layers";
 import { readingAge } from "@/lib/data-sources/freshness";
 import { RAINFALL_COLUMNS, rainfallReading, type RainfallRow } from "@/lib/data-sources/rainfallNormal";
+import { dailyRun, failedForMost, latestRunDay, mostCommonDay, type RunRow } from "@/lib/dailyRun";
 import { retryOnce } from "@/lib/supabase/retryOnce";
 import { getHeldAssessments } from "@/lib/heldAssessments";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
@@ -95,6 +96,7 @@ export default async function DashboardPage() {
   // on the public map), same as how lib/data-sources/*.ts already reads
   // them for the AI pipeline. No RLS/schema change involved.
   const admin = createAdminClient();
+  const now = new Date();
 
   const [
     { data: regions, error: regionsError },
@@ -108,6 +110,7 @@ export default async function DashboardPage() {
     { data: glofas },
     { data: sourceCoverage },
     held,
+    { data: runs, error: runsError },
   ] = await Promise.all([
     // level is the ETH-only 'woreda' tier plus the multi-country demo
     // layer's generic 'admin1'/'admin2' leaf tiers (Kenya/Uganda/South
@@ -165,7 +168,9 @@ export default async function DashboardPage() {
       .eq("status", "source_not_available")
       .in("source_id", ["icpac-cdi", "ndvi-eviirs"]),
     getHeldAssessments(),
+    admin.from("ingestion_runs").select("zone, started_at, succeeded_count").gte("started_at", latestRunDay(now)),
   ]);
+  if (runsError) console.error("dashboard daily run: query failed", runsError.code, runsError.message);
 
   const zoneById = new Map(((zones ?? []) as ZoneRow[]).map((z) => [z.id, z]));
   const riverineById = new Map(((riverine ?? []) as RiverineRow[]).map((r) => [r.id, r]));
@@ -178,6 +183,11 @@ export default async function DashboardPage() {
   );
   const hazardRows = (hazardStates ?? []) as LatestHazardRow[];
   const latestCreatedAt = maxBy(hazardRows, (r) => r.created_at, (r) => r.created_at);
+
+  const districts = ((regions ?? []) as RegionGeoJsonRow[]).filter((r) => r.rules_status === "operational").length;
+  const run = dailyRun((runs ?? []) as RunRow[], now);
+  const levelsFrom = mostCommonDay(hazardRows.map((r) => r.created_at));
+  const runFailure = !runsError && levelsFrom && failedForMost(run, districts) ? { isToday: run.isToday, levelsFrom } : null;
 
   const hazardsByRegion = new Map<string, Partial<Record<HazardType, LatestHazardRow>>>();
   for (const row of hazardRows) {
@@ -317,6 +327,7 @@ export default async function DashboardPage() {
       reviewQueuePendingCount={reviewQueuePendingCount ?? 0}
       vintages={vintages}
       hazardLoadFailed={Boolean(regionsError || hazardError || held.failed)}
+      runFailure={runFailure}
     />
   );
 }

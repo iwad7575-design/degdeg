@@ -9,6 +9,7 @@ import {
 import { partitionHealthRisks, type ImpactRuleRow } from "./validators";
 import { checkRuleConditions, failedConditions, type ConditionStatuses } from "./ruleTriggers";
 import { sustainedDrought, type CdiDekad, type SustainedDrought } from "./sustainedDrought";
+import { describeAIError, invalidOutput, NO_USABLE_ANSWER } from "./callError";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 
@@ -99,11 +100,13 @@ export async function anticipateHealthRisks(
 
   let lastInvalidCount = 0;
   let lastParsedOk = false;
+  let lastFailure: string | undefined;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let parsedOk = false;
     let rows: HealthRiskCandidate[] = [];
     let rawResponse: string;
+    let callError: string | null = null;
 
     try {
       const response = await client.chat.completions.parse({
@@ -121,9 +124,16 @@ export async function anticipateHealthRisks(
       rawResponse = JSON.stringify(response);
     } catch (err) {
       rawResponse = JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
+      callError = describeAIError(err);
     }
 
     const { valid, invalid } = partitionHealthRisks(rows, input.rules, conditionsByCode);
+
+    const failure = !parsedOk
+      ? (callError ?? NO_USABLE_ANSWER)
+      : invalid.length > 0
+        ? invalidOutput(`${invalid.length} of ${rows.length} rows rejected: ${[...new Set(invalid.map((f) => f.reason))].join("; ")}`)
+        : undefined;
 
     await logAICall({
       stage: "anticipate",
@@ -138,6 +148,7 @@ export async function anticipateHealthRisks(
         : attempt === 1
           ? "valid"
           : "retry_valid",
+      error: failure,
     });
 
     // Legitimately no applicable risks, or a batch with at least one usable
@@ -163,6 +174,7 @@ export async function anticipateHealthRisks(
     // Parse failed, or every row failed grounding — worth a retry.
     lastInvalidCount = invalid.length;
     lastParsedOk = parsedOk;
+    lastFailure = failure;
   }
 
   await logAICall({
@@ -172,6 +184,7 @@ export async function anticipateHealthRisks(
     prompt,
     rawResponse: null,
     validationResult: "escalated",
+    error: lastFailure,
   });
 
   await enqueueReview({
@@ -179,7 +192,7 @@ export async function anticipateHealthRisks(
     regionId: input.regionId,
     reason: lastParsedOk
       ? "AI Stage 2 returned only ungrounded rows after retry"
-      : "AI Stage 2 output failed schema validation after retry",
+      : `AI Stage 2 failed twice. ${lastFailure}`,
     payload: { input, invalidCount: lastInvalidCount },
   });
 

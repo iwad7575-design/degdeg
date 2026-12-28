@@ -1,0 +1,66 @@
+name: Download the last GloFAS history years
+
+# One-off: fetches 2019-2025, the years still missing when the download on a
+# computer kept stopping. Each run picks up where the last one ended: finished
+# years and the request list are kept in the cache. Copy the files from the
+# newest artifact into glofas_historical_v5/, then delete this workflow.
+on:
+  schedule:
+    - cron: "25 */6 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: glofas-history
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GLOFAS_FIRST_YEAR: "2019"
+      GLOFAS_HISTORICAL_DIR: history
+      GLOFAS_MANIFEST_PATH: history/requests.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore finished years
+        uses: actions/cache/restore@v4
+        with:
+          path: history
+          key: glofas-history-v5-${{ github.run_id }}
+          restore-keys: glofas-history-v5-
+
+      - name: Install dependencies
+        run: pip install -r scripts/gis/requirements.txt
+
+      - name: Download what is missing
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ECMWF_DATASTORES_URL: ${{ secrets.ECMWF_DATASTORES_URL }}
+          ECMWF_DATASTORES_KEY: ${{ secrets.ECMWF_DATASTORES_KEY }}
+        # Stops before the job limit so the finished years are still saved.
+        run: |
+          mkdir -p history
+          timeout 330m python scripts/gis/submit_glofas_historical.py || [ $? -eq 124 ]
+
+      - name: Keep finished years for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: history
+          key: glofas-history-v5-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glofas-history
+          path: history
+          retention-days: 30

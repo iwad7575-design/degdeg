@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { WoredaProperties, CountryFilter } from "./HazardMap";
 import { isRuleDrivenLayer, type MapLayerId } from "@/lib/map-layers";
 import { HazardLoadError } from "./HazardLoadError";
+import { RunFailedNotice, type RunFailure } from "./RunFailedNotice";
 
 const HazardMap = dynamic(() => import("./HazardMap").then((m) => m.HazardMap), {
   ssr: false,
@@ -160,6 +161,7 @@ export function DashboardShell({
   reviewQueuePendingCount,
   vintages,
   hazardLoadFailed,
+  runFailure,
 }: {
   data: WoredaFeatureCollection;
   user: CurrentUser | null;
@@ -168,6 +170,7 @@ export function DashboardShell({
   vintages: LayerVintages;
   /** Hazard levels (or the districts themselves) could not be read. */
   hazardLoadFailed: boolean;
+  runFailure: RunFailure | null;
 }) {
   const [selectedRegion, setSelectedRegion] = useState<SelectedRegion | null>(null);
   const [activeLayer, setActiveLayer] = useState<MapLayerId>("risk");
@@ -189,6 +192,7 @@ export function DashboardShell({
           lastUpdated={lastUpdated}
           reviewQueuePendingCount={reviewQueuePendingCount}
         />
+        {runFailure && !hazardLoadFailed && <RunFailedNotice failure={runFailure} />}
         <div className="relative flex-1">
           <HazardMap data={data} onSelectRegion={setSelectedRegion} activeLayer={activeLayer} country={country} hazardLevelsMissing={hazardLoadFailed} />
           {hazardLoadFailed && (isRuleDrivenLayer(activeLayer) || data.features.length === 0) && (

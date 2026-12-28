@@ -51,6 +51,10 @@ export function AdvisorChat() {
         body: JSON.stringify({ message: text, history }),
       });
 
+      if (res.status >= 500) {
+        setError(t.advisor.unavailableMessage);
+        return;
+      }
       if (!res.ok) {
         throw new Error(`Request failed (${res.status})`);
       }

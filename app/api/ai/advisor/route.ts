@@ -28,9 +28,7 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (err) {
     console.error("Advisor request failed:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Advisor request failed" },
-      { status: 500 },
-    );
+    // Never the provider's own message: this route is public. The cause is in ai_logs.
+    return NextResponse.json({ error: "temporarily_unavailable" }, { status: 503 });
   }
 }

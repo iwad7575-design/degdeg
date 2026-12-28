@@ -110,6 +110,8 @@ Runs daily at 03:00 UTC. This is picked up automatically on deploy — no separa
 - Vercel Cron requires at least the **Hobby** plan (Hobby allows daily-or-less-frequent crons, which this is).
 - Once `CRON_SECRET` is set as a project env var, Vercel automatically sends `Authorization: Bearer <CRON_SECRET>` on cron-triggered requests, and `app/api/ingest/forecast` will reject any request without it — this stops the public internet from triggering paid AI calls by hitting the route URL directly. Set it before relying on the cron in production.
 - `maxDuration = 300` is set on the route (5 minutes) — should be enough for the full woreda loop but watch Vercel's function logs after the first real run if the region count is large.
+- If a run updates fewer than 80 of the 100 woredas, the "Check the daily run" workflow on GitHub fails at about 05:10 UTC and GitHub emails the owner. Its log names the cause, for example `billing (100)` when the OpenAI credits have run out.
+- Keep the production OpenAI key only in Vercel. `.env.local` holds a separate testing key, with its own monthly hard spend limit set in the OpenAI dashboard.
 - To test it manually: `curl -H "Authorization: Bearer $CRON_SECRET" https://<your-domain>/api/ingest/forecast`
 
 ## 4. Deploy commands

@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { createAIClient, AI_MODEL } from "./client";
+import { describeAIError, NO_USABLE_ANSWER } from "./callError";
 import { logAICall } from "./log";
 import { enqueueReview } from "./reviewQueue";
 import { heldPromptRules, withHeldNote } from "./heldNote";
@@ -105,10 +106,12 @@ export async function generateAdvisory(
   const { system, user } = buildPrompt(input);
   const prompt = `${system}\n\n${user}`;
   const failedAttempts: unknown[] = [];
+  let lastFailure: string | undefined;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let parsed: AdvisoryOutput | null = null;
     let rawResponse: string;
+    let callError: string | null = null;
 
     try {
       const response = await client.chat.completions.parse({
@@ -124,9 +127,11 @@ export async function generateAdvisory(
       rawResponse = JSON.stringify(response);
     } catch (err) {
       rawResponse = JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
+      callError = describeAIError(err);
     }
 
     const ok = parsed !== null;
+    const failure = ok ? undefined : (callError ?? NO_USABLE_ANSWER);
 
     await logAICall({
       stage: "advisory",
@@ -141,13 +146,15 @@ export async function generateAdvisory(
         : attempt === 1
           ? "invalid"
           : "retry_invalid",
+      error: failure,
     });
 
     if (ok) {
       return { status: "ok", content: withHeldNote(parsed as AdvisoryOutput, input.heldWarnings) };
     }
 
-    failedAttempts.push({ attempt, rawResponse });
+    failedAttempts.push({ attempt, rawResponse, reason: failure });
+    lastFailure = failure;
   }
 
   await logAICall({
@@ -157,12 +164,13 @@ export async function generateAdvisory(
     prompt,
     rawResponse: null,
     validationResult: "escalated",
+    error: lastFailure,
   });
 
   const reviewQueueId = await enqueueReview({
     stage: "advisory",
     regionId: input.regionId,
-    reason: "Advisory generation failed schema validation after retry",
+    reason: `Advisory generation failed twice. ${lastFailure}`,
     payload: { input, failedAttempts },
   });
 

@@ -53,6 +53,8 @@ export const swOverrides: DeepPartial<Dictionary> = {
       ZAF: "Manispaa ya Wilaya",
     },
     unitNameFallback: "Eneo",
+    runFailedTodayTemplate: "Usasishaji wa leo haukukamilika. Viwango vinavyoonyeshwa ni vya {date}.",
+    runFailedTemplate: "Usasishaji wa mwisho haukukamilika. Viwango vinavyoonyeshwa ni vya {date}.",
     loadErrorTitle: "Viwango vya hatari havikuweza kupakiwa",
     loadErrorBody: "Viwango vya hatari haviwezi kuonyeshwa kwa sasa. Hii haimaanishi kwamba hakuna hatari.",
     loadErrorRetry: "Jaribu tena",
@@ -151,6 +153,8 @@ export const swOverrides: DeepPartial<Dictionary> = {
     ZAF: "Afrika Kusini",
     coverageNoteTemplate: "Nchi {count} · Ethiopia inafanya kazi",
   },
+  // Only this message: the rest of the advisor stays in English (see Scope above).
+  advisor: { unavailableMessage: "Mshauri hapatikani kwa muda. Tafadhali jaribu tena baadaye." },
   hazard: {
     drought: "Ukame",
     flood: "Mafuriko",
